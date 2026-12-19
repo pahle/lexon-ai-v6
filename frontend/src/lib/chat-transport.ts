@@ -5,7 +5,10 @@ import {
   SafeErrorMessages,
   UuidSchema,
 } from '@lexon/contracts';
-import type { ChatMutationResult } from '@lexon/contracts';
+import type {
+  ChatMutationResult,
+  ComposerDocumentUploadReference,
+} from '@lexon/contracts';
 import type { ChatTransport, UIMessage, UIMessageChunk } from 'ai';
 import { createChatClient } from '@/lib/chat-client';
 import { chatClientError, ChatClientError } from '@/lib/chat-errors';
@@ -59,6 +62,9 @@ export interface LexonChatTransportOptions {
   readonly releaseSelectedLeaf?: () => void;
   readonly effort?: 'high' | 'max';
   readonly getDocumentVersionIds?: () => readonly string[] | undefined;
+  readonly getDocumentUploads?: () =>
+    | readonly ComposerDocumentUploadReference[]
+    | undefined;
   /** The workflow attached in the composer, if any; sent with the next message. */
   readonly getWorkflowId?: () => string | undefined;
   /** Explicit skills attached in the composer; sent with the next message. */
@@ -295,6 +301,13 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
                       ? {
                           documentVersionIds: [
                             ...this.options.getDocumentVersionIds()!,
+                          ],
+                        }
+                      : {}),
+                    ...(this.options.getDocumentUploads?.()?.length
+                      ? {
+                          documentUploads: [
+                            ...this.options.getDocumentUploads()!,
                           ],
                         }
                       : {}),

@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -61,6 +62,12 @@ import {
 } from '@/components/chat/composer-skill';
 import { createWorkflowsClient } from '@/lib/workflows-api';
 import { createSkillsClient } from '@/lib/skills-api';
+import {
+  ComposerUploadChips,
+  createMatterComposerUploadApi,
+  createPersonalLibraryComposerUploadApi,
+  useComposerUploads,
+} from '@/components/chat/composer-upload';
 
 export { MAX_PROMPT_BYTES, promptByteLength } from '@/lib/chat-limits';
 
@@ -165,6 +172,18 @@ function ChatViewSession({
     versionId: string;
     name: string;
   } | null>(null);
+  const uploadProjectId =
+    chatId && tree
+      ? (tree as Partial<{ projectId: string }>).projectId
+      : undefined;
+  const uploadApi = useMemo(
+    () =>
+      uploadProjectId
+        ? createMatterComposerUploadApi(uploadProjectId)
+        : createPersonalLibraryComposerUploadApi(),
+    [uploadProjectId],
+  );
+  const composerUploads = useComposerUploads(uploadApi);
   const [selectedWorkflow, setSelectedWorkflow] =
     useState<ComposerWorkflowSelection | null>(null);
   const [selectedSkills, setSelectedSkills] = useState<
@@ -381,6 +400,7 @@ function ChatViewSession({
       !value ||
       bytes > MAX_PROMPT_BYTES ||
       sending ||
+      composerUploads.hasPreparing ||
       quotaUx?.kind === 'blocked'
     )
       return;
@@ -426,6 +446,9 @@ function ChatViewSession({
           ...(selectedDocument
             ? { documentVersionIds: [selectedDocument.versionId] }
             : {}),
+          ...(composerUploads.references.length > 0
+            ? { documentUploads: composerUploads.references }
+            : {}),
           ...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {}),
           ...(selectedSkills.length > 0
             ? { skillKeys: selectedSkills.map((skill) => skill.key) }
@@ -443,6 +466,7 @@ function ChatViewSession({
         setText('');
         setEffort('high');
         setSelectedDocument(null);
+        composerUploads.clear();
         setSelectedWorkflow(null);
         setSelectedSkills([]);
         const path = `/chats/${result.chatId}`;
@@ -523,6 +547,9 @@ function ChatViewSession({
         {...(selectedDocument
           ? { documentVersionIds: [selectedDocument.versionId] }
           : {})}
+        {...(composerUploads.references.length > 0
+          ? { documentUploads: composerUploads.references }
+          : {})}
         {...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {})}
         {...(selectedSkills.length > 0
           ? { skillKeys: selectedSkills.map((skill) => skill.key) }
@@ -543,6 +570,7 @@ function ChatViewSession({
           displayName={displayName}
           selectedDocument={selectedDocument}
           onSelectedDocumentChange={setSelectedDocument}
+          composerUploads={composerUploads}
           selectedWorkflow={selectedWorkflow}
           onSelectedWorkflowChange={setSelectedWorkflow}
           selectedSkills={selectedSkills}
@@ -576,6 +604,10 @@ function ChatViewSession({
           data-slot="aui_composer-shell"
           className={cn(composerClasses.shell, 'relative')}
         >
+          <ComposerUploadChips
+            entries={composerUploads.entries}
+            onRemove={composerUploads.remove}
+          />
           {selectedDocument ? (
             <ComposerDocumentChip
               name={selectedDocument.name}
@@ -677,6 +709,7 @@ function ChatViewSession({
                 selectedDocument={selectedDocument}
                 onChange={setSelectedDocument}
                 disabled={sending}
+                onUploadFiles={composerUploads.addFiles}
               />
               <ComposerWorkflowPicker
                 selectedWorkflow={selectedWorkflow}
@@ -726,6 +759,7 @@ function ChatViewSession({
                 !text.trim() ||
                 bytes > MAX_PROMPT_BYTES ||
                 sending ||
+                composerUploads.hasPreparing ||
                 quotaUx?.kind === 'blocked'
               }
               variant="default"

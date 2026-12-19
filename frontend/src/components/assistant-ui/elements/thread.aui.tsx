@@ -84,6 +84,10 @@ import {
   ComposerDocumentPicker,
 } from '@/components/chat/composer-document';
 import {
+  ComposerUploadChips,
+  type ComposerUploadsState,
+} from '@/components/chat/composer-upload';
+import {
   ComposerWorkflowChip,
   ComposerWorkflowPicker,
   WorkflowSlashMenu,
@@ -139,6 +143,7 @@ export type ThreadProps = {
   displayName: string;
   effort?: 'high' | 'max';
   onEffortChange?: ((effort: 'high' | 'max') => void) | undefined;
+  composerUploads?: ComposerUploadsState | undefined;
   selectedDocument?: { versionId: string; name: string } | null | undefined;
   onSelectedDocumentChange?:
     | ((document: { versionId: string; name: string } | null) => void)
@@ -299,6 +304,7 @@ const isHistoryLoadingView = (state: AssistantState) =>
 
 export const Thread: FC<ThreadProps> = ({
   displayName,
+  composerUploads,
   selectedDocument,
   onSelectedDocumentChange,
   selectedWorkflow,
@@ -412,6 +418,7 @@ export const Thread: FC<ThreadProps> = ({
                 <Composer
                   effort={effort}
                   onEffortChange={onEffortChange}
+                  composerUploads={composerUploads}
                   selectedDocument={selectedDocument}
                   onSelectedDocumentChange={onSelectedDocumentChange}
                   selectedWorkflow={selectedWorkflow}
@@ -1251,6 +1258,7 @@ const Composer: FC<
     ThreadProps,
     | 'effort'
     | 'onEffortChange'
+    | 'composerUploads'
     | 'selectedDocument'
     | 'onSelectedDocumentChange'
     | 'selectedWorkflow'
@@ -1262,6 +1270,7 @@ const Composer: FC<
 > = ({
   effort = 'high',
   onEffortChange,
+  composerUploads,
   selectedDocument,
   onSelectedDocumentChange,
   selectedWorkflow,
@@ -1371,7 +1380,12 @@ const Composer: FC<
   };
   const validatePrompt = (event: FormEvent<HTMLFormElement>) => {
     // A paused run stays send-capable — the server supersedes it (D7).
-    if (quotaUx?.kind === 'blocked' || (serverActive && !paused) || loading) {
+    if (
+      quotaUx?.kind === 'blocked' ||
+      (serverActive && !paused) ||
+      loading ||
+      composerUploads?.hasPreparing
+    ) {
       event.preventDefault();
       return;
     }
@@ -1422,6 +1436,12 @@ const Composer: FC<
         data-slot="aui_composer-shell"
         className={cn(composerClasses.shell, 'relative')}
       >
+        {composerUploads ? (
+          <ComposerUploadChips
+            entries={composerUploads.entries}
+            onRemove={composerUploads.remove}
+          />
+        ) : null}
         {selectedDocument ? (
           <ComposerDocumentChip
             name={selectedDocument.name}
@@ -1495,6 +1515,9 @@ const Composer: FC<
           <ComposerDocumentPicker
             selectedDocument={selectedDocument ?? null}
             onChange={(document) => onSelectedDocumentChange?.(document)}
+            {...(composerUploads
+              ? { onUploadFiles: composerUploads.addFiles }
+              : {})}
           />
           <ComposerWorkflowPicker
             selectedWorkflow={selectedWorkflow ?? null}
@@ -1564,7 +1587,8 @@ const Composer: FC<
                 loading ||
                 tooLong ||
                 !composerText.trim() ||
-                quotaUx?.kind === 'blocked'
+                quotaUx?.kind === 'blocked' ||
+                composerUploads?.hasPreparing
               }
               variant="default"
               size="icon"
@@ -1588,7 +1612,8 @@ const Composer: FC<
                     loading ||
                     tooLong ||
                     !composerText.trim() ||
-                    quotaUx?.kind === 'blocked'
+                    quotaUx?.kind === 'blocked' ||
+                    composerUploads?.hasPreparing
                   }
                   variant="default"
                   size="icon"

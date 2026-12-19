@@ -47,6 +47,12 @@ import { Field, FieldLabel } from '../ui/field';
 import { Textarea } from '../ui/textarea';
 import { Spinner } from '../ui/spinner';
 import { composerClasses } from '@/components/chat/composer-styles';
+import {
+  ComposerUploadButton,
+  ComposerUploadChips,
+  createMatterComposerUploadApi,
+  useComposerUploads,
+} from '@/components/chat/composer-upload';
 import { formatActivityDate } from '@/lib/date-time';
 import type { ChatQueryScope } from '@/lib/chat-queries';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
@@ -317,6 +323,7 @@ export function MatterPage({
         <MatterComposer
           matterName={detail.name}
           projectId={projectId}
+          documentsClient={documentsClient}
           {...(chatClient ? { chatClient } : {})}
           onCreated={(chatId) => router.push(`/chats/${chatId}`)}
         />
@@ -619,11 +626,13 @@ function ChatsTable({
 function MatterComposer({
   matterName,
   projectId,
+  documentsClient,
   chatClient,
   onCreated,
 }: {
   matterName: string;
   projectId: string;
+  documentsClient: DocumentsApi;
   chatClient?: ChatApi;
   onCreated: (chatId: string) => void;
 }) {
@@ -631,6 +640,11 @@ function MatterComposer({
   const [deepThinking, setDeepThinking] = useState(false);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const uploadApi = useMemo(
+    () => createMatterComposerUploadApi(projectId, documentsClient),
+    [projectId, documentsClient],
+  );
+  const composerUploads = useComposerUploads(uploadApi);
   const pendingIdentity = useRef<{
     text: string;
     chatId: string;
@@ -641,7 +655,8 @@ function MatterComposer({
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = text.trim();
-    if (!value || sending || !chatClient) return;
+    if (!value || sending || !chatClient || composerUploads.hasPreparing)
+      return;
     setSending(true);
     setFailed(false);
     try {
@@ -663,6 +678,9 @@ function MatterComposer({
         text: value,
         effort: deepThinking ? 'max' : 'high',
         projectId,
+        ...(composerUploads.references.length > 0
+          ? { documentUploads: composerUploads.references }
+          : {}),
       });
       if (pendingIdentity.current === identity) pendingIdentity.current = null;
       setText('');
@@ -680,6 +698,10 @@ function MatterComposer({
       onSubmit={send}
       className={cn(composerClasses.shell, 'max-w-none')}
     >
+      <ComposerUploadChips
+        entries={composerUploads.entries}
+        onRemove={composerUploads.remove}
+      />
       <Textarea
         value={text}
         placeholder="Start a chat in this matter…"
@@ -703,6 +725,10 @@ function MatterComposer({
         )}
       />
       <div className={composerClasses.toolbar}>
+        <ComposerUploadButton
+          onFiles={composerUploads.addFiles}
+          disabled={sending}
+        />
         <Button
           type="button"
           variant="ghost"
@@ -720,7 +746,12 @@ function MatterComposer({
         <Button
           type="submit"
           size="icon"
-          disabled={!text.trim() || sending || !chatClient}
+          disabled={
+            !text.trim() ||
+            sending ||
+            !chatClient ||
+            composerUploads.hasPreparing
+          }
           className={composerClasses.send}
           aria-label="Send message"
         >

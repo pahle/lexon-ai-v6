@@ -77,6 +77,9 @@ function client(over: Partial<LibraryApi> = {}): LibraryApi {
     })),
     deleteFolder: vi.fn(async () => undefined),
     deleteDocuments: vi.fn(async () => ({ succeeded: [docA], refused: [] })),
+    createUploadSession: vi.fn(),
+    completeUploadFile: vi.fn(),
+    cancelUploadSession: vi.fn(),
     presets: vi.fn(async () => ({ items: [preset] })),
     importPreset: vi.fn(async () => ({
       documentId: docA,
