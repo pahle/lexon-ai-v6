@@ -63,11 +63,13 @@ After the full audit, new breadth is frozen and work proceeds as vertical featur
 | C2.1 | Legal artifact views: clause comparison, chronology, due-diligence checklist, statute summary as typed artifacts | C2 | — |
 | V2  | Matters, documents and Library parity (three-panel matter workspace, creation, viewer, versions, folders, uploads) | C1, C2 | [V2](V2-matters-documents-library.md) |
 | V3  | Tabular review parity | V2 | [V3](V3-tabular-review.md) |
-| V4  | Workflows, skills, quick actions, memory | C2 | — |
-| V5  | Word add-in made real | C2 | — |
-| V6  | Platform and governance | F | — |
+| V4  | Workflows, skills, quick actions, memory | C2 | [V4](V4-workflows-skills-memory.md) |
+| V5  | Word add-in made real | C2 | [V5](V5-word-addin.md) |
+| V6  | Platform and governance | F | [V6](V6-platform-governance.md) |
 | V7  | Playbooks (former F15) | V3 | — |
 | V8  | Indonesian legal sources | C2 | — |
+| V9  | Production readiness and launch (former F20 + security review + performance) | all | — |
+| V10 | MCP connectors (former F16) — on hold by the product owner | — | — |
 
 ## Cross-cutting rules (apply to every slice, not deferred to F17/F20)
 
