@@ -4,7 +4,7 @@
 // terminal answer/document states, never transient streaming or indexing text.
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { containerId, descriptor, docker } from './runtime-support.js';
 import { gotoWorkspace } from './brand-visual-world.js';
 import { authenticateApi } from './identity-support.js';
@@ -15,6 +15,11 @@ import {
   signInAs,
   worldPassword,
 } from './matter-state-fixtures.js';
+import {
+  documentOcrJobId,
+  documentPreviewJobId,
+  documentProcessJobId,
+} from '../../src/infrastructure/db/index.js';
 import {
   CITATION_JUMP_PAGE,
   citationAgreementPdf,
@@ -249,16 +254,191 @@ async function uploadFilesInMatter(
   await page.keyboard.press('Escape');
 }
 
+async function valkey(...args: string[]) {
+  return docker([
+    'exec',
+    await containerId('valkey'),
+    'sh',
+    '-c',
+    'export REDISCLI_AUTH="$VALKEY_PASSWORD"; exec valkey-cli --raw "$@"',
+    'valkey-cli',
+    ...args,
+  ]);
+}
+
+function sqlString(value: string) {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+async function psqlJson(sql: string): Promise<unknown> {
+  const output = await psql(sql);
+  return output ? JSON.parse(output) : null;
+}
+
+async function queueState(
+  queue: string,
+  jobIds: readonly string[],
+  prefix: string,
+) {
+  const key = (suffix: string) => `${prefix}:${queue}:${suffix}`;
+  const count = async (command: 'LLEN' | 'ZCARD', suffix: string) => {
+    const value = await valkey(command, key(suffix));
+    return Number(value || 0);
+  };
+  const jobs = [];
+  for (const jobId of jobIds) {
+    const membership = async (
+      state: 'wait' | 'active' | 'delayed' | 'completed' | 'failed',
+    ) => {
+      if (state === 'wait' || state === 'active')
+        return (await valkey('LPOS', key(state), jobId)) !== '';
+      return (await valkey('ZSCORE', key(state), jobId)) !== '';
+    };
+    let state = 'missing';
+    for (const candidate of [
+      'wait',
+      'active',
+      'delayed',
+      'completed',
+      'failed',
+    ] as const)
+      if (await membership(candidate)) {
+        state = candidate;
+        break;
+      }
+    const jobKey = `${prefix}:${queue}:${jobId}`;
+    jobs.push({
+      jobId,
+      state,
+      jobKeyPresent: (await valkey('TYPE', jobKey)) === 'hash',
+      attemptsMade: Number((await valkey('HGET', jobKey, 'attemptsMade')) || 0),
+      failedReason: (await valkey('HGET', jobKey, 'failedReason')) || null,
+    });
+  }
+  return {
+    counts: {
+      waiting: await count('LLEN', 'wait'),
+      active: await count('LLEN', 'active'),
+      delayed: await count('ZCARD', 'delayed'),
+      completed: await count('ZCARD', 'completed'),
+      failed: await count('ZCARD', 'failed'),
+    },
+    jobs,
+  };
+}
+
+async function collectRetrievalDiagnostics(matterId: string, fileName: string) {
+  const prefix = process.env.QUEUE_PREFIX ?? 'bull';
+  const documentStatuses = (await psqlJson(
+    `SELECT coalesce(json_agg(row_to_json(x)),'[]'::json) FROM (
+       SELECT d.id,d.display_name,d.current_version_id,v.id AS version_id,
+              v.status,v.stage,v.reason_code,v.ocr_state,v.ocr_failure_reason,
+              v.preview_state,v.preview_failure_reason,v.processing_attempts,
+              v.processing_claimed_at,v.next_retry_at,v.updated_at
+       FROM app.documents d
+       LEFT JOIN LATERAL (
+         SELECT * FROM app.document_versions version
+         WHERE version.org_id=d.org_id AND version.document_id=d.id
+         ORDER BY version.version_number DESC LIMIT 1
+       ) v ON true
+       WHERE d.project_id=${sqlString(matterId)}
+       ORDER BY d.display_name
+     ) x`,
+  )) as readonly { version_id?: string | null }[];
+  const versionIds = [
+    ...new Set(
+      documentStatuses
+        .map((row) => row.version_id)
+        .filter((id): id is string => typeof id === 'string'),
+    ),
+  ];
+  const jobs = versionIds.flatMap((versionId) => [
+    { queue: 'document', jobId: documentProcessJobId(versionId) },
+    { queue: 'doc-ocr', jobId: documentOcrJobId(versionId) },
+    { queue: 'doc-convert', jobId: documentPreviewJobId(versionId) },
+  ]);
+  const outboxStates = jobs.length
+    ? await psqlJson(
+        `SELECT coalesce(json_agg(row_to_json(x)),'[]'::json) FROM (
+           SELECT id,type,queue_name,sent_at,attempts,next_attempt_at,last_error_code
+           FROM ops.outbox WHERE id IN (${jobs.map((job) => sqlString(job.jobId)).join(',')})
+           ORDER BY id
+         ) x`,
+      )
+    : [];
+  const queueStates: Record<string, unknown> = {};
+  for (const queue of ['document', 'doc-ocr', 'doc-convert'])
+    queueStates[queue] = await queueState(
+      queue,
+      jobs.filter((job) => job.queue === queue).map((job) => job.jobId),
+      prefix,
+    );
+  const workerHeartbeats: Record<string, unknown> = {};
+  for (const service of ['ai-worker', 'document-worker', 'dispatcher'])
+    try {
+      workerHeartbeats[service] = JSON.parse(
+        await docker([
+          'exec',
+          await containerId(service),
+          'cat',
+          '/run/lexon/health/status.json',
+        ]),
+      );
+    } catch (error) {
+      workerHeartbeats[service] = {
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  return {
+    matterId,
+    fileName,
+    capturedAt: new Date().toISOString(),
+    documentStatuses,
+    outboxStates,
+    queueStates,
+    workerHeartbeats,
+  };
+}
+
+async function attachRetrievalDiagnostics(
+  testInfo: TestInfo,
+  matterId: string,
+  fileName: string,
+) {
+  const diagnostics = await collectRetrievalDiagnostics(matterId, fileName);
+  const outputPath = testInfo.outputPath(
+    'retrieval-readiness-diagnostics.json',
+  );
+  await writeFile(outputPath, `${JSON.stringify(diagnostics, null, 2)}\n`);
+  await testInfo.attach('retrieval-readiness-diagnostics', {
+    path: outputPath,
+    contentType: 'application/json',
+  });
+}
+
 async function waitForStatus(
   page: Page,
+  matterId: string,
   fileName: string,
   statusText: string | RegExp,
+  testInfo: TestInfo,
   timeoutMs = 180_000,
 ) {
   const row = page.locator('tr, [data-slot="data-mobile-row"]', {
     hasText: fileName,
   });
-  await expect(row.getByText(statusText)).toBeVisible({ timeout: timeoutMs });
+  try {
+    await expect(
+      row.getByText(statusText).filter({ visible: true }),
+    ).toBeVisible({
+      timeout: timeoutMs,
+    });
+  } catch (error) {
+    await attachRetrievalDiagnostics(testInfo, matterId, fileName).catch(
+      () => undefined,
+    );
+    throw error;
+  }
 }
 
 type WireDocument = {
@@ -347,7 +527,7 @@ test.describe.configure({ mode: 'serial' });
 test('retrieval answers render verified, Indonesian, hallucinated, OCR, and denied citation states end-to-end', async ({
   page,
   playwright,
-}) => {
+}, testInfo) => {
   test.setTimeout(600_000);
   await setupDewi(page, playwright);
   const unique = randomUUID().slice(0, 8);
@@ -377,9 +557,9 @@ test('retrieval answers render verified, Indonesian, hallucinated, OCR, and deni
     indonesianPath,
     scanPath,
   ]);
-  await waitForStatus(page, englishName, /ready/i);
-  await waitForStatus(page, indonesianName, /ready/i);
-  await waitForStatus(page, scanName, /ready/i);
+  await waitForStatus(page, matterId, englishName, /ready/i, testInfo);
+  await waitForStatus(page, matterId, indonesianName, /ready/i, testInfo);
+  await waitForStatus(page, matterId, scanName, /ready/i, testInfo);
 
   // English retrieval → verified pill → popover → viewer page jump.
   const verifiedChatId = await sendPrompt(
@@ -538,7 +718,7 @@ test('retrieval answers render verified, Indonesian, hallucinated, OCR, and deni
 
 test('zero-coverage retrieval shows the dedicated honesty warning and never absence-proof framing', async ({
   page,
-}) => {
+}, testInfo) => {
   test.setTimeout(300_000);
   await setupSoloUser(page);
   const unique = randomUUID().slice(0, 8);
@@ -546,7 +726,7 @@ test('zero-coverage retrieval shows the dedicated honesty warning and never abse
   const brokenName = `broken-zero-${unique}.pdf`;
   const brokenPath = await fixtureFile(brokenName, brokenPdf());
   await uploadFilesInMatter(page, matterId, [brokenPath]);
-  await waitForStatus(page, brokenName, /failed/i);
+  await waitForStatus(page, matterId, brokenName, /failed/i, testInfo);
 
   await sendPrompt(
     page,
