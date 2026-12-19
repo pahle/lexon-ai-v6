@@ -1100,6 +1100,13 @@
       "when": 1793808010206,
       "tag": "0206_word_addin_insertion_outcome_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1793808010208,
+      "tag": "0208_c1_stable_ocr_chunk_slots",
+      "breakpoints": true
     }
   ]
 }
