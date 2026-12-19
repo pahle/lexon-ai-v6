@@ -42,7 +42,7 @@ import { useAccountActions } from './account-actions';
 
 const tone = {
   active: 'neutral',
-  unverified: 'warning',
+  unverified: 'attention',
   disabled: 'inactive',
 } as const;
 const cap = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
@@ -201,7 +201,7 @@ function Body({ account }: { account: PlatformAccountDetail }) {
             value: account.emailVerified ? (
               'Yes'
             ) : (
-              <StatusBadge tone="warning">No</StatusBadge>
+              <StatusBadge tone="attention">No</StatusBadge>
             ),
           },
           {

@@ -171,6 +171,11 @@ const previews = {
   },
 };
 
+test('the globals token header names LEX-DS-001 v3.8', () => {
+  assert.match(css, /LEX-DS-001 v3\.8/);
+  assert.doesNotMatch(css, /LEX-DS-001 v3\.0\.1/);
+});
+
 test('defines every LEX-DS-001 v3.0.1 token in the light and dark themes', () => {
   for (const [theme, expectedTokens] of Object.entries(expected)) {
     for (const [name, value] of Object.entries(expectedTokens))

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TabularApi } from '../../lib/tabular-api';
+import { PageTitle } from '../ui/page-title';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import {
@@ -51,9 +52,7 @@ export function TabularNewReviewPage({ client }: { client: TabularApi }) {
         >
           Back to tabular reviews
         </Button>
-        <h1 className="font-serif text-[32px] leading-[1.15] font-normal tracking-[-0.005em]">
-          New tabular review
-        </h1>
+        <PageTitle>New tabular review</PageTitle>
         <p className="text-muted-foreground mt-2 max-w-lg text-sm leading-6">
           Compare indexed documents side by side across citation-backed
           extraction columns. You will add documents and columns next. The

@@ -32,7 +32,7 @@ const STATUS = [
 ];
 
 const statusBadge = (i: AccountInvitation) => (
-  <StatusBadge tone={i.status === 'expired' ? 'warning' : 'neutral'}>
+  <StatusBadge tone={i.status === 'expired' ? 'attention' : 'neutral'}>
     {i.status === 'expired' ? 'Expired' : 'Pending'}
   </StatusBadge>
 );

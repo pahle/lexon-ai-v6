@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { PageTitle } from '../ui/page-title';
 import { consumeRouteHeadingFocus } from './navigation-focus';
 
 export function PageHeader(_props: {
@@ -32,13 +33,9 @@ export function PageHeader(_props: {
           : `flex flex-wrap items-center justify-between gap-4 ${showDivider ? 'border-b border-border pb-4' : ''}`
       }
     >
-      <h1
-        ref={heading}
-        tabIndex={-1}
-        className="min-w-0 text-balance font-serif text-2xl font-bold"
-      >
+      <PageTitle ref={heading} tabIndex={-1} className="text-balance">
         {title}
-      </h1>
+      </PageTitle>
       {actions ? (
         <div className="flex items-center gap-2">{actions}</div>
       ) : null}

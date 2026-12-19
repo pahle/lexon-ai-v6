@@ -1455,7 +1455,7 @@ it('renders a persisted failed response with a retry action after reload', async
     expect(alerts).toHaveLength(1);
     const alert = alerts[0]!;
     expect(alert.textContent).toContain('The response could not be completed.');
-    expect(alert.className).toContain('rounded-xl');
+    expect(alert.className).toContain('rounded-[12px]');
     expect(alert.className).toContain('bg-muted');
     expect(alert.className).toContain('pl-3.5');
     const retry = alert.querySelector<HTMLButtonElement>(
