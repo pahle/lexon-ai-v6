@@ -146,7 +146,11 @@ it('runs the edit-document family inside the approved real-eval envelope using o
   });
 
   expect(report.cases).toEqual(
-    dataset.cases.map((testCase) => ({ caseId: testCase.id, score: 1 })),
+    dataset.cases.map((testCase) => ({
+      caseId: testCase.id,
+      score: 1,
+      outcome: { transport: 'passed', assertion: 'passed' },
+    })),
   );
   expect(observed.length).toBeLessThanOrEqual(16);
   expect(observed.length).toBe(13);
@@ -154,4 +158,45 @@ it('runs the edit-document family inside the approved real-eval envelope using o
   expect(JSON.stringify(observed[0]?.body.tools)).toContain('edit_document');
   for (const entry of observed)
     expect(entry.body.max_tokens).toBeLessThanOrEqual(512);
+}, 180_000);
+
+it('reports every edit-document case as not reached when the invocation budget stops before provider transport', async () => {
+  const dataset = loadEditDocumentDataset();
+  let providerRequests = 0;
+  const fakeFetch: typeof fetch = async () => {
+    providerRequests += 1;
+    throw new Error('provider must not be invoked');
+  };
+  const report = await runRealEvaluations({
+    budgetUsd: '0.000000000001',
+    maxRequests: 16,
+    maxOutputTokens: 512,
+    maxEstimatedInputTokens: 16384,
+    editDocumentMaxEstimatedInputTokens: 18650,
+    priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
+    timeoutMs: 300000,
+    includeBaseCases: false,
+    includeChatCases: false,
+    includeMemoryCases: false,
+    includeWebresearchCases: false,
+    includeSkillsCases: false,
+    includeEditDocumentCases: true,
+    fetch: fakeFetch,
+    services: inject('evaluationServices'),
+    env: {
+      OPENROUTER_API_KEY: 'test-only-key',
+      LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: new Date().toISOString().slice(0, 10),
+      LEXON_REAL_EVAL_ALLOCATION_ATTESTED:
+        '0.10-usd-dedicated-no-other-consumers',
+    },
+  });
+
+  expect(providerRequests).toBe(0);
+  expect(report.cases).toEqual(
+    dataset.cases.map((testCase) => ({
+      caseId: testCase.id,
+      score: 0,
+      outcome: { transport: 'not_reached', assertion: 'not_reached' },
+    })),
+  );
 }, 180_000);

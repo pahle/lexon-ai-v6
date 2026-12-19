@@ -42,6 +42,10 @@ export type {
   EvaluationSubagentScenario,
 } from './evaluation-contracts.js';
 export {
+  editDocumentOutcome,
+  type EvaluationCaseOutcome,
+} from './evaluation-outcome.js';
+export {
   measureDocumentRetrievalQualityBenchmark,
   type RetrievalQualityBenchmarkDataset,
   type RetrievalQualityBenchmarkMeasurement,
@@ -263,7 +267,9 @@ function safeScoreReport(
           subagentScenarioIdPattern.test(caseId) ||
           editDocumentScenarioIdPattern.test(caseId),
       )
-      .map(({ caseId, score }) => ({ caseId, score })),
+      .map(({ caseId, score, outcome }) =>
+        outcome === undefined ? { caseId, score } : { caseId, score, outcome },
+      ),
   };
 }
 export { buildTabularExtractionPrompt } from '../modules/tabular-review/tabular-extraction-plan.js';
