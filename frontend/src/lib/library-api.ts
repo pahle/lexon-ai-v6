@@ -64,6 +64,7 @@ export type LibraryTreeInput = {
 
 export type LibrarySearchInput = {
   query?: string | undefined;
+  documentId?: string | undefined;
   type?: LibraryFileType | undefined;
   cursor?: string | undefined;
   limit?: number | undefined;

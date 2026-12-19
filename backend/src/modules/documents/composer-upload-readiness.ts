@@ -6,6 +6,7 @@ import {
   DocumentUploadRepository,
   type TenantSession,
 } from '../../infrastructure/db/index.js';
+import { composerUploadState } from './composer-uploads.js';
 
 export interface ComposerUploadReadinessRow {
   readonly fileState:
@@ -37,21 +38,14 @@ interface WaitOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly waitMs?: number;
   readonly pollMs?: number;
+  /** Synchronous cancellation/heartbeat probe run on every poll iteration. */
+  readonly checkContinue?: () => void;
 }
 
-function uploadState(
-  row: ComposerUploadReadinessRow | null,
-): ComposerDocumentUploadReference['state'] {
-  if (!row) return 'failed';
-  if (row.fileState === 'refused' || row.fileState === 'cancelled')
-    return 'failed';
-  if (row.fileState === 'pending' || row.fileState === 'uploaded')
-    return 'uploading';
-  if (row.versionStatus === 'ready') return 'ready';
-  if (row.versionStatus === 'failed' || row.versionStatus === 'blocked')
-    return 'failed';
-  return 'processing';
-}
+const uploadState = (row: ComposerUploadReadinessRow | null) =>
+  row === null
+    ? ('failed' as const)
+    : composerUploadState(row.fileState, row.versionStatus ?? undefined);
 
 function materialize(
   reference: ComposerDocumentUploadReference,
@@ -88,6 +82,7 @@ export async function waitForComposerUploads(
   if (references.length === 0) return { elapsedMs: 0, documents: [] };
 
   while (true) {
+    options.checkContinue?.();
     const rows = await Promise.all(
       references.map((reference) =>
         options.read(reference.uploadSessionId, reference.fileId),
@@ -142,13 +137,14 @@ export function composerUploadReadinessNote(
     if (document.outcome === 'ready')
       return `- ${document.displayName}: ready for search and reading in this run`;
     if (document.outcome === 'timed_out')
-      return `- ${document.displayName}: still processing after ${seconds} seconds; unavailable in this run`;
-    return `- ${document.displayName}: upload failed or was refused; unavailable in this run`;
+      return `- ${document.displayName}: timed_out after ${seconds} seconds; unavailable in this run`;
+    return `- ${document.displayName}: failed or refused; unavailable in this run`;
   });
+  // Facts only. The behavioral instruction lives in trusted system
+  // instructions; untrusted context must never become an instruction channel.
   return [
-    'Server-generated composer upload readiness:',
+    'Server-generated composer upload readiness facts:',
     ...lines,
-    'Do not claim to have read unavailable files. If any file is unavailable, name it and explain that it could not be read in this answer.',
   ].join('\n');
 }
 

@@ -188,8 +188,42 @@ it('finds personal-library extraction status through the production upload API r
   expect(searchDocuments).toHaveBeenCalledWith(
     'personal',
     'files',
-    expect.objectContaining({ query: 'Perjanjian Sewa.pdf' }),
+    expect.objectContaining({ documentId, limit: 1 }),
   );
+});
+
+it('stops readiness polling at the bounded wait and keeps the chip as still processing', async () => {
+  const api = apiSpy();
+  const readiness = vi.fn(async () => 'processing' as const);
+  function TimeoutHarness() {
+    const uploads = useComposerUploads(api, {
+      readiness,
+      uploader: vi.fn(async () => undefined),
+      pollIntervalMs: 1,
+      readinessTimeoutMs: 0,
+      sentRetentionMs: 20,
+    });
+    return (
+      <>
+        <ComposerUploadButton onFiles={uploads.addFiles} />
+        <ComposerUploadChips entries={uploads.entries} onRemove={uploads.remove} />
+      </>
+    );
+  }
+  const view = await render(
+    <TimeoutHarness />,
+  );
+  try {
+    await chooseFile(view.container, pdfFile());
+    await settleUntil(() =>
+      view.container.textContent?.includes('Still processing') === true,
+    );
+    const calls = readiness.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(readiness.mock.calls.length).toBe(calls);
+  } finally {
+    await view.unmount();
+  }
 });
 
 it('shows an immediate uploading chip with progress, then exposes a processing upload reference after completion', async () => {

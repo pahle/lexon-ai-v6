@@ -268,6 +268,7 @@ export class DocumentRepository {
       kind: 'files' | 'templates';
       ownerUserId: string | null;
       query?: string;
+      documentId?: string;
       mediaTypes?: readonly string[];
       cursor?: { sortKey: string; id: string };
       limit: number;
@@ -279,6 +280,10 @@ export class DocumentRepository {
     if (input.query !== undefined) {
       values.push(`%${input.query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
       filter += ` AND lower(d.display_name) LIKE lower($${values.length})`;
+    }
+    if (input.documentId !== undefined) {
+      values.push(input.documentId);
+      filter += ` AND d.id=$${values.length}::uuid`;
     }
     if (input.mediaTypes !== undefined) {
       values.push([...input.mediaTypes]);

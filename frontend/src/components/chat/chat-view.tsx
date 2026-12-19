@@ -15,7 +15,7 @@ import { Thread } from '@/components/assistant-ui/elements/thread.aui';
 import { ChatRuntime } from './chat-runtime';
 import type { ChatApi, ChatTree } from '@lexon/contracts';
 import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useCallback,
   useEffect,
@@ -62,6 +62,7 @@ import {
 } from '@/components/chat/composer-skill';
 import { createWorkflowsClient } from '@/lib/workflows-api';
 import { createSkillsClient } from '@/lib/skills-api';
+import { createMattersClient } from '@/lib/matters-api';
 import {
   ComposerUploadChips,
   createMatterComposerUploadApi,
@@ -184,6 +185,26 @@ function ChatViewSession({
     [uploadProjectId],
   );
   const composerUploads = useComposerUploads(uploadApi);
+  const mattersClient = useMemo(
+    () => createMattersClient({ baseUrl: '/api' }),
+    [],
+  );
+  const matterAccess = useQuery({
+    queryKey: ['matters', orgId, uploadProjectId, 'detail'],
+    queryFn: () => mattersClient.detail(uploadProjectId!),
+    enabled: uploadProjectId !== undefined,
+    staleTime: 30_000,
+  });
+  const chatUploadContextKnown = !chatId || tree !== null;
+  const uploadDisabledReason = !chatUploadContextKnown
+    ? 'Wait until the chat finishes loading.'
+    : uploadProjectId !== undefined
+      ? matterAccess.isPending
+        ? 'Checking matter access…'
+        : matterAccess.data?.myRole === 'viewer'
+          ? 'You have view-only access to this matter.'
+          : undefined
+      : undefined;
   const [selectedWorkflow, setSelectedWorkflow] =
     useState<ComposerWorkflowSelection | null>(null);
   const [selectedSkills, setSelectedSkills] = useState<
@@ -572,6 +593,7 @@ function ChatViewSession({
           selectedDocument={selectedDocument}
           onSelectedDocumentChange={setSelectedDocument}
           composerUploads={composerUploads}
+          uploadDisabledReason={uploadDisabledReason}
           selectedWorkflow={selectedWorkflow}
           onSelectedWorkflowChange={setSelectedWorkflow}
           selectedSkills={selectedSkills}
@@ -711,6 +733,7 @@ function ChatViewSession({
                 onChange={setSelectedDocument}
                 disabled={sending}
                 onUploadFiles={composerUploads.addFiles}
+                {...(uploadDisabledReason ? { uploadDisabledReason } : {})}
               />
               <ComposerWorkflowPicker
                 selectedWorkflow={selectedWorkflow}

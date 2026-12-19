@@ -7,7 +7,7 @@ import { IdentityError } from '../identity-access/index.js';
 
 const invalid = () => new IdentityError('VALIDATION_ERROR', 422);
 
-function uploadState(
+export function composerUploadState(
   fileState:
     | 'pending'
     | 'uploaded'
@@ -81,7 +81,7 @@ export async function resolveComposerDocumentUploads(
       displayName: file.declaredName,
       mediaType:
         file.mediaType as ComposerDocumentUploadReference['mediaType'],
-      state: uploadState(file.state, version?.status),
+      state: composerUploadState(file.state, version?.status),
     });
   }
   return resolved;

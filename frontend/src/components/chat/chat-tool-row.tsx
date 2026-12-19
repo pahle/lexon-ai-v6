@@ -86,6 +86,41 @@ export function ChatWaitingDot() {
   );
 }
 
+
+function documentActivity(output: unknown): Record<string, unknown> | null {
+  if (output === null || typeof output !== 'object' || Array.isArray(output))
+    return null;
+  const activity = (output as Record<string, unknown>).activity;
+  return activity !== null && typeof activity === 'object' && !Array.isArray(activity)
+    ? (activity as Record<string, unknown>)
+    : null;
+}
+
+function documentToolDoneLabel(toolName: string, output: unknown): string | null {
+  const activity = documentActivity(output);
+  if (toolName === 'list_documents') {
+    const count = typeof activity?.documentCount === 'number' ? activity.documentCount : null;
+    return count === null ? 'Listed documents' : `Listed ${count} document${count === 1 ? '' : 's'}`;
+  }
+  if (toolName === 'read_documents') {
+    const documents = Array.isArray(activity?.documents) ? activity.documents : [];
+    const first = documents[0];
+    const name =
+      first !== null && typeof first === 'object' && !Array.isArray(first) &&
+      typeof (first as Record<string, unknown>).displayName === 'string'
+        ? (first as Record<string, unknown>).displayName as string
+        : null;
+    if (name && documents.length === 1) return `Read ${name}`;
+    if (documents.length > 1) return `Read ${documents.length} documents`;
+    return 'Read documents';
+  }
+  if (toolName === 'find_in_document') {
+    const name = typeof activity?.displayName === 'string' ? activity.displayName : null;
+    return name ? `Searched in ${name}` : 'Searched in document';
+  }
+  return null;
+}
+
 const DENIED: ReadonlySet<OperationStatus> = new Set([
   'rejected',
   'dismissed',
@@ -550,22 +585,28 @@ export function ChatToolRow(props: ChatToolRowProps) {
           <span className="text-foreground font-medium">{deadline}</span>
         </>
       ) : (
-        (copy?.done ?? prettifyKey(props.toolName))
+        (documentToolDoneLabel(props.toolName, output) ??
+        copy?.done ??
+        prettifyKey(props.toolName))
       );
   }
 
   const isDeadline = props.toolName === 'deadline_calculator';
+  const isDocumentTool = ['list_documents', 'read_documents', 'find_in_document'].includes(
+    props.toolName,
+  );
   const inputFields = isDeadline
     ? deadlineInputFields(input)
     : isMemory
       ? memoryInputFields(input)
-      : genericFields(input);
+      : isDocumentTool
+        ? []
+        : genericFields(input);
   const resultFields = isDeadline
     ? deadlineResultFields(output)
-    : isMemory
-      ? // Memory results are non-sensitive confirmations or refusals the row
-        // label already explains — never a Result section (spec §9 rows stay
-        // compact; the input card is the detail).
+    : isMemory || isDocumentTool
+      ? // Memory/document rows are compact dedicated activity rows; document
+        // text and excerpt plumbing never enter the DOM through generic output.
         []
       : genericFields(
           output !== null &&

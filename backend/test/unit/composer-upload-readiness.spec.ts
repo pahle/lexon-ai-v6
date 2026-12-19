@@ -167,8 +167,24 @@ describe('waitForComposerUploads', () => {
     const { composerUploadReadinessNote } =
       await import('../../src/modules/documents/composer-upload-readiness.js');
     const note = composerUploadReadinessNote(result);
-    expect(note).toContain('contract.pdf: still processing after 5 seconds');
-    expect(note).toContain('blocked.pdf: upload failed or was refused');
-    expect(note).toContain('Do not claim to have read unavailable files');
+    expect(note).toContain('contract.pdf: timed_out after 5 seconds');
+    expect(note).toContain('blocked.pdf: failed or refused');
+    expect(note).not.toContain('Do not claim');
+  });
+
+  test('runs the continuation probe on every poll so cancellation is prompt', async () => {
+    const time = clock();
+    let probes = 0;
+    await waitForComposerUploads([reference], {
+      read: async () => row({ fileState: 'completed', versionStatus: 'extracting' }),
+      now: time.now,
+      sleep: time.sleep,
+      waitMs: 3_000,
+      pollMs: 1_000,
+      checkContinue: () => {
+        probes += 1;
+      },
+    });
+    expect(probes).toBeGreaterThanOrEqual(4);
   });
 });

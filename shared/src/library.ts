@@ -258,6 +258,7 @@ export const LIBRARY_FILE_TYPE_MEDIA_TYPES: Record<
 
 export const LibraryDocumentSearchInputSchema = z.strictObject({
   query: z.string().min(1).max(240).optional(),
+  documentId: z.uuid().optional(),
   type: LibraryFileTypeSchema.optional(),
   cursor: z.string().min(1).max(256).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),

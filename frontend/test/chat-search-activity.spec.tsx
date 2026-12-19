@@ -53,6 +53,67 @@ it('renders the collapsed r22 search row as one plain muted line with the match 
   await view.unmount();
 });
 
+
+it('reads the C1 document-array coverage shape and reports newer processing versions separately', async () => {
+  const view = await render(
+    <ChatSearchActivityRow
+      activity={{
+        ...base,
+        coverage: {
+          totalDocuments: 12,
+          searchedDocuments: 9,
+          processing: [
+            { documentId: operationId, displayName: 'processing.pdf' },
+            { documentId: operationId, displayName: 'processing-2.pdf' },
+          ],
+          failed: [{ documentId: operationId, displayName: 'failed.pdf' }],
+          ocrIncomplete: [{ documentId: operationId, displayName: 'scan.pdf' }],
+          newerProcessing: [
+            { documentId: operationId, displayName: 'versioned.pdf' },
+          ],
+        } as never,
+      }}
+    />,
+  );
+  await click(view.container.querySelector('[data-search-activity]')!);
+  const detail = view.container.querySelector('[data-search-activity-detail]');
+  expect(detail?.textContent).toContain('9 of 12 documents');
+  expect(detail?.textContent).toContain('Still indexing');
+  expect(detail?.textContent).toContain('2');
+  expect(detail?.textContent).toContain('Failed to index');
+  expect(detail?.textContent).toContain('OCR-incomplete');
+  expect(detail?.textContent).toContain('Newer versions processing');
+  expect(detail?.textContent).toContain('1');
+  expect(detail?.textContent).not.toContain('0 of 0 documents');
+  await view.unmount();
+});
+
+it('warns with counts derived from the C1 coverage arrays', async () => {
+  const view = await render(
+    <ChatSearchActivityRow
+      activity={{
+        ...base,
+        matchCount: 0,
+        coverage: {
+          totalDocuments: 4,
+          searchedDocuments: 1,
+          processing: [
+            { documentId: operationId, displayName: 'processing.pdf' },
+            { documentId: operationId, displayName: 'processing-2.pdf' },
+          ],
+          failed: [{ documentId: operationId, displayName: 'failed.pdf' }],
+          ocrIncomplete: [],
+          newerProcessing: [],
+        } as never,
+      }}
+    />,
+  );
+  expect(view.container.querySelector('[data-coverage-warning]')?.textContent).toBe(
+    '3 of 4 documents are not yet searchable — 2 still indexing, 1 failed.',
+  );
+  await view.unmount();
+});
+
 it('expands to categorized field lists with arm statistics and coverage, never raw JSON or SQL', async () => {
   const view = await render(<ChatSearchActivityRow activity={base} />);
   await click(view.container.querySelector('[data-search-activity]')!);

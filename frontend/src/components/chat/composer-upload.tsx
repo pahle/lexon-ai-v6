@@ -73,6 +73,7 @@ export interface ComposerUploadEntry {
   readonly state: ComposerUploadEntryState;
   readonly progress: number;
   readonly error?: string;
+  readonly readinessTimedOut?: boolean;
   readonly sent?: boolean;
   readonly documentId?: string;
   readonly documentVersionId?: string;
@@ -148,6 +149,7 @@ export function useComposerUploads(
       file: DocumentUploadSessionFile,
     ) => Promise<'processing' | 'ready' | 'failed'>;
     pollIntervalMs?: number;
+    readinessTimeoutMs?: number;
     sentRetentionMs?: number;
   },
 ) {
@@ -155,6 +157,8 @@ export function useComposerUploads(
   const onCompleted = options?.onCompleted;
   const readiness = options?.readiness ?? api?.readiness;
   const pollIntervalMs = options?.pollIntervalMs ?? 1_000;
+  const readinessTimeoutMs =
+    options?.readinessTimeoutMs ?? COMPOSER_DOCUMENT_READINESS_WAIT_MS + 5_000;
   const sentRetentionMs =
     options?.sentRetentionMs ?? COMPOSER_DOCUMENT_READINESS_WAIT_MS + 5_000;
   const [entries, setEntries] = useState<readonly ComposerUploadEntry[]>([]);
@@ -181,6 +185,8 @@ export function useComposerUploads(
   const pollReadiness = useCallback(
     (key: string, file: DocumentUploadSessionFile) => {
       if (!readiness) return;
+      const startedAt = Date.now();
+      let attempt = 0;
       const poll = async () => {
         const control = controlsRef.current.get(key);
         if (control?.cancelled) return;
@@ -202,11 +208,17 @@ export function useComposerUploads(
           // Transient detail/list failures are not upload failures; keep the
           // bounded status display honest by polling again.
         }
-        window.setTimeout(() => void poll(), pollIntervalMs);
+        if (Date.now() - startedAt >= readinessTimeoutMs) {
+          updateEntry(key, { readinessTimedOut: true });
+          return;
+        }
+        attempt += 1;
+        const delay = Math.min(pollIntervalMs * 2 ** Math.min(attempt, 4), 5_000);
+        window.setTimeout(() => void poll(), delay);
       };
       window.setTimeout(() => void poll(), pollIntervalMs);
     },
-    [pollIntervalMs, readiness, updateEntry],
+    [pollIntervalMs, readiness, readinessTimeoutMs, updateEntry],
   );
 
   const uploadOne = useCallback(
@@ -443,8 +455,8 @@ export function createPersonalLibraryComposerUploadApi(
       if (!file.documentId) return 'processing';
       try {
         const result = await client.searchDocuments('personal', 'files', {
-          query: file.name,
-          limit: 100,
+          documentId: file.documentId,
+          limit: 1,
         });
         const document = result.items.find(
           (item) => item.id === file.documentId,
@@ -460,7 +472,8 @@ export function createPersonalLibraryComposerUploadApi(
 function statusText(entry: ComposerUploadEntry): string {
   if (entry.state === 'failed') return entry.error ?? 'Upload failed.';
   if (entry.state === 'ready') return 'Ready';
-  if (entry.state === 'processing') return 'Processing…';
+  if (entry.state === 'processing')
+    return entry.readinessTimedOut ? 'Still processing' : 'Processing…';
   const percent = Math.round(entry.progress * 100);
   return entry.progress > 0 ? `Uploading… ${percent}%` : 'Uploading…';
 }

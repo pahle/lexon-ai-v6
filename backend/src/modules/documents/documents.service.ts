@@ -160,22 +160,16 @@ export class DocumentsService {
     userIds: ReadonlySet<string>,
   ): Promise<Map<string, string>> {
     const names = new Map<string, string>();
-    if (!this.port || userIds.size === 0) return names;
+    if (userIds.size === 0) return names;
     try {
-      await this.port.transaction(identity, async (tx, headers) => {
-        const result = await tx.call('listMembers', {
-          headers,
-          query: {
-            organizationId: orgId,
-            limit: 100,
-            filterField: 'userId',
-            filterOperator: 'in',
-            filterValue: [...userIds],
-          },
-        });
-        for (const member of result.members)
-          if (userIds.has(member.userId))
-            names.set(member.userId, member.user.name);
+      await this.database.withTenant({ orgId }, async (tx) => {
+        const { client } = requireSession(tx);
+        const rows = await client.query<{ user_id: string; name: string }>(
+          'SELECT user_id,name FROM ops.lexon_member_display_names($1,$2::uuid[])',
+          [orgId, [...userIds]],
+        );
+        for (const row of rows.rows)
+          if (userIds.has(row.user_id)) names.set(row.user_id, row.name);
       });
     } catch {
       // The member directory is a best-effort label source.
@@ -303,6 +297,7 @@ export class DocumentsService {
     },
     input: {
       query?: string;
+      documentId?: string;
       type?: LibraryFileType;
       cursor?: string;
       limit?: number;
@@ -338,6 +333,9 @@ export class DocumentsService {
           kind: collection.kind,
           ownerUserId,
           ...(input.query !== undefined ? { query: input.query } : {}),
+          ...(input.documentId !== undefined
+            ? { documentId: input.documentId }
+            : {}),
           ...(input.type !== undefined
             ? { mediaTypes: LIBRARY_FILE_TYPE_MEDIA_TYPES[input.type] }
             : {}),

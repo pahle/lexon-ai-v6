@@ -14,7 +14,22 @@ function numberValue(record: Record<string, unknown> | null, key: string) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+function arrayLength(record: Record<string, unknown> | null, key: string) {
+  const value = record?.[key];
+  return Array.isArray(value) ? value.length : 0;
+}
+
 function coverageNumbers(coverage: Record<string, unknown> | null) {
+  if (coverage && typeof coverage.totalDocuments === 'number') {
+    return {
+      total: numberValue(coverage, 'totalDocuments'),
+      indexed: numberValue(coverage, 'searchedDocuments'),
+      pending: arrayLength(coverage, 'processing'),
+      failed: arrayLength(coverage, 'failed'),
+      ocrIncomplete: arrayLength(coverage, 'ocrIncomplete'),
+      newerProcessing: arrayLength(coverage, 'newerProcessing'),
+    };
+  }
   return {
     total: numberValue(coverage, 'total'),
     indexed: numberValue(coverage, 'indexed'),
@@ -23,6 +38,7 @@ function coverageNumbers(coverage: Record<string, unknown> | null) {
     ocrIncomplete:
       numberValue(coverage, 'ocrIncomplete') +
       numberValue(coverage, 'ocr_incomplete'),
+    newerProcessing: 0,
   };
 }
 
@@ -229,6 +245,12 @@ export function ChatSearchActivityRow({
                 <Field label="Still indexing" value={coverage.pending} />
                 <Field label="Failed to index" value={coverage.failed} />
                 <Field label="OCR-incomplete" value={coverage.ocrIncomplete} />
+                {coverage.newerProcessing > 0 ? (
+                  <Field
+                    label="Newer versions processing"
+                    value={coverage.newerProcessing}
+                  />
+                ) : null}
               </>
             ) : (
               <Field label="Coverage" value="Unavailable" />

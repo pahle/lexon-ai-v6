@@ -144,6 +144,7 @@ export type ThreadProps = {
   effort?: 'high' | 'max';
   onEffortChange?: ((effort: 'high' | 'max') => void) | undefined;
   composerUploads?: ComposerUploadsState | undefined;
+  uploadDisabledReason?: string | undefined;
   selectedDocument?: { versionId: string; name: string } | null | undefined;
   onSelectedDocumentChange?:
     | ((document: { versionId: string; name: string } | null) => void)
@@ -305,6 +306,7 @@ const isHistoryLoadingView = (state: AssistantState) =>
 export const Thread: FC<ThreadProps> = ({
   displayName,
   composerUploads,
+  uploadDisabledReason,
   selectedDocument,
   onSelectedDocumentChange,
   selectedWorkflow,
@@ -419,6 +421,7 @@ export const Thread: FC<ThreadProps> = ({
                   effort={effort}
                   onEffortChange={onEffortChange}
                   composerUploads={composerUploads}
+                  uploadDisabledReason={uploadDisabledReason}
                   selectedDocument={selectedDocument}
                   onSelectedDocumentChange={onSelectedDocumentChange}
                   selectedWorkflow={selectedWorkflow}
@@ -1259,6 +1262,7 @@ const Composer: FC<
     | 'effort'
     | 'onEffortChange'
     | 'composerUploads'
+    | 'uploadDisabledReason'
     | 'selectedDocument'
     | 'onSelectedDocumentChange'
     | 'selectedWorkflow'
@@ -1271,6 +1275,7 @@ const Composer: FC<
   effort = 'high',
   onEffortChange,
   composerUploads,
+  uploadDisabledReason,
   selectedDocument,
   onSelectedDocumentChange,
   selectedWorkflow,
@@ -1518,6 +1523,7 @@ const Composer: FC<
             {...(composerUploads
               ? { onUploadFiles: composerUploads.addFiles }
               : {})}
+            {...(uploadDisabledReason ? { uploadDisabledReason } : {})}
           />
           <ComposerWorkflowPicker
             selectedWorkflow={selectedWorkflow ?? null}
