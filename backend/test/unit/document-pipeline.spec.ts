@@ -321,11 +321,17 @@ describe('DocumentProcessor orchestration', () => {
     expect(state.outcomes.some((o) => o.action === 'release')).toBe(true);
   });
 
-  it('scan-unavailable at the attempt bound fails terminal instead', async () => {
+  it('scan-unavailable at the attempt bound fails terminal with the explicit safe reason and stays closed', async () => {
     const { processor, state } = harness('unavailable', 3);
     const result = await processor.execute(envelope(VER));
     expect(result).toBe('complete');
-    expect(state.outcomes.some((o) => o.action === 'fail')).toBe(true);
+    expect(state.outcomes.find((o) => o.action === 'fail')).toMatchObject({
+      stage: 'scanning',
+      reason: 'scan_unavailable',
+    });
+    // Fail-closed means the unscanned object never becomes active bytes, even
+    // after the retry budget is exhausted and the row becomes terminal.
+    expect(state.activeWritten).toHaveLength(0);
   });
 
   it('a duplicate execution after activation does not rewrite bytes', async () => {
