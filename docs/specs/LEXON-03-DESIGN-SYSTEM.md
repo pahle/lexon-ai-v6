@@ -1,5 +1,5 @@
 ---
-version: "3.7"
+version: "3.8"
 name: Lexon
 description: "Lexon brand v4.1 on shadcn/ui base-nova and assistant-ui components: white surfaces and ink text, Merah Segel red only for primary actions and flagged items, Inter for the interface, EB Garamond for headlines, TeX Gyre Bonum for legal quotations, light and dark themes."
 brand-source: "docs/brand/lexon-2026-v4.1/ (product owner's LEXON Brand Kit 2026 v4.1)"
@@ -86,8 +86,8 @@ breakpoints: [768px]
 | Field | Value |
 |---|---|
 | **Document** | LEX-DS-001 |
-| **Version** | 3.7 |
-| **Date** | 16 December 2026 |
+| **Version** | 3.8 |
+| **Date** | 19 December 2026 |
 | **Companions** | [Technology Stack](./LEXON-01-TECHNOLOGY-STACK.md) · [System Architecture](./LEXON-02-SYSTEM-ARCHITECTURE.md) |
 | **Brand source** | [`docs/brand/lexon-2026-v4.1/`](../brand/lexon-2026-v4.1/README.md) (logo, fonts, kit theme) |
 | **Visual target** | [`docs/design/f4.1-prototype/`](../design/f4.1-prototype/README.md) (revision 14.9, approved 2026-11-19) |
@@ -130,7 +130,8 @@ reads a 60-page contract.
   is the default. Components never branch on the theme.
 - **Dark theme keeps the red fill** for primary buttons (white text 6.65:1);
   red **text** and focus rings use the lighter `#F0646C`.
-- **Desktop and tablet first** (≥ 768px). Below 768px, layouts stack and
+- **Desktop and tablet first** (≥ 768px). Below 768px (strictly: a 768px
+  viewport is desktop/tablet, 767px is mobile), layouts stack and
   remain usable; dense views may show a "best on a larger screen" notice.
 
 ## 2. Color
@@ -182,6 +183,21 @@ Rules:
 - `border` and `input` are decorative (≤ 2.4:1). Inputs rely on their label
   and the focus ring for the non-text cue.
 - Status colors always come with an icon or a label, never color alone.
+- **Status presentation map** (one shared map, §5.1). Every product status
+  resolves to one tone; every tone renders its text label, and its icon is
+  decorative:
+
+  | Tone | Used for | Color | Icon |
+  |---|---|---|---|
+  | processing | queued, scanning, extracting, running | `muted-foreground` | loader circle (static; animated only inside a busy control) |
+  | success | ready, done, verified, on | `success` | circle check |
+  | warning | needs review, expiring, partial | `warning` | triangle alert |
+  | attention / failed | flagged, failed, error, unverified, expired | `red-text` (flag) | circle alert |
+  | stopped | cancelled, stopped, disabled | `muted-foreground` | circle slash |
+  | neutral | any normal state | `foreground` on `muted` | none |
+
+  Status color is never written as a hex value or a Tailwind palette class
+  outside the token definitions; a static gate enforces this.
 
 ## 3. Typography
 
@@ -203,7 +219,8 @@ Rules:
   |---|---|---|---|
   | New-chat greeting | EB Garamond | 46px (mobile 32px) | 400 |
   | Auth title | EB Garamond | 36px / 1.1 (mobile 30px) | 400 |
-  | Page title (Chats, platform) | EB Garamond | 32px / normal (the font's default), letter-spacing −0.005em | 400 |
+  | Page title (list, platform, and creation pages) | EB Garamond | 32px / normal (the font's default), letter-spacing −0.005em | 400 |
+  | Record title (one record: skill, workflow, matter, document, review) | EB Garamond | 30px / 1.15 (mobile 26px), letter-spacing −0.005em | 400 |
   | Status title | EB Garamond | 32px / 1.15 | 400 |
   | Settings section title | EB Garamond | 26px | 400 |
   | Auth cover statement | EB Garamond | 44px / 1.15 | 400 |
@@ -244,6 +261,10 @@ Rules:
   `ghost`, `destructive`, sizes).
 - **Radius:** shadcn `--radius` is `0.625rem` (10px); component radii derive
   from it as shadcn defines. The composer uses 20px.
+  Cards, error rows, the inset content card, data table cards, dialogs, and
+  the floating action bar are **12px** regardless of the derived scale
+  (shadcn's `rounded-xl` resolves to 14px here and is not used for them);
+  inputs and buttons are 8px.
 - **App shell:** shadcn `sidebar-07` in its **inset** form: the content is a
   rounded card on the sidebar canvas, with no hard header border.
   - Sidebar header: the team switcher (§4).
@@ -289,11 +310,29 @@ the approved prototype (`docs/design/f4.1-prototype/`).
 - **Server errors:** a form-level `Alert` (destructive) above the fields,
   generic copy where security requires it (sign in, reset). Unexpected
   failures never show raw messages.
-- **Confirmations:** non-blocking results (saved, invited, revoked) use a
-  `Sonner` toast; errors that block a form stay inline.
+- **Confirmations:** non-blocking results (saved, invited, shared, role
+  changed, revoked) use a `Sonner` toast; errors that block a form or a
+  control stay inline at that form or control and keep the draft; load
+  failures use the states kit's error variant; destructive operations that
+  delete data use the confirmation `AlertDialog`. One shared error presenter
+  chooses the surface and the copy (LEX-ARC-001 §3.7).
 - **Empty and loading:** `Empty` (icon, title, one sentence, optional action)
   for empty lists; `Skeleton` rows for loading lists and tables; a spinner
   only inside the control that is busy.
+- **States kit (one implementation, `@/components/states`).** Five states,
+  never visually or textually interchangeable, each in the layouts below:
+
+  | State | Meaning | page / list | inline (sidebar, dialog section, card line) | route |
+  |---|---|---|---|---|
+  | Loading | request in flight | skeleton rows or cards shaped like the result; label for assistive technology only | one skeleton line | — |
+  | Empty | the server returned no records | `Empty`: 40px icon tile (radius 10px), semibold title (15px in a list card, 16px on a page), one 13px sentence, one permitted action | one 13px muted line | — |
+  | No results | filters or search excluded existing records | `Empty` with the search icon, "No <things> match “<query>”" (or "these filters"), "Try other words or reset the filters.", Reset filters | one line with Reset | — |
+  | Error | the request failed | error row (§5.5) naming what failed, Try again; a retry in flight keeps the row with a busy Try again | one 13px muted line + underlined Try again | — |
+  | No access | refusal by permission or visibility | — | compact muted line with a lock icon | status page (§5.5): 24px lock icon, one title, one sentence, a safe destination; never confirms that a hidden object exists |
+
+  Copy names the thing ("documents", "sharing settings"); feature code
+  supplies the thing, the kit supplies the grammar. Retry preserves filters,
+  search, form drafts, and selections that still exist.
 - **Load failures are never empty states:** a list or page whose request
   fails shows what failed ("We could not load members.") with Try again,
   never its `Empty` state or a blank area. Lists in the main area and in
@@ -442,8 +481,8 @@ The prototype README and `fm-strip.png` / `finish-strip.png` show it.
 
 Every page uses one of these patterns. Values are measured from the approved
 prototype (revision 14) at 1440×900 and 390×844; a value not listed here is
-read from the prototype source. Colors are tokens (§2). "Mobile" means below
-768px.
+read from the prototype source. Colors are tokens (§2). "Mobile" means a
+viewport strictly below 768px (CSS `width < 768px`); 768px is desktop/tablet.
 
 **Shell**
 
@@ -761,7 +800,8 @@ menu ⋯, open ›, copy, pagination) have an accessible name and a tooltip.
   - no results: the same, with Reset filters;
   - failure: the error row (§5.5) with Try again, inset 16px 20px 20px.
   - A failure is never shown as empty (§5.1).
-- **Mobile rows:** the table becomes a list. Each row shows the avatar or
+- **Mobile rows** (viewport strictly below 768px; at 768px and wider the
+  table stays a table): the table becomes a list. Each row shows the avatar or
   tile, the name, the second line, the badge or tag on its own line, then
   one 13px summary line. The row menu stays at the right.
 
@@ -819,6 +859,44 @@ menu ⋯, open ›, copy, pagination) have an accessible name and a tooltip.
   email, role select and remove. A member restricted by the organization is a
   greyed row reading "Access restricted by your organization", with no
   controls.
+- **Canonical share dialog (shared primitive, every shareable resource).**
+  One implementation serves chat, workflow, skill, and tabular review through
+  a narrow resource adapter; a new shareable resource adds an adapter, never
+  a layout.
+  - **Grammar, in order:** title "Share “<name>”"; one plain-language
+    sentence that explains what access means for this resource ("People you
+    share with can read this chat. They can’t reply, edit, or delete it." /
+    viewer–editor meaning; "Sharing stays inside this organization."); an
+    optional **Visibility** radio group (Private / Organization) only when
+    the resource has one, with the reason when Organization is unavailable;
+    the add row; then the people list: the owner first, labelled "Owner",
+    without controls; one row per grant (32px initials avatar, name, email,
+    role select or the plain text "Can view" where the resource has no
+    roles, remove icon button); restricted rows as above.
+  - **Capability labels:** roles are offered only where the resource
+    contract has them (chat: read-only; workflow, skill, tabular review:
+    Viewer and Editor). No cross-organization sharing.
+  - **Mutation feedback:** each Add, role change, visibility change, and
+    removal takes effect immediately. The control that started it is busy
+    (spinner inside it, width kept, repeats blocked) until the server
+    answers; success re-reads the server's list and shows a toast; failure
+    shows the error inline at that control, keeps the picked person and
+    role, and never leaves a row the server did not confirm.
+  - **Member search:** debounced, cancels the previous request, excludes
+    people already listed, and states searching, no match ("No members match
+    “<query>”."), and failure (inline line with Try again). Results belong to
+    the active organization only.
+  - **Keyboard and focus:** focus starts in the add input; the dialog traps
+    focus; every control has a visible focus ring and a name ("Role for
+    Dewi Lestari", "Remove Dewi Lestari"); Escape and the backdrop close the
+    dialog unless a change is in flight; closing returns focus to the Share
+    trigger. Targets are at least 28px.
+  - **Fitting:** names wrap to at most two lines; emails truncate with an
+    ellipsis and keep the full value available; at 390px the add row stacks.
+- **Scope badge (shared primitive).** One badge for Built-in, Organization,
+  and Personal: `Badge variant="outline"`, 12px weight 500, identical for
+  workflows and skills. Other resources use it only when their contract has
+  a scope.
 - **Settings → Matters** (organization owners and admins): names only, never
   chats or instructions; a Restricted count column; the row menu's Restrict
   access opens a dialog that explains that only owners and admins can lift a
@@ -927,6 +1005,7 @@ the Status column minimum width must fit `Re-run needed` without truncation.
 
 | Version | Change |
 |---|---|
+| 3.8 | **Added (lead, F foundation brief, 2026-12-19; headless, owner review at the F golden-path gate):** the canonical share dialog and the one scope badge as shared primitives (§5.8): grammar, capability labels, owner and restricted rows, immediate mutation feedback, member search, keyboard and focus; the states-kit table (loading, empty, no results, error, no access × page/list, inline, route) and the central confirmation rule (§5.1); the status presentation map (§2); the record-title row of the type scale (§3, matching §5.7's record header). **Clarified (no behavior change):** mobile means strictly below 768px (§1); cards, error rows, the inset content card, dialogs, and the floating action bar are 12px whatever the derived radius scale (§5). |
 | 3.7 | **Added (product owner, F13 STOP (b) approval, 2026-12-16):** the tabular review matrix pattern (§5.9): a sticky-document, two-axis extraction grid with explicit non-color cell states, cell citation drawer, table-scoped chat, pre-run cost estimate, manual-edit/stale re-run confirmation, within-organization sharing, asynchronous XLSX export state, and mobile behavior. Visual target for adjudication: prototype revision 31 `tabular-*` states. Frontmatter version brought into sync with the document table. |
 | 3.6 | **Added (product owner, F6 prototype review, 2026-11-25):** the Matters sidebar group with sub-items (§4), the Settings → Matters section (§5.2), and Matters patterns (§5.8): Matters page, matter page with avatar stack and Instructions card, owner-only row menus, read-only chat bar, members and share dialogs with restricted members, and the organization Restrict access dialog. Visual target: prototype revision 18. Header version and date brought up to date (they still showed 3.1) |
 | 3.5 | **Added (product owner, F5 decision 8, 2026-11-24):** two question kinds in the docked question panel: select all that apply (checkbox rows) and text only (one text field), with Next/Send in the footer; prototype revision 17 states `chat-question-select` and `chat-question-text` (§5.3). |

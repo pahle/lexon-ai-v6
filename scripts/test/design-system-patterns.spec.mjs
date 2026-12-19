@@ -15,7 +15,7 @@ test('LEX-DS-001 documents the F13 tabular review matrix pattern', () => {
     designSystem,
   )?.[1];
   assert.equal(frontmatterVersion, tableVersion);
-  assert.equal(tableVersion, '3.7');
+  assert.equal(tableVersion, '3.8');
 
   const section =
     /^### 5\.9 Tabular review matrix \(F13\)\n([\s\S]*?)^## 6\./m.exec(
@@ -63,4 +63,18 @@ test('LEX-DS-001 documents the F13 tabular review matrix pattern', () => {
     /\| 3\.7 \|[^\n]*F13[^\n]*tabular review matrix/i,
     'change history records the F13 matrix pattern proposal',
   );
+});
+
+test('LEX-DS-001 3.8 documents the F foundation primitives', () => {
+  const text = designSystem.replace(/\s+/g, ' ');
+  for (const required of [
+    'Canonical share dialog (shared primitive, every shareable resource)',
+    'Scope badge (shared primitive)',
+    'States kit (one implementation, `@/components/states`)',
+    'Status presentation map',
+    'strictly below 768px',
+    'Record title',
+  ])
+    assert.ok(text.includes(required), `missing: ${required}`);
+  assert.match(designSystem, /^\| 3\.8 \| /m);
 });

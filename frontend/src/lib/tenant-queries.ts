@@ -26,3 +26,21 @@ export function isTenantScopeCurrent(
     (!activeOrganization || activeOrganization.id === scope.orgId)
   );
 }
+
+export type TenantScope = { readonly orgId: string; readonly userId: string };
+/** Query families that are not tenant-dependent (LEX-ARC-001 §3.7). */
+export const GLOBAL_QUERY_FAMILIES = [
+  'identity',
+  'active-organization',
+  'account',
+  'organizations',
+  'platform',
+] as const;
+/** Tenant-dependent keys: ['tenant', orgId, domain, userId, ...rest]. */
+export function tenantKey<const Rest extends readonly unknown[]>(
+  scope: TenantScope,
+  domain: string,
+  ...rest: Rest
+) {
+  return ['tenant', scope.orgId, domain, scope.userId, ...rest] as const;
+}

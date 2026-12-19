@@ -3,6 +3,7 @@ export * from './addin.js';
 export * from './identity.js';
 export * from './diagnostic.js';
 export * from './error.js';
+export * from './error-registry.js';
 export * from './pagination.js';
 export * from './event.js';
 export * from './health.js';

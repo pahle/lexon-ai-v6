@@ -196,3 +196,17 @@ export function serializeSkillMd(
 export function validateReferencePath(path: string): boolean {
   return SKILL_REFERENCE_PATH_PATTERN.test(path);
 }
+
+export const SkillShareRoleSchema = z.enum(['owner', 'editor', 'viewer']);
+export const SkillShareSummarySchema = z.strictObject({
+  userId: z.uuid(),
+  email: z.string(),
+  displayName: z.string().nullable(),
+  role: SkillShareRoleSchema,
+});
+export type SkillShareSummary = z.infer<typeof SkillShareSummarySchema>;
+/** F share contract v1: GET /skills/:key/shares. */
+export const SkillSharesResponseSchema = z.strictObject({
+  shares: z.array(SkillShareSummarySchema),
+});
+export type SkillSharesResponse = z.infer<typeof SkillSharesResponseSchema>;

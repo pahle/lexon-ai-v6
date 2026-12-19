@@ -180,6 +180,23 @@ export const WorkflowShareSchema = z.strictObject({
 });
 export type WorkflowShare = z.infer<typeof WorkflowShareSchema>;
 
+export const WorkflowShareRoleSchema = z.enum(['viewer', 'editor']);
+export type WorkflowShareRole = z.infer<typeof WorkflowShareRoleSchema>;
+/** F share contract v1: PUT /workflows/:id/shares/:userId → WorkflowSharesResponse. */
+export const WorkflowShareUpsertInputSchema = z.strictObject({
+  role: WorkflowShareRoleSchema,
+});
+export type WorkflowShareUpsertInput = z.infer<
+  typeof WorkflowShareUpsertInputSchema
+>;
+/** F share contract v1: PUT /workflows/:id/visibility → WorkflowSharesResponse. DELETE /workflows/:id/shares/:userId → WorkflowSharesResponse. */
+export const WorkflowVisibilityInputSchema = z.strictObject({
+  visibility: WorkflowVisibilitySchema,
+});
+export type WorkflowVisibilityInput = z.infer<
+  typeof WorkflowVisibilityInputSchema
+>;
+
 export const WorkflowListRequestSchema = z.strictObject({
   cursor: z.string().min(1).max(256).optional(),
   limit: z.number().int().min(1).max(100).default(50),
