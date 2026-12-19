@@ -23,18 +23,16 @@ Live-test findings (core golden path broken):
 - ~32 frontend defects (r4), ~25 backend defects (r5).
 
 Owner decisions (2026-12-19):
-1. **Spec change for retrieval approved.** Brief generator recommendation to
-   put in the brief: hybrid — read the whole document when it fits the model
-   budget, otherwise semantic (embeddings/pgvector) + FTS OR-ranking. Requires
-   a LEX-ARC-001 §4.3 change-history PR. Embedding model/provider still to
-   confirm in the brief scope questions.
+1. **Spec change for retrieval approved** — whole-document read when it fits
+   + FTS OR/ranked; embeddings deferred (LEX-ARC-001 §4.3 change-history row
+   in the C1 brief PR).
 2. F19 already closed (no pause needed). **No new breadth slices** (F15/F16
    stay deferred) until the golden path passes side-by-side with the reference.
 3. **Stay clean room** (no fork of the reference).
 
 ## Next actions
 
-1. Write brief `F-Core Golden Path` (Phase 1): upload from composer/library;
+1. Write brief **C1** first (research → `notes/C1-*.md` → brief PR). Phase 1 overall: upload from composer/library;
    retrieval truth (decision 1, current-version only, DOCX tables, PDF order,
    stable chunk/citation identity); chat → DOCX via F14; citation side panel;
    fix 500s + request logging; hide skill plumbing; matter as 3-panel
@@ -49,7 +47,14 @@ Owner decisions (2026-12-19):
 
 ## Open questions for the owner
 
-- Embedding model/provider for semantic retrieval (cost + data-residency).
+None blocking.
+
+Answered 2026-12-19: (a) retrieval Phase 1 = whole-document read when it fits
+the model budget + FTS fixed to OR/ranked matching; embeddings deferred until
+the golden path passes. (b) Phase 1 split into three briefs, each gated by a
+side-by-side golden-path run before the next: **C1** upload everywhere +
+retrieval truth + 500s/logging + hide skill plumbing; **C2** chat→DOCX via
+F14 + citation side panel; **C3** matter as 3-panel workspace.
 
 ## Previous state (before audit)
 
