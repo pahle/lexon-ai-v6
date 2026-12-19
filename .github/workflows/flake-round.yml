@@ -33,7 +33,7 @@ jobs:
         run: |
           set -e
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             pnpm exec vitest run --project backend-integration backend/test/integration/ai-execution.spec.ts -t 'renews through the bounded retry backoff|stops claim renewal'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -e
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             pnpm exec vitest run --project frontend frontend/test/chat-scaffold.spec.tsx -t 'refreshes the canonical off-branch tree'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -94,12 +94,13 @@ jobs:
       - name: account-security TOTP enrollment x20
         run: |
           set -e
-          export LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
           export LEXON_CHAT_LOAD=0
           export PLAYWRIGHT_NO_COPY_PROMPT=1
           export COMPOSE_PROFILES=''
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             node node_modules/@playwright/test/cli.js test --project=identity-browser backend/test/e2e/account-security.spec.ts -g 'security TOTP enrollment'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -148,12 +149,13 @@ jobs:
       - name: platform-setup open sign-up x20
         run: |
           set -e
-          export LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
           export LEXON_CHAT_LOAD=0
           export PLAYWRIGHT_NO_COPY_PROMPT=1
           export COMPOSE_PROFILES=''
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             node node_modules/@playwright/test/cli.js test --project=identity-browser backend/test/e2e/platform-setup-open-signup.spec.ts -g 'open sign-up'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -185,7 +187,7 @@ jobs:
         run: |
           set -e
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             pnpm exec vitest run --project backend-integration backend/test/integration/ai-cancel.spec.ts -t 'public cancel after lease expiry|cancelling a streaming model aborts'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -229,7 +231,8 @@ jobs:
         run: |
           set -e
           set -o pipefail
-          export LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
           export LEXON_CHAT_LOAD=0
           export PLAYWRIGHT_NO_COPY_PROMPT=1
           export COMPOSE_PROFILES=''
@@ -291,7 +294,8 @@ jobs:
         run: |
           set -e
           set -o pipefail
-          export LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
           export LEXON_CHAT_LOAD=0
           export PLAYWRIGHT_NO_COPY_PROMPT=1
           export COMPOSE_PROFILES=''
