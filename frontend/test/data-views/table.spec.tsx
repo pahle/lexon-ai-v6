@@ -115,3 +115,14 @@ test('keyboard opens a row with Enter or Space, table and mobile', async () => {
   await key(item, 'Enter');
   expect(onOpen).toHaveBeenCalledTimes(3);
 });
+
+test('the measured data-view breakpoint is exactly the specified 768px', async () => {
+  mockWidth(767);
+  const mobile = await render(table());
+  expect(mobile.container.querySelector('table')).toBeNull();
+  await mobile.unmount();
+  vi.unstubAllGlobals();
+  mockWidth(768);
+  const desktop = await render(table());
+  expect(desktop.container.querySelector('table')).not.toBeNull();
+});

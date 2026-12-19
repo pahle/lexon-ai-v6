@@ -193,3 +193,18 @@ test('two toggles before the selection prop updates keep both', async () => {
   expect(onChange).toHaveBeenLastCalledWith(['unverified', 'disabled']);
   await view.unmount();
 });
+
+test('a stale query response never overwrites trailing keystrokes', async () => {
+  vi.useRealTimers();
+  const view = await render(
+    <DataToolbar query="" onQuery={vi.fn()} onReset={vi.fn()} />,
+  );
+  const input = view.container.querySelector('input')!;
+  await typeInto(input, 'abcd');
+  // The parent catches up with the older debounced value while the user has
+  // already typed ahead; the in-progress text must win.
+  await view.rerender(
+    <DataToolbar query="abc" onQuery={vi.fn()} onReset={vi.fn()} />,
+  );
+  expect(input.value).toBe('abcd');
+});

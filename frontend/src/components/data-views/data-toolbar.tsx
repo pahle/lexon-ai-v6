@@ -34,6 +34,7 @@ export const DataToolbar: FC<{
   debounceMs = 300,
 }) => {
   const [text, setText] = useState(query);
+  const textRef = useRef(query);
   const sent = useRef(query);
   const latest = useRef(onQuery);
   useEffect(() => {
@@ -42,7 +43,10 @@ export const DataToolbar: FC<{
   // Follow the URL when it changes elsewhere (Reset, back/forward).
   useEffect(() => {
     sent.current = query;
-    setText(query);
+    // A stale response must never overwrite trailing keystrokes. Only an
+    // external navigation/reset may replace text the user is not ahead of.
+    if (textRef.current === sent.current || textRef.current === query)
+      setText(query);
   }, [query]);
   useEffect(() => {
     const value = text.trim();
@@ -68,7 +72,10 @@ export const DataToolbar: FC<{
           aria-label={placeholder}
           placeholder={placeholder}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            textRef.current = event.target.value;
+            setText(event.target.value);
+          }}
         />
       </InputGroup>
       {facets}

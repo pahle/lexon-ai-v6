@@ -60,7 +60,7 @@ export type MobileRow = {
   trailing?: ReactNode;
 };
 
-const MOBILE_BELOW = 640;
+const MOBILE_BELOW = 768;
 
 /** Width of the element, from its own box (not the viewport), so it works inside any layout. */
 function useContainerWidth(ref: { current: HTMLElement | null }) {
