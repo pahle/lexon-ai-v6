@@ -656,6 +656,102 @@ it('pages multiple questions as “1 of 2”, records each answer and submits on
   }
 });
 
+it('keeps free-text and checkbox drafts independent when paging between questions', async () => {
+  const op = questionOp({
+    input: {
+      questions: [
+        {
+          questionId: 'q1',
+          text: 'First?',
+          kind: 'single',
+          options: [{ label: 'A' }, { label: 'B' }],
+        },
+        {
+          questionId: 'q2',
+          text: 'Second?',
+          kind: 'multiple',
+          options: [{ label: 'Alpha' }, { label: 'Beta' }],
+        },
+      ],
+    },
+  });
+  const view = await mountPaused([op]);
+  try {
+    const dock = view.container.querySelector(
+      '[data-slot="operation-dock"]',
+    ) as HTMLElement;
+    const writeButton = () =>
+      [...dock.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Write another answer',
+      ) as HTMLElement | undefined;
+    const freeTextInput = () =>
+      dock.querySelector(
+        'input[aria-label="Write another answer"]',
+      ) as HTMLInputElement | null;
+    const type = (input: HTMLInputElement, value: string) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    await act(async () => {
+      writeButton()!.click();
+    });
+    await settle();
+    await act(async () => {
+      type(freeTextInput()!, 'First draft');
+    });
+    await settle();
+    await act(async () => {
+      (
+        dock.querySelector(
+          'button[aria-label="Next question"]',
+        ) as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(dock.textContent).toContain('2 of 2');
+    expect(freeTextInput()).toBeNull();
+    const secondWrite = writeButton();
+    expect(secondWrite).toBeDefined();
+    await act(async () => {
+      secondWrite!.click();
+    });
+    await settle();
+    await act(async () => {
+      type(freeTextInput()!, 'Second draft');
+    });
+    await act(async () => {
+      (dock.querySelector('[role="checkbox"]') as HTMLElement).click();
+    });
+    await settle();
+    await act(async () => {
+      (
+        dock.querySelector(
+          'button[aria-label="Previous question"]',
+        ) as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(freeTextInput()?.value).toBe('First draft');
+    await act(async () => {
+      (
+        dock.querySelector(
+          'button[aria-label="Next question"]',
+        ) as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(freeTextInput()?.value).toBe('Second draft');
+    expect(
+      dock.querySelector('[role="checkbox"]')?.getAttribute('aria-checked'),
+    ).toBe('true');
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('offers “Skip this question”, free text and “Answer in chat instead”', async () => {
   const op = questionOp({
     input: {

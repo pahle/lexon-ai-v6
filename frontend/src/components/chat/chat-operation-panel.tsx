@@ -27,7 +27,10 @@ import {
   useChatAwaiting,
   type ChatOperationRecord,
 } from '@/components/chat/chat-runtime';
-import { readDockQuestions } from '@/components/chat/chat-tool-row';
+import {
+  readDockQuestions,
+  type DockQuestion,
+} from '@/components/chat/chat-tool-row';
 import { EditDocumentApprovalFields } from '@/components/chat/edit-document-approval';
 import { readMemoryProposal } from '@/components/chat/memory-proposal';
 import { formatPlatformDateTime } from '@/components/platform/platform-format';
@@ -219,6 +222,34 @@ const dockInputClasses =
 // standard ring halo for keyboard focus.
 const interactiveRowClasses =
   'cursor-pointer transition-[background-color,translate] outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px';
+
+interface QuestionDraft {
+  readonly checked: ReadonlySet<number>;
+  readonly textValue: string;
+  readonly freeTextOpen: boolean;
+  readonly freeText: string;
+}
+
+const emptyQuestionDraft: QuestionDraft = {
+  checked: new Set<number>(),
+  textValue: '',
+  freeTextOpen: false,
+  freeText: '',
+};
+
+function draftFromAnswer(
+  question: DockQuestion,
+  answer: OperationAnswerChoice | undefined,
+): QuestionDraft {
+  if (answer?.kind === 'options')
+    return { ...emptyQuestionDraft, checked: new Set(answer.indexes) };
+  if (answer?.kind === 'text') {
+    if (question.kind === 'text')
+      return { ...emptyQuestionDraft, textValue: answer.text };
+    return { ...emptyQuestionDraft, freeText: answer.text, freeTextOpen: true };
+  }
+  return emptyQuestionDraft;
+}
 
 /**
  * The docked decision panel: approvals and questions park above the composer
@@ -486,24 +517,38 @@ function QuestionDock({
   const [answers, setAnswers] = useState(
     () => new Map<string, OperationAnswerChoice>(),
   );
-  const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
-  const [textValue, setTextValue] = useState('');
-  const [freeTextOpen, setFreeTextOpen] = useState(false);
-  const [freeText, setFreeText] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, QuestionDraft>>({});
   const freeTextInputRef = useRef<HTMLInputElement>(null);
   const operationKeyRef = useRef(operationId);
   if (operationKeyRef.current !== operationId) {
     operationKeyRef.current = operationId;
     setPage(0);
     setAnswers(new Map());
-    setChecked(new Set());
-    setTextValue('');
-    setFreeTextOpen(false);
-    setFreeText('');
+    setDrafts({});
   }
   const total = questions.length;
   const current = questions[Math.min(page, Math.max(total - 1, 0))];
+  const draft = current
+    ? (drafts[current.questionId] ??
+      draftFromAnswer(current, answers.get(current.questionId)))
+    : emptyQuestionDraft;
+  const checked = draft.checked;
+  const textValue = draft.textValue;
+  const freeTextOpen = draft.freeTextOpen;
+  const freeText = draft.freeText;
   const snapshotHash = summary.snapshotHash;
+
+  const updateDraft = (update: (draft: QuestionDraft) => QuestionDraft) => {
+    if (!current) return;
+    const questionId = current.questionId;
+    setDrafts((previous) => ({
+      ...previous,
+      [questionId]: update(
+        previous[questionId] ??
+          draftFromAnswer(current, answers.get(questionId)),
+      ),
+    }));
+  };
 
   const submitAnswers = (next: Map<string, OperationAnswerChoice>) => {
     if (!snapshotHash) return;
@@ -524,10 +569,6 @@ function QuestionDock({
     }
     const unanswered = questions.findIndex((q) => !next.has(q.questionId));
     setPage(unanswered >= 0 ? unanswered : Math.min(page + 1, total - 1));
-    setChecked(new Set());
-    setTextValue('');
-    setFreeTextOpen(false);
-    setFreeText('');
   };
   const dismiss = () => {
     if (snapshotHash) send({ snapshotHash, action: 'dismiss' });
@@ -555,11 +596,11 @@ function QuestionDock({
   const toggleChecked = (index: number) => {
     if (!current || current.kind !== 'multiple') return;
     if (index < 0 || index >= (current.options?.length ?? 0)) return;
-    setChecked((previous) => {
-      const next = new Set(previous);
+    updateDraft((previous) => {
+      const next = new Set(previous.checked);
       if (next.has(index)) next.delete(index);
       else next.add(index);
-      return next;
+      return { ...previous, checked: next };
     });
   };
   const commitFreeText = () => {
@@ -627,7 +668,12 @@ function QuestionDock({
         ref={freeTextInputRef}
         aria-label="Write another answer"
         value={freeText}
-        onChange={(event) => setFreeText(event.target.value)}
+        onChange={(event) =>
+          updateDraft((previous) => ({
+            ...previous,
+            freeText: event.target.value,
+          }))
+        }
         className={dockInputClasses}
         placeholder="Write another answer"
         autoFocus
@@ -642,7 +688,9 @@ function QuestionDock({
         interactiveRowClasses,
         freeTextSeparator && 'rounded-t-none border-t',
       )}
-      onClick={() => setFreeTextOpen(true)}
+      onClick={() =>
+        updateDraft((previous) => ({ ...previous, freeTextOpen: true }))
+      }
     >
       <span
         className="bg-muted text-muted-foreground mt-px flex size-6 shrink-0 items-center justify-center rounded-[7px]"
@@ -875,7 +923,12 @@ function QuestionDock({
                 <input
                   aria-label={current.text}
                   value={textValue}
-                  onChange={(event) => setTextValue(event.target.value)}
+                  onChange={(event) =>
+                    updateDraft((previous) => ({
+                      ...previous,
+                      textValue: event.target.value,
+                    }))
+                  }
                   className={dockInputClasses}
                   placeholder="Type your answer"
                   autoFocus
