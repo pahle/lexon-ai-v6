@@ -2,12 +2,19 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
 } from 'react';
-import { FileTextIcon, Loader2Icon, UploadIcon, XIcon } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  FileTextIcon,
+  Loader2Icon,
+  UploadIcon,
+  XIcon,
+} from 'lucide-react';
 import {
   DOCUMENT_ACCEPTED_EXTENSIONS,
   DOCUMENT_ACCEPTED_TYPE_LABELS,
@@ -47,10 +54,13 @@ export interface ComposerUploadApi {
     fileId: string,
   ): Promise<DocumentUploadSessionFile>;
   cancelUploadSession(sessionId: string): Promise<void>;
+  readiness?(
+    file: DocumentUploadSessionFile,
+  ): Promise<'processing' | 'ready' | 'failed'>;
 }
 
 export type ComposerUploadEntryState =
-  'preparing' | 'uploading' | 'processing' | 'failed';
+  'preparing' | 'uploading' | 'processing' | 'ready' | 'failed';
 
 export interface ComposerUploadEntry {
   readonly key: string;
@@ -109,7 +119,12 @@ function referenceFor(
       : {}),
     displayName: entry.displayName,
     mediaType: entry.mediaType,
-    state: entry.state === 'processing' ? 'processing' : 'uploading',
+    state:
+      entry.state === 'ready'
+        ? 'ready'
+        : entry.state === 'processing'
+          ? 'processing'
+          : 'uploading',
   };
 }
 
@@ -126,10 +141,16 @@ export function useComposerUploads(
       onProgress?: (fraction: number) => void,
     ) => Promise<void>;
     onCompleted?: (file: DocumentUploadSessionFile) => void;
+    readiness?: (
+      file: DocumentUploadSessionFile,
+    ) => Promise<'processing' | 'ready' | 'failed'>;
+    pollIntervalMs?: number;
   },
 ) {
   const uploader = options?.uploader ?? xhrUpload;
   const onCompleted = options?.onCompleted;
+  const readiness = options?.readiness ?? api?.readiness;
+  const pollIntervalMs = options?.pollIntervalMs ?? 1_000;
   const [entries, setEntries] = useState<readonly ComposerUploadEntry[]>([]);
   const entriesRef = useRef(entries);
   const controlsRef = useRef(new Map<string, UploadControl>());
@@ -148,6 +169,37 @@ export function useComposerUploads(
       );
     },
     [writeEntries],
+  );
+
+  const pollReadiness = useCallback(
+    (key: string, file: DocumentUploadSessionFile) => {
+      if (!readiness) return;
+      const poll = async () => {
+        const control = controlsRef.current.get(key);
+        if (control?.cancelled) return;
+        try {
+          const state = await readiness(file);
+          if (controlsRef.current.get(key)?.cancelled) return;
+          if (state === 'ready') {
+            updateEntry(key, { state: 'ready', progress: 1 });
+            return;
+          }
+          if (state === 'failed') {
+            updateEntry(key, {
+              state: 'failed',
+              error: 'The server could not process this file.',
+            });
+            return;
+          }
+        } catch {
+          // Transient detail/list failures are not upload failures; keep the
+          // bounded status display honest by polling again.
+        }
+        window.setTimeout(() => void poll(), pollIntervalMs);
+      };
+      window.setTimeout(() => void poll(), pollIntervalMs);
+    },
+    [pollIntervalMs, readiness, updateEntry],
   );
 
   const uploadOne = useCallback(
@@ -214,6 +266,7 @@ export function useComposerUploads(
             : {}),
         });
         onCompleted?.(completed);
+        pollReadiness(entry.key, completed);
       } catch (error) {
         if (!control?.cancelled)
           updateEntry(entry.key, {
@@ -222,7 +275,7 @@ export function useComposerUploads(
           });
       }
     },
-    [api, onCompleted, updateEntry, uploader],
+    [api, onCompleted, pollReadiness, updateEntry, uploader],
   );
 
   const addFiles = useCallback(
@@ -284,8 +337,18 @@ export function useComposerUploads(
   );
 
   const clear = useCallback(() => {
+    for (const control of controlsRef.current.values())
+      control.cancelled = true;
     writeEntries([]);
   }, [writeEntries]);
+
+  useEffect(
+    () => () => {
+      for (const control of controlsRef.current.values())
+        control.cancelled = true;
+    },
+    [],
+  );
 
   return {
     entries,
@@ -299,6 +362,14 @@ export function useComposerUploads(
 
 export type ComposerUploadsState = ReturnType<typeof useComposerUploads>;
 
+function extractionReadiness(
+  status: string | null | undefined,
+): 'processing' | 'ready' | 'failed' {
+  if (status === 'ready') return 'ready';
+  if (status === 'failed' || status === 'blocked') return 'failed';
+  return 'processing';
+}
+
 export function createMatterComposerUploadApi(
   projectId: string,
   client: DocumentsApi = createDocumentsClient({ baseUrl: '/api' }),
@@ -310,6 +381,15 @@ export function createMatterComposerUploadApi(
       client.completeUploadFile(projectId, sessionId, fileId),
     cancelUploadSession: (sessionId) =>
       client.cancelUploadSession(projectId, sessionId),
+    readiness: async (file) => {
+      if (!file.documentId) return 'processing';
+      try {
+        const detail = await client.detail(projectId, file.documentId);
+        return extractionReadiness(detail.currentVersion?.status);
+      } catch {
+        return 'processing';
+      }
+    },
   };
 }
 
@@ -323,11 +403,27 @@ export function createPersonalLibraryComposerUploadApi(
       client.completeUploadFile('personal', 'files', sessionId, fileId),
     cancelUploadSession: (sessionId) =>
       client.cancelUploadSession('personal', 'files', sessionId),
+    readiness: async (file) => {
+      if (!file.documentId) return 'processing';
+      try {
+        const result = await client.searchDocuments('personal', 'files', {
+          query: file.name,
+          limit: 100,
+        });
+        const document = result.items.find(
+          (item) => item.id === file.documentId,
+        );
+        return extractionReadiness(document?.currentVersion?.status);
+      } catch {
+        return 'processing';
+      }
+    },
   };
 }
 
 function statusText(entry: ComposerUploadEntry): string {
   if (entry.state === 'failed') return entry.error ?? 'Upload failed.';
+  if (entry.state === 'ready') return 'Ready';
   if (entry.state === 'processing') return 'Processing…';
   const percent = Math.round(entry.progress * 100);
   return entry.progress > 0 ? `Uploading… ${percent}%` : 'Uploading…';
@@ -355,6 +451,11 @@ export function ComposerUploadChips({
               <FileTextIcon
                 aria-hidden="true"
                 className="text-destructive size-3.5 shrink-0"
+              />
+            ) : entry.state === 'ready' ? (
+              <CheckCircle2Icon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-emerald-700"
               />
             ) : (
               <Loader2Icon

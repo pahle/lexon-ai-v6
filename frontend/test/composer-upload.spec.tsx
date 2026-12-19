@@ -7,9 +7,13 @@ import type {
 import {
   ComposerUploadButton,
   ComposerUploadChips,
+  createMatterComposerUploadApi,
+  createPersonalLibraryComposerUploadApi,
   useComposerUploads,
   type ComposerUploadApi,
 } from '../src/components/chat/composer-upload';
+import type { DocumentsApi } from '../src/lib/documents-api';
+import type { LibraryApi } from '../src/lib/library-api';
 import { render, settle, settleUntil } from './render';
 
 const projectId = '11111111-1111-4111-8111-111111111111';
@@ -90,6 +94,7 @@ function apiSpy() {
 function Harness({
   api,
   uploader,
+  readiness,
 }: {
   api: ComposerUploadApi;
   uploader?: (
@@ -98,9 +103,13 @@ function Harness({
     sha256: string,
     onProgress?: (fraction: number) => void,
   ) => Promise<void>;
+  readiness?: (
+    file: DocumentUploadSessionFile,
+  ) => Promise<'processing' | 'ready' | 'failed'>;
 }) {
   const uploads = useComposerUploads(api, {
     ...(uploader ? { uploader } : {}),
+    ...(readiness ? { readiness, pollIntervalMs: 1 } : {}),
   });
   return (
     <>
@@ -136,6 +145,48 @@ function references(container: HTMLElement) {
     container.querySelector('[data-upload-references]')?.textContent ?? '[]',
   ) as unknown[];
 }
+
+it('maps matter document detail status through the production upload API readiness probe', async () => {
+  const detail = vi.fn(async () => ({
+    currentVersion: { status: 'ready' },
+  }));
+  const client = { detail } as unknown as DocumentsApi;
+  const api = createMatterComposerUploadApi(projectId, client);
+  const file = completedFile({
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Perjanjian Sewa.pdf',
+    sizeBytes: 1024,
+    sha256: 'ab'.repeat(32),
+  });
+  await expect(api.readiness?.(file)).resolves.toBe('ready');
+  expect(detail).toHaveBeenCalledWith(projectId, documentId);
+});
+
+it('finds personal-library extraction status through the production upload API readiness probe', async () => {
+  const searchDocuments = vi.fn(async () => ({
+    items: [
+      {
+        id: documentId,
+        currentVersion: { status: 'extracting' },
+      },
+    ],
+    pageInfo: { nextCursor: null },
+  }));
+  const client = { searchDocuments } as unknown as LibraryApi;
+  const api = createPersonalLibraryComposerUploadApi(client);
+  const file = completedFile({
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Perjanjian Sewa.pdf',
+    sizeBytes: 1024,
+    sha256: 'ab'.repeat(32),
+  });
+  await expect(api.readiness?.(file)).resolves.toBe('processing');
+  expect(searchDocuments).toHaveBeenCalledWith(
+    'personal',
+    'files',
+    expect.objectContaining({ query: 'Perjanjian Sewa.pdf' }),
+  );
+});
 
 it('shows an immediate uploading chip with progress, then exposes a processing upload reference after completion', async () => {
   const api = apiSpy();
@@ -196,6 +247,53 @@ it('shows an immediate uploading chip with progress, then exposes a processing u
     });
     expect(reference?.fileId).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.stringify(reference)).not.toContain('objectKey');
+  } finally {
+    await view.unmount();
+  }
+});
+
+it('updates a processing chip to ready after the extraction readiness poll', async () => {
+  const api = apiSpy();
+  let releaseFirstPoll: (() => void) | undefined;
+  const readiness = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise<'processing'>((resolve) => {
+          releaseFirstPoll = () => resolve('processing');
+        }),
+    )
+    .mockResolvedValue('ready');
+  const view = await render(
+    <Harness
+      api={api}
+      readiness={readiness}
+      uploader={vi.fn(async () => undefined)}
+    />,
+  );
+  try {
+    await chooseFile(view.container, pdfFile());
+    await settleUntil(() =>
+      Boolean(
+        view.container
+          .querySelector('[data-composer-upload-state]')
+          ?.textContent?.includes('Processing'),
+      ),
+    );
+    expect(readiness).toHaveBeenCalled();
+    await act(async () => releaseFirstPoll?.());
+    await settleUntil(() =>
+      Boolean(
+        view.container
+          .querySelector('[data-composer-upload-state]')
+          ?.textContent?.includes('Ready'),
+      ),
+    );
+    expect(
+      view.container.querySelector('[data-composer-upload]')?.textContent,
+    ).toContain('Perjanjian Sewa.pdf');
+    const [reference] = references(view.container) as Array<{ state: string }>;
+    expect(reference?.state).toBe('ready');
   } finally {
     await view.unmount();
   }
