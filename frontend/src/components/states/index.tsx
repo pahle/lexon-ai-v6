@@ -60,24 +60,38 @@ export function LoadingState({
   rows = 3,
   className,
 }: LoadingStateProps) {
-  const skeletonRows = Array.from({ length: Math.max(rows, 0) }, (_, index) => index);
+  const skeletonRows = Array.from(
+    { length: Math.max(rows, 0) },
+    (_, index) => index,
+  );
   return (
     <div
       data-slot="loading-state"
       data-layout={layout}
       role="status"
       aria-busy="true"
+      aria-label={label}
       className={cn('min-w-0', className)}
     >
       <span className="sr-only">{label}</span>
       {layout === 'page' ? (
-        <div aria-hidden="true" className="flex w-full flex-col gap-5 px-1 py-2">
-          <Skeleton data-slot="loading-state-title" className="h-7 w-48 rounded-[8px]" />
+        <div
+          aria-hidden="true"
+          className="flex w-full flex-col gap-5 px-1 py-2"
+        >
+          <Skeleton
+            data-slot="loading-state-title"
+            className="h-7 w-48 rounded-[8px]"
+          />
           <div className="flex flex-col gap-4">
             {skeletonRows.map((row) => (
-              <div key={row} data-slot="loading-state-row" className="flex flex-col gap-2">
+              <div
+                key={row}
+                data-slot="loading-state-row"
+                className="flex flex-col gap-2"
+              >
                 <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-8 w-full max-w-[420px] rounded-[8px]" />
+                <Skeleton className="h-8 w-full max-w-[360px] rounded-[8px]" />
               </div>
             ))}
           </div>
@@ -92,8 +106,13 @@ export function LoadingState({
               className="flex min-h-12 items-center gap-3 border-b border-border px-2 last:border-b-0"
             >
               <Skeleton className="size-8 shrink-0 rounded-[8px]" />
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <Skeleton className={cn('h-3', rowWidths[row % rowWidths.length])} />
+              <div
+                data-slot="data-skeleton-row"
+                className="flex min-w-0 flex-1 flex-col gap-1.5"
+              >
+                <Skeleton
+                  className={cn('h-3', rowWidths[row % rowWidths.length])}
+                />
                 <Skeleton className="h-3 w-[28%] opacity-70" />
               </div>
               <Skeleton className="h-3 w-14 shrink-0" />
@@ -147,38 +166,38 @@ export function EmptyState({
   const Heading = `h${headingLevel}` as 'h2' | 'h3';
   return (
     <Empty
-      data-slot="empty-state"
-      data-layout={layout}
       className={cn(
-        'gap-3 rounded-none border-0 px-5 py-10 text-center',
+        'gap-1.5 rounded-none border-0 p-0 px-5 text-center',
         layout === 'page' ? 'py-14' : 'pt-10 pb-11',
         className,
       )}
     >
-      <EmptyHeader className="max-w-[420px] gap-1.5">
-        <EmptyMedia variant="icon" className="mb-1">
-          <Icon aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle
-          className={cn(
-            layout === 'page' ? 'text-base' : 'text-[15px]',
-            'font-semibold tracking-normal text-wrap wrap-anywhere',
-          )}
-        >
-          <Heading className="contents">{title}</Heading>
-        </EmptyTitle>
-        <EmptyDescription className="text-[13px] leading-5 text-wrap wrap-anywhere">
-          {description}
-        </EmptyDescription>
-      </EmptyHeader>
-      {action ? <EmptyContent className="mt-2">{action}</EmptyContent> : null}
+      <div data-slot="empty-state" data-layout={layout} className="contents">
+        <EmptyHeader className="max-w-[360px] gap-1.5">
+          <EmptyMedia variant="icon" className="mb-1">
+            <Icon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle
+            className={cn(
+              layout === 'page' ? 'text-base' : 'text-[15px]',
+              'font-semibold leading-[normal] tracking-normal text-wrap wrap-anywhere',
+            )}
+          >
+            <Heading className="contents">{title}</Heading>
+          </EmptyTitle>
+          <EmptyDescription className="text-[13px] leading-normal text-wrap wrap-anywhere">
+            {description}
+          </EmptyDescription>
+        </EmptyHeader>
+        {action ? <EmptyContent className="mt-2">{action}</EmptyContent> : null}
+      </div>
     </Empty>
   );
 }
 
 export type NoResultsStateProps = {
   thing: string;
-  query?: string;
+  query?: string | undefined;
   onReset?: () => void;
   layout?: StateLayout;
   className?: string;
@@ -209,7 +228,8 @@ export function NoResultsState({
         {title}. Try other words
         {onReset ? (
           <>
-            {' '}or{' '}
+            {' '}
+            or{' '}
             <button
               type="button"
               onClick={onReset}
@@ -226,38 +246,42 @@ export function NoResultsState({
 
   return (
     <Empty
-      data-slot="no-results-state"
-      data-layout={layout}
       className={cn(
-        'gap-3 rounded-none border-0 px-5 py-10 text-center',
+        'gap-1.5 rounded-none border-0 p-0 px-5 text-center',
         layout === 'page' ? 'py-14' : 'pt-10 pb-11',
         className,
       )}
     >
-      <EmptyHeader className="max-w-[420px] gap-1.5">
-        <EmptyMedia variant="icon" className="mb-1">
-          <SearchXIcon aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle
-          className={cn(
-            layout === 'page' ? 'text-base' : 'text-[15px]',
-            'font-semibold tracking-normal text-wrap wrap-anywhere',
-          )}
-        >
-          {title}
-        </EmptyTitle>
-        <EmptyDescription className="text-[13px] leading-5">
-          Try other words or reset the filters.
-        </EmptyDescription>
-      </EmptyHeader>
-      {onReset ? (
-        <EmptyContent className="mt-2">
-          <Button type="button" variant="outline" size="sm" onClick={onReset}>
-            <XIcon data-icon="inline-start" aria-hidden="true" />
-            Reset filters
-          </Button>
-        </EmptyContent>
-      ) : null}
+      <div
+        data-slot="no-results-state"
+        data-layout={layout}
+        className="contents"
+      >
+        <EmptyHeader className="max-w-[360px] gap-1.5">
+          <EmptyMedia variant="icon" className="mb-1">
+            <SearchXIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle
+            className={cn(
+              layout === 'page' ? 'text-base' : 'text-[15px]',
+              'font-semibold leading-[normal] tracking-normal text-wrap wrap-anywhere',
+            )}
+          >
+            {title}
+          </EmptyTitle>
+          <EmptyDescription className="text-[13px] leading-5">
+            Try other words or reset the filters.
+          </EmptyDescription>
+        </EmptyHeader>
+        {onReset ? (
+          <EmptyContent className="mt-2">
+            <Button type="button" variant="outline" size="sm" onClick={onReset}>
+              <XIcon data-icon="inline-start" aria-hidden="true" />
+              Reset filters
+            </Button>
+          </EmptyContent>
+        ) : null}
+      </div>
     </Empty>
   );
 }
@@ -348,7 +372,9 @@ export function ErrorState({
         className="size-[18px] shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
-      <span className="min-w-0 flex-1 text-wrap wrap-anywhere">{presented.body}</span>
+      <span className="min-w-0 flex-1 text-wrap wrap-anywhere">
+        {presented.body}
+      </span>
       {retry}
     </div>
   );

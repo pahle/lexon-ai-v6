@@ -33,7 +33,7 @@ export function OrganizationPage({
   if (!allowed)
     return (
       <NoAccessState
-        layout="route"
+        layout="inline"
         text="You do not have access to this organization setting."
       />
     );
