@@ -264,6 +264,33 @@ The impeccable detector must be clean.
 
 `better-auth-best-practices`, `better-auth-security-best-practices`, `two-factor-authentication-best-practices`, `organization-best-practices`, `email-and-password-best-practices`, `shadcn`, `impeccable`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`.
 
+## Bug-bash and owner-reported items (2026-12-19)
+
+These behaviors are acceptance requirements for V6. They describe required Lexon behavior only; no reference-product implementation material is used.
+
+1. **bb2-003 — useful email-verification failure or success.** Expected: opening a verification link completes verification or renders a useful retryable product page, never raw service JSON. Acceptance: simulate authentication unavailability and open the link; the user sees a safe actionable page with correct status semantics and no raw `AUTH_UNAVAILABLE` payload.
+2. **bb3-001 — visibly empty password fields.** Expected: an empty sign-up password field looks empty while helper text states requirements. Acceptance: open `/sign-up` without typing; no placeholder bullets make the field appear pre-filled.
+3. **bb3-002 — friendly slug validation.** Expected: team-slug validation uses plain language rather than raw schema/library messages. Acceptance: submit a one- or two-character slug; the message explains the minimum length in user terms and no raw Zod text appears.
+4. **bb3-003 — intentional pending-invitations empty state.** Expected: onboarding either hides the pending-invitations section when empty or explains that there are no invitations. Acceptance: reach onboarding step 2 with none; no blank labelled area remains.
+5. **bb3-005 — resilient onboarding identity failure.** Expected: transient identity failure retries locally or offers recovery without losing onboarding progress. Acceptance: force one intermittent identity failure during a later onboarding step; the user remains on that step or returns to it with entered state intact.
+6. **bb3-006 — truthful current-organization row.** Expected: clicking the current organization either closes the menu or the row is disabled/announced as current. Acceptance: open the switcher and activate the current workspace; the outcome is explicit rather than a dead click.
+7. **bb3-007 — suggested editable team slug.** Expected: typing a team name suggests a valid editable slug. Acceptance: type `BB3 Test Team`; a slug such as `bb3-test-team` is prefilled or suggested, and editing it does not keep re-overwriting the user's choice.
+8. **bb3-008 — consistent team-form guidance.** Expected: workspace Create team and onboarding use the same slug helper text, placeholders, and validation copy. Acceptance: compare both surfaces field by field; guidance and behavior are equivalent.
+9. **bb3-011 — dirty-state settings saves.** Expected: clean settings forms disable Save or explain that nothing changed; Save becomes available only when meaningful edits exist. Acceptance: open Profile and click Save without changes; no no-op PATCH/success illusion occurs, then edit a field and verify Save enables.
+10. **bb3-012 — non-duplicated sidebar accessible name.** Expected: the sidebar user button exposes the user's name once, followed by relevant role/email/context. Acceptance: inspect the accessible name; it does not concatenate duplicate copies of the display name.
+11. **bb3-013 — applicable step-up methods only.** Expected: password-change identity confirmation shows only methods enrolled/available for the account and makes the next step clear. Acceptance: for an account without 2FA, authenticator and recovery-code inputs are absent or clearly unavailable rather than presented as usable choices.
+12. **bb3-019 — idempotent personal export request.** Expected: Request export locks after first activation or treats a repeat as the same in-progress request. Acceptance: double-click quickly; no false error appears while the archive is building and duplicate conflicting requests are not user-visible.
+13. **bb3-020 — explicit invitation email validation.** Expected: invalid or empty invitation email input produces specific text explaining the problem. Acceptance: submit empty and malformed values; each receives visible and programmatically associated validation, not red styling alone.
+14. **bb3-021 — consistent invitation lifetime.** Expected: invitation lifetime configuration, explanatory copy, and displayed expiry date agree. Acceptance: invite a member on a known date; the stated duration and computed expiry match exactly.
+15. **bb3-022 — purposeful empty organization-matters state.** Expected: Settings → Matters with zero matters explains the empty state and offers the permitted next action. Acceptance: open the page with zero matters; the table is not bare chrome and the user understands whether/how to create a matter.
+
+### Regression checks from merged hotfixes
+
+Do not reopen these hotfix defects as design work; keep automated and browser regression coverage green.
+
+- **H1 PR #369 / OB-004 and bb3-014:** when no optional feature is available, Features settings is hidden or explains that state; it never renders as a completely empty panel.
+- **H1 PR #369 / OB-007:** workspace switching uses the approved loading design rather than a plain isolated “Verifying…” text loader.
+
 ## Acceptance criteria
 
 **A. Golden-path scripts (side-by-side; reference uses its equivalent screens and calls matters "projects").** Firm "Hukum Nusantara & Rekan", owner Rina Wijaya, members Budi Santoso, Citra Lestari, Dewi Anggraini.

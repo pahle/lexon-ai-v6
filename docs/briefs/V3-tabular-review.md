@@ -117,6 +117,26 @@ A lawyer can create a matter-bound or standalone tabular review in one guided fl
 
 DOCX table extraction, PDF order, OCR/chunk identity, and base citation anchors are extraction-pipeline fixes already assigned to C1; V3 integrates and tests their effect but does not re-own them.
 
+## Bug-bash and owner-reported items (2026-12-19)
+
+These behaviors are acceptance requirements for V3. They describe required Lexon behavior only; no reference-product implementation material is used.
+
+1. **bb3-023 — useful empty reviews state.** Expected: the empty reviews title and description are distinct, accurate, and guide the next action. Acceptance: open `/reviews` with no reviews; the empty state does not repeat the same sentence and offers a clear creation path.
+2. **bb3-024 — impossible runs are blocked.** Expected: Run review is disabled or blocked inline until at least one document and one column exist. Acceptance: create an empty review; the UI never offers a meaningful-looking `0 × 0` run and names both missing prerequisites.
+3. **bb3-025 — prerequisite errors are explicit.** Expected: server-side validation rejects an impossible run with a structured reason, and the UI names the missing prerequisite. Acceptance: attempt the run by direct API or stale client; the response is a safe validation error and the dialog/page does not show only a vague failure.
+4. **bb3-026 — human output-type labels.** Expected: Add column output types use polished user-facing labels such as Text, Yes/no, and Single select. Acceptance: inspect every option visually and in the accessibility tree; no raw lowercase enum-like key is exposed.
+5. **bb3-027 — transient errors clear.** Expected: stale run errors clear after successful recovery, navigation, or unrelated successful actions according to the central error rule. Acceptance: trigger a run failure, then add a column or complete another successful action; the old error does not persist as current state.
+6. **bb3-028 — no-indexed-documents path forward.** Expected: the document picker explains indexing and provides a direct upload/indexing path or navigation when no eligible indexed documents exist. Acceptance: open Add documents in that state; the user can proceed to upload/index without dead-ending.
+7. **bb3-029 — honest empty export.** Expected: export is disabled for an empty review or requires explicit warning/confirmation that the workbook has no results. Acceptance: open a 0-row review and attempt Export XLSX; the product never silently claims a meaningful export is ready without the empty-result warning.
+8. **bb3-030 — review-derived export filename.** Expected: export filenames and toast copy derive from the actual review name with safe sanitization. Acceptance: export `BB3 Contract Matrix`; the ready/download feedback names a file derived from that review, never a hard-coded example.
+9. **bb3-031 — modal Add documents behavior.** Expected: the Add documents dialog traps scope appropriately, inerting background controls and closing through the documented Escape path. Acceptance: with the dialog open, background Export is not clickable/focusable and Escape closes only the dialog or follows its visible confirmation rule.
+10. **bb3-039 — readable mobile review status.** Expected: mobile status text wraps or abbreviates without losing the pending-count meaning. Acceptance: at 390×844, the full ready/pending state is available visually and to screen readers without clipping.
+11. **bb3-040 — usable mobile horizontal grid.** Expected: narrow review grids provide a clear horizontal-scroll affordance and sensible column sizing. Acceptance: at 390×844, a review with one or more columns can be scrolled horizontally by touch and keyboard, with the pinned document column not consuming the entire viewport.
+
+### Regression checks from merged hotfixes
+
+No H1/H2 hotfix item is assigned to V3. The slice gate re-checks the open behaviors above and the existing S1/r4 regression list rather than inventing additional hotfix ownership.
+
 ## User flows and edge cases
 
 1. **Empty review:** after creation the grid shows an intentional empty state with primary actions Add documents and Add column, not a broken zero-progress bar.

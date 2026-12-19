@@ -277,6 +277,23 @@ After **Track 0** (lead: `shared/` contracts, migrations, glossary module, confl
 
 A and B consume D's Start dialog through a prop interface frozen in Track 0.
 
+## Bug-bash and owner-reported items (2026-12-19)
+
+These behaviors are acceptance requirements for V4. They describe required Lexon behavior only; no reference-product implementation material is used.
+
+1. **bb3-015 — idempotent memory creation.** Expected: Add memory locks submission or uses an idempotency key so double-click creates exactly one memory. Acceptance: double-click Add memory quickly; only one mutation is effective and only one row appears.
+2. **bb3-016 — accessible memory row actions.** Expected: memory edit/delete icon buttons have pointer/hover/focus affordance, accessible names, and tooltips or equivalent visible labels. Acceptance: hover, keyboard-focus, and inspect the accessibility tree for each row action; purpose and interactivity are clear.
+3. **bb3-017 — safe memory deletion.** Expected: destructive memory deletion requires confirmation, offers undo, or uses an equivalently explicit recoverable pattern with success feedback. Acceptance: activate delete once; the row cannot disappear irreversibly without the designed confirmation/undo path and the outcome is announced.
+4. **bb3-018 — correct memory pluralization.** Expected: Clear all confirmation uses grammatically correct singular/plural counts. Acceptance: with exactly one personal memory, copy reads naturally (for example, “your personal memory”) and never “all 1 personal memory”.
+5. **bb3-035 — grammatical workflow copy.** Expected: built-in workflow instructions use correct customer-facing grammar. Acceptance: inspect the affected workflow instruction and related built-in workflow text; it uses “an Indonesian PT/PT PMA” and otherwise correct spelling/grammar.
+6. **bb3-036 — human-readable skill names.** Expected: skills display human-readable names as primary text, with machine slugs secondary or hidden. Acceptance: open `/skills`; rows lead with readable names and do not require users to parse identifiers such as hyphenated slugs.
+7. **bb3-037 — useful workflow/skill table width.** Expected: desktop tables allocate enough width to names/descriptions to distinguish rows before truncation. Acceptance: at 1280px, compare several similarly named workflows/skills; names and descriptions are meaningfully distinguishable while metadata remains accessible.
+8. **bb3-038 — explanatory skill validation.** Expected: every invalid required New skill field renders a specific validation message, not color alone. Acceptance: submit an empty form; each missing/invalid field is named in text, focus moves predictably, and screen readers receive the errors.
+
+### Regression checks from merged hotfixes
+
+No H1/H2 hotfix item is assigned to V4. The V4 exploratory gate still re-checks adjacent fixed Settings behavior where it shares shell/components, but ownership remains with the slice that fixed it.
+
 ## Acceptance criteria
 
 **A. Golden path (blocking, run side by side).** Seed both products with the matter "Sengketa Sewa Menara Sudirman", containing `Perjanjian Sewa Kantor.pdf` and `PKS Pemasok.docx`. In the reference, use its reusable-instruction object wherever the script says workflow or skill, and its project memory wherever it says matter memory.

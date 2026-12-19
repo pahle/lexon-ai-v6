@@ -446,6 +446,21 @@ superpowers spec. `docs/specs/` wins if documentation conflicts.
 - `writing-plans` and vertical-slice execution skills as usual.
 - Impeccable craft-floor, polish, harden, and clarify passes for all UI work.
 
+## Bug-bash and owner-reported items (2026-12-19)
+
+These behaviors are acceptance requirements for the foundation slice. They describe required Lexon behavior only; no reference-product implementation material is used.
+
+1. **bb1-012 — deduplicated chat and identity fetching.** Expected: chat polling/refetching is budgeted, uses at most one meaningful request in flight, and consumes shared identity/session state rather than bursting duplicate requests. Acceptance: open any chat and record network traffic for several seconds; repeated identical chat GETs and `/api/identity` bursts do not occur.
+2. **bb2-043 — shared identity/session caching.** Expected: identity/session data is cached, deduplicated, and refetched only on meaningful transitions or expiry. Acceptance: perform ordinary matter/document navigation; one user action never triggers 8+ identical `/api/identity` calls.
+3. **bb3-004 — onboarding polling budget.** Expected: onboarding uses the same shared identity rule rather than large bursts or unnecessary periodic polling. Acceptance: remain on onboarding and record network traffic; identity fetches follow the documented cache/polling budget and stop when no longer needed.
+4. **bb3-032 — format validation before membership validation.** Expected: share dialogs validate email syntax locally before applying organization-membership rules. Acceptance: enter `not-an-email`; the error says the email format is invalid and does not misreport the input as a non-member person.
+5. **bb3-033 — required share recipient.** Expected: Share submit is disabled or required-field validation appears when the recipient field is empty. Acceptance: open Share and activate submit with no input; the product gives explicit feedback and sends no mutation request.
+6. **bb3-034 — non-blank People section.** Expected: the People section lists current access/owner state or is hidden until shares exist. Acceptance: open Share as the owner before adding anyone; no empty heading with blank content is rendered.
+
+### Regression checks from merged hotfixes
+
+No H1/H2 hotfix item is assigned to the foundation slice. The shared caching, sharing, validation, and error-taxonomy rules above are the regression mechanism that vertical slices consume.
+
 ## Acceptance criteria
 
 **A. Golden path (blocking, run by the product owner).** Flows 1–7 pass on a
