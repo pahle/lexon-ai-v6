@@ -54,6 +54,7 @@ import { cn } from '@/lib/utils';
 import { lifecycleApi } from '@/lib/lifecycle-api';
 import { MembersDialog } from './members-dialog';
 import { MatterSettingsDialog } from './matter-settings-dialog';
+import { matterDeleteDescription } from './matter-delete-copy';
 
 const MAX_INSTRUCTIONS = 8_000;
 
@@ -505,7 +506,11 @@ export function MatterPage({
         open={deleting}
         onOpenChange={setDeleting}
         title="Delete this matter?"
-        description={`“${detail.name}” and its ${detail.chatCount} ${detail.chatCount === 1 ? 'chat' : 'chats'} will be permanently deleted for everyone. This cannot be undone.`}
+        description={matterDeleteDescription({
+          name: detail.name,
+          chatCount: detail.chatCount,
+          legalHoldActive: (legalHolds.data?.items.length ?? 0) > 0,
+        })}
         confirmLabel="Delete matter"
         icon={TrashIcon}
         destructive
