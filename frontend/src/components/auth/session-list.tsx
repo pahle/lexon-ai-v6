@@ -5,8 +5,8 @@ import type { OwnSessionSummary, Uuid } from '@lexon/contracts';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Skeleton } from '../ui/skeleton';
-import { ListFailure } from '../states/list-failure';
-import { EmptyState } from '../states/page-states';
+import { ErrorState } from '../states';
+import { EmptyState } from '../states';
 import { PendingButton } from '../forms/pending-button';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Monitor, Smartphone, Tablet } from 'lucide-react';
@@ -77,7 +77,7 @@ export function SessionList({
         ) : null}
       </div>
       {failed && onRetry ? (
-        <ListFailure thing="sessions" onRetry={onRetry} />
+        <ErrorState layout="list" thing="sessions" onRetry={onRetry} />
       ) : loading ? (
         <div
           role="status"

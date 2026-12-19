@@ -72,7 +72,10 @@ export function StatusPage({
               <Button
                 size="lg"
                 {...(action.href
-                  ? { render: <Link href={action.href} /> }
+                  ? {
+                      nativeButton: false,
+                      render: <Link href={action.href} />,
+                    }
                   : { onClick: action.onClick })}
               >
                 {action.label}

@@ -26,7 +26,7 @@ import {
   TagCell,
   type DataColumn,
 } from '../data-views';
-import { ListFailure } from '../states/list-failure';
+import { EmptyState, ErrorState } from '../states';
 import { useWorkspace } from '../shell/workspace-provider';
 import { LastActive } from '../platform/last-active';
 import {
@@ -35,7 +35,6 @@ import {
   formatPlatformDateTime,
 } from '../platform/platform-format';
 import { Button } from '../ui/button';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/empty';
 import { Skeleton } from '../ui/skeleton';
 import { PlatformApiError, platformConsoleApi } from './api';
 import { useAccountActions } from './account-actions';
@@ -258,23 +257,26 @@ export function AccountRecord({ userId }: { userId: string }) {
   if (query.error instanceof PlatformApiError && query.error.status === 404)
     return (
       <RecordPage>
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>Account not found</EmptyTitle>
-            <EmptyDescription>
-              It may have been removed, or the link is wrong.{' '}
-              <a href="/platform/accounts" className="underline">
-                Back to accounts
-              </a>
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          layout="page"
+          title="Account not found"
+          description="It may have been removed, or the link is wrong."
+          action={
+            <a
+              href="/platform/accounts"
+              className="underline underline-offset-4"
+            >
+              Back to accounts
+            </a>
+          }
+        />
       </RecordPage>
     );
   if (query.isError)
     return (
       <RecordPage>
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="this account"
           onRetry={() => void query.refetch()}
         />

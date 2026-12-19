@@ -7,7 +7,8 @@ import { FileQuestionIcon } from 'lucide-react';
 import type { LibraryKind, LibraryScope } from '@lexon/contracts';
 import { useWorkspace } from '@/components/shell/workspace-provider';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
-import { LoadingState } from '@/components/states/page-states';
+import { PageTitle } from '@/components/ui/page-title';
+import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { DocxEditorShell } from '@/modules/docx-editor/editor-shell';
 import { createEditorApi } from '@/modules/docx-editor/create-editor-api';
@@ -69,16 +70,16 @@ export function LibraryEditorClient({
           <span aria-hidden="true" className="text-muted-foreground flex-none">
             ›
           </span>
-          <h1 className="text-foreground min-w-0 flex-1 truncate">
+          <PageTitle variant="page" className="flex-1 truncate">
             {document.documentName}
-          </h1>
+          </PageTitle>
         </div>
       </>,
     );
     return () => setHeader(null);
   }, [document, collectionHref, libraryScope, kind, setHeader]);
 
-  if (!identity) return <LoadingState message="Verifying your workspace…" />;
+  if (!identity) return <LoadingState label="Verifying your workspace…" />;
   if (open.isError)
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
@@ -101,7 +102,7 @@ export function LibraryEditorClient({
         </Button>
       </div>
     );
-  if (!document) return <LoadingState message="Preparing the document…" />;
+  if (!document) return <LoadingState label="Preparing the document…" />;
   if (document.mediaType !== docxMedia)
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">

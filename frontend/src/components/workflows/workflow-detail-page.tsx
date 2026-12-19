@@ -19,8 +19,8 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { ConfirmDialog } from '../data-views';
-import { LoadingState } from '../states/page-states';
-import { ListFailure } from '../states/list-failure';
+import { LoadingState } from '../states';
+import { ErrorState } from '../states';
 import { WorkflowScopeBadge } from './workflow-scope-badge';
 import { WorkflowShareDialog } from './workflow-share-dialog';
 import type { WorkflowOrgScope } from './new-workflow-dialog';
@@ -44,12 +44,13 @@ export function WorkflowDetailPage({
     retry: false,
   });
 
-  if (detail.isPending) return <LoadingState />;
+  if (detail.isPending) return <LoadingState label="Loading workflow" />;
   if (detail.isError || !detail.data)
     return (
       <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-4 pt-10">
         <h1 className="font-serif text-[28px]">Workflow unavailable</h1>
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="this workflow"
           onRetry={() => void detail.refetch()}
         />

@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { ErrorState } from '@/components/states';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserPlusIcon, XIcon } from 'lucide-react';
 
@@ -123,9 +124,11 @@ export function ChatShareDialog({
             </div>
           ) : null}
           {shares.isError ? (
-            <p role="alert" className="text-destructive text-[13px]">
-              We could not load who can see this chat.
-            </p>
+            <ErrorState
+              layout="inline"
+              thing="who can see this chat"
+              onRetry={() => void shares.refetch()}
+            />
           ) : null}
           <div className="flex justify-end">
             <Button

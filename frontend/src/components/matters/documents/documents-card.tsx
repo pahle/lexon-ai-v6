@@ -49,6 +49,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   DataTable,
   DataStates,
+  DataToolbar,
   FloatingActionBar,
   DataTableCard,
   RowMenu,
@@ -65,6 +66,7 @@ import {
   useFolderTreePolling,
 } from './use-document-polling';
 import { UploadDialog } from './upload-dialog';
+import { resolveListState } from '@/components/states';
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -144,16 +146,28 @@ export const DocumentsCard: FC<{
     setCurrentFolderIdState(folderId);
     onFolderChange?.(folderId);
   };
-  const legacy = useDocumentPolling(client, projectId, !treeCapable);
+  const [documentQuery, setDocumentQuery] = useState('');
+  const searchQuery = documentQuery.trim();
+  const searching = searchQuery.length > 0;
+  const legacy = useDocumentPolling(
+    client,
+    projectId,
+    !treeCapable || searching,
+    searching ? searchQuery : undefined,
+  );
   const tree = useFolderTreePolling(
     client,
     projectId,
     currentFolderId,
-    treeCapable,
+    treeCapable && !searching,
   );
   const page = legacy.page;
-  const loading = treeCapable ? tree.loading : legacy.loading;
-  const invalidate = treeCapable ? tree.invalidate : legacy.invalidate;
+  const useTreeLevel = treeCapable && !searching;
+  const loading = useTreeLevel ? tree.loading : legacy.loading;
+  const listError = useTreeLevel ? tree.error : legacy.error;
+  const invalidate = useTreeLevel ? tree.invalidate : legacy.invalidate;
+  const retryList = useTreeLevel ? tree.retry : legacy.retry;
+  const resetDocumentQuery = () => setDocumentQuery('');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deleting, setDeleting] = useState<DocumentSummary | null>(null);
   const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null);
@@ -204,9 +218,9 @@ export const DocumentsCard: FC<{
   );
 
   const documentRows = (
-    treeCapable ? (tree.level?.documents.items ?? []) : (page?.items ?? [])
+    useTreeLevel ? (tree.level?.documents.items ?? []) : (page?.items ?? [])
   ) as DocumentSummary[];
-  const folderRows = treeCapable ? (tree.level?.folders ?? []) : [];
+  const folderRows = useTreeLevel ? (tree.level?.folders ?? []) : [];
   const rows: CardRow[] = [
     ...folderRows.map((folder) => ({
       type: 'folder' as const,
@@ -299,10 +313,7 @@ export const DocumentsCard: FC<{
       );
   };
 
-  const retryEnrichment = (
-    row: DocumentSummary,
-    kind: 'ocr' | 'preview',
-  ) => {
+  const retryEnrichment = (row: DocumentSummary, kind: 'ocr' | 'preview') => {
     if (!row.currentVersion) return;
     const request =
       kind === 'ocr'
@@ -575,7 +586,12 @@ export const DocumentsCard: FC<{
     } satisfies DataColumn<CardRow>,
   ];
 
-  const empty = !loading && rows.length === 0;
+  const listState = resolveListState({
+    isPending: loading,
+    isError: listError !== null,
+    itemCount: rows.length,
+    filtered: searching,
+  });
   const deletingDirectHold = deleting
     ? documentHolds.get(deleting.id)
     : undefined;
@@ -597,6 +613,15 @@ export const DocumentsCard: FC<{
             Upload documents
           </Button>
         ) : undefined
+      }
+      toolbar={
+        <DataToolbar
+          query={documentQuery}
+          onQuery={setDocumentQuery}
+          onReset={resetDocumentQuery}
+          placeholder="Search documents"
+          minLength={1}
+        />
       }
       footer={
         rows.length > 0 ? (
@@ -659,12 +684,14 @@ export const DocumentsCard: FC<{
           That folder is no longer available. Showing the matter root.
         </div>
       ) : null}
-      {empty ? (
+      {listState !== 'ready' ? (
         <DataStates
-          status="empty"
+          status={listState}
           pageSize={5}
-          onRetry={() => undefined}
-          onReset={() => undefined}
+          onRetry={() => retryList()}
+          onReset={resetDocumentQuery}
+          query={searchQuery}
+          thing="documents"
           emptyTitle="No documents yet"
           emptyText="Upload PDF, DOCX, DOC, PNG, JPEG, or TIFF files — contracts, evidence, reference — to keep them with this matter. Lexon scans every file for malware before anyone can open it."
           emptyIcon={FileIcon}
@@ -814,7 +841,8 @@ export const DocumentsCard: FC<{
                       version,
                       canMutate,
                       onRetryOcr: () => retryEnrichment(document, 'ocr'),
-                      onRetryPreview: () => retryEnrichment(document, 'preview'),
+                      onRetryPreview: () =>
+                        retryEnrichment(document, 'preview'),
                     }) ?? (
                       <DocumentStatus
                         status={version.status}

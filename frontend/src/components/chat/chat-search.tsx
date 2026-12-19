@@ -6,14 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
+import { NoResultsState } from '@/components/states';
 import { Search } from 'lucide-react';
 import { formatActivityDate } from '@/lib/date-time';
 import {
@@ -201,27 +194,13 @@ function ChatSearchSession({
             </p>
           ) : null}
           {!loading && !failed && results?.items.length === 0 ? (
-            <Empty className="flex-none gap-2 border-0 px-0 py-16 text-wrap text-muted-foreground">
-              <EmptyHeader className="max-w-none gap-2">
-                <EmptyMedia
-                  variant="icon"
-                  className="mb-0 size-10 rounded-[10px] [&_svg:not([class*='size-'])]:size-5"
-                >
-                  <Search aria-hidden="true" />
-                </EmptyMedia>
-                <EmptyTitle className="text-base leading-[normal] font-semibold text-foreground">
-                  No chats match “{submittedQuery}”
-                </EmptyTitle>
-                <EmptyDescription className="max-w-none text-sm leading-[normal]">
-                  Search looks in chat titles and messages. Try other words.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent className="mt-2">
-                <Button type="button" variant="outline" onClick={clear}>
-                  Clear search
-                </Button>
-              </EmptyContent>
-            </Empty>
+            <NoResultsState
+              layout="list"
+              thing="chats"
+              query={submittedQuery}
+              onReset={clear}
+              className="flex-none px-0 py-16"
+            />
           ) : null}
           {!loading && results?.items.length ? (
             <ul className="flex flex-col gap-3.5">

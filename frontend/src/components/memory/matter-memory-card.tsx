@@ -10,7 +10,7 @@ import { ChatClientError } from '@/lib/chat-errors';
 import type { MemoryApi } from '@/lib/memory-api';
 import { cn } from '@/lib/utils';
 import { CountPill } from '../data-views/data-list-page';
-import { ListFailure } from '../states/list-failure';
+import { ErrorState } from '../states';
 import { Button } from '../ui/button';
 import { MemoryEmpty, MemoryOffNote } from './memory-empty';
 import { MemoryItemForm } from './memory-form';
@@ -130,7 +130,8 @@ export function MatterMemoryCard({
       >
         <MemoryCardHeader title="Memory" />
         <div className="border-border border-t px-4 pt-3 pb-4 md:px-5">
-          <ListFailure
+          <ErrorState
+            layout="list"
             thing="the matter memory"
             onRetry={() => void state.refetch()}
           />

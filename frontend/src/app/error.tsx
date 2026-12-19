@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircleIcon } from 'lucide-react';
-import { StandaloneStatusPage } from '../components/states/status-page';
+import { StandaloneStatusPage } from '../components/states';
 
 export default function RootError({
   retry,

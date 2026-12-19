@@ -1,4 +1,4 @@
-import { StatusPage } from '../src/components/states/status-page';
+import { StatusPage } from '../src/components/states';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

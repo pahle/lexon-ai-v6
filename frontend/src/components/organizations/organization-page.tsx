@@ -6,7 +6,7 @@ import { useWorkspace } from '../shell/workspace-provider';
 import { Members } from './members';
 import { Invitations } from './invitations';
 import { OrganizationSettings } from './organization-settings';
-import { LoadingState, NoAccessState } from '../states/page-states';
+import { LoadingState, NoAccessState } from '../states';
 
 export function OrganizationPage({
   view,
@@ -29,10 +29,13 @@ export function OrganizationPage({
     queryClient.removeQueries({ queryKey });
   }, [allowed, organization, queryClient]);
 
-  if (!organization) return <LoadingState message="Loading organization" />;
+  if (!organization) return <LoadingState label="Loading organization" />;
   if (!allowed)
     return (
-      <NoAccessState message="You do not have access to this organization setting." />
+      <NoAccessState
+        layout="inline"
+        text="You do not have access to this organization setting."
+      />
     );
   return view === 'members' ? (
     <Members organization={organization} />

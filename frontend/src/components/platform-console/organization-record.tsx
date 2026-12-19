@@ -46,9 +46,8 @@ import {
   formatPlatformDate,
   formatPlatformTime,
 } from '../platform/platform-format';
-import { ListFailure } from '../states/list-failure';
+import { EmptyState, ErrorState } from '../states';
 import { Button } from '../ui/button';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/empty';
 import { Skeleton } from '../ui/skeleton';
 import { PlatformApiError, platformConsoleApi } from './api';
 import {
@@ -409,23 +408,26 @@ export function OrganizationRecord({
   if (query.error instanceof PlatformApiError && query.error.status === 404)
     return (
       <RecordPage>
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>Organization not found</EmptyTitle>
-            <EmptyDescription>
-              It may have been removed, or the link is wrong.{' '}
-              <a href="/platform/organizations" className="underline">
-                Back to organizations
-              </a>
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          layout="page"
+          title="Organization not found"
+          description="It may have been removed, or the link is wrong."
+          action={
+            <a
+              href="/platform/organizations"
+              className="underline underline-offset-4"
+            >
+              Back to organizations
+            </a>
+          }
+        />
       </RecordPage>
     );
   if (query.isError)
     return (
       <RecordPage>
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="this organization"
           onRetry={() => void query.refetch()}
         />

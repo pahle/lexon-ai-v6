@@ -14,7 +14,7 @@ import { AuthCard } from '../auth/auth-card';
 import { FormInput } from '../auth/form-input';
 import { FieldGroup } from '../ui/field';
 import { Button } from '../ui/button';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/empty';
+import { EmptyState } from '../states';
 import { Skeleton } from '../ui/skeleton';
 import { AuthAlert, AuthSteps, authButtonClass } from '../auth/auth-parts';
 import { PendingButton } from '../forms/pending-button';
@@ -185,15 +185,12 @@ function PendingInvitations({
     );
   if (items.length === 0)
     return (
-      <Empty className="border border-dashed border-border p-5">
-        <EmptyHeader>
-          <EmptyTitle>No pending invitations</EmptyTitle>
-          <EmptyDescription>
-            Continue with your Personal workspace, or create a team in the next
-            step.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        layout="list"
+        title="No pending invitations"
+        description="Continue with your Personal workspace, or create a team in the next step."
+        className="border border-dashed border-border p-5"
+      />
     );
   return (
     <>

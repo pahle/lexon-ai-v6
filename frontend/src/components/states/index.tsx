@@ -1,8 +1,9 @@
-// Track 0 stub of the canonical states kit (spec §3.4). Track C replaces internals, not props.
 import {
+  CircleAlertIcon,
   InboxIcon,
   LockIcon,
-  SearchIcon,
+  RefreshCwIcon,
+  SearchXIcon,
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -17,15 +18,9 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  InlineListFailure,
-  ListFailure,
-} from '@/components/states/list-failure';
-import {
-  EmptyState as PageEmptyState,
-  LoadingState as PageLoadingState,
-} from '@/components/states/page-states';
-import { StatusPage, type StatusAction } from '@/components/states/status-page';
+import { presentError } from '@/lib/errors/present-error';
+import { cn } from '@/lib/utils';
+import { StatusPage, type StatusAction } from './status-page';
 
 export {
   StatusPage,
@@ -50,45 +45,99 @@ export function resolveListState(input: {
   return 'ready';
 }
 
-const widths = [58, 44, 64, 50, 40];
+export type LoadingStateProps = {
+  label: string;
+  layout?: StateLayout;
+  rows?: number;
+  className?: string;
+};
+
+const rowWidths = ['w-[52%]', 'w-[38%]', 'w-[64%]', 'w-[45%]', 'w-[58%]'];
 
 export function LoadingState({
   label,
   layout = 'page',
   rows = 3,
-}: {
-  label: string;
-  layout?: StateLayout;
-  rows?: number;
-}) {
-  if (layout === 'page') return <PageLoadingState message={label} />;
-  if (layout === 'inline')
-    return (
-      <div role="status">
-        <span className="sr-only">{label}</span>
-        <Skeleton aria-hidden="true" className="w-24" />
-      </div>
-    );
+  className,
+}: LoadingStateProps) {
+  const skeletonRows = Array.from(
+    { length: Math.max(rows, 0) },
+    (_, index) => index,
+  );
   return (
-    <div role="status" aria-busy="true" aria-label={label}>
-      {Array.from({ length: rows }, (_, index) => (
+    <div
+      data-slot="loading-state"
+      data-layout={layout}
+      role="status"
+      aria-busy="true"
+      aria-label={label}
+      className={cn('min-w-0', className)}
+    >
+      <span className="sr-only">{label}</span>
+      {layout === 'page' ? (
         <div
-          key={index}
-          data-slot="data-skeleton-row"
-          className="border-border flex h-12 items-center gap-6 border-b px-5 last:border-b-0"
+          aria-hidden="true"
+          className="flex w-full flex-col gap-5 px-1 py-2"
         >
-          {[0, 1, 2].map((cell) => (
-            <Skeleton
-              key={cell}
-              className="h-3.5"
-              style={{ width: `${widths[(index + cell) % widths.length]}%` }}
-            />
+          <Skeleton
+            data-slot="loading-state-title"
+            className="h-7 w-48 rounded-[8px]"
+          />
+          <div className="flex flex-col gap-4">
+            {skeletonRows.map((row) => (
+              <div
+                key={row}
+                data-slot="loading-state-row"
+                className="flex flex-col gap-2"
+              >
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-8 w-full max-w-[360px] rounded-[8px]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {layout === 'list' ? (
+        <div aria-hidden="true" className="flex w-full flex-col">
+          {skeletonRows.map((row) => (
+            <div
+              key={row}
+              data-slot="loading-state-row"
+              className="flex min-h-12 items-center gap-3 border-b border-border px-2 last:border-b-0"
+            >
+              <Skeleton className="size-8 shrink-0 rounded-[8px]" />
+              <div
+                data-slot="data-skeleton-row"
+                className="flex min-w-0 flex-1 flex-col gap-1.5"
+              >
+                <Skeleton
+                  className={cn('h-3', rowWidths[row % rowWidths.length])}
+                />
+                <Skeleton className="h-3 w-[28%] opacity-70" />
+              </div>
+              <Skeleton className="h-3 w-14 shrink-0" />
+            </div>
           ))}
         </div>
-      ))}
+      ) : null}
+      {layout === 'inline' ? (
+        <div aria-hidden="true" className="py-1">
+          <Skeleton className="h-3 w-24" />
+        </div>
+      ) : null}
     </div>
   );
 }
+
+export type EmptyStateProps = {
+  title: string;
+  description: string;
+  icon?: LucideIcon;
+  action?: ReactNode;
+  layout?: StateLayout;
+  headingLevel?: 2 | 3;
+  className?: string;
+};
 
 export function EmptyState({
   title,
@@ -97,124 +146,282 @@ export function EmptyState({
   action,
   layout = 'page',
   headingLevel = 2,
-}: {
-  title: string;
-  description: string;
-  icon?: LucideIcon;
-  action?: ReactNode;
-  layout?: StateLayout;
-  headingLevel?: 2 | 3;
-}) {
-  if (layout === 'page')
+  className,
+}: EmptyStateProps) {
+  if (layout === 'inline') {
     return (
-      <PageEmptyState
-        title={title}
-        description={description}
-        action={action}
-        headingLevel={headingLevel}
-      />
+      <p
+        data-slot="empty-state"
+        data-layout="inline"
+        className={cn(
+          'min-w-0 text-[13px] leading-5 text-muted-foreground text-wrap wrap-anywhere',
+          className,
+        )}
+      >
+        {title}. {description}
+      </p>
     );
+  }
+
+  const Heading = `h${headingLevel}` as 'h2' | 'h3';
   return (
-    <Empty className="gap-1.5 rounded-none p-0 px-5 pt-10 pb-11">
-      <EmptyHeader className="max-w-[360px] gap-1.5">
-        <EmptyMedia variant="icon" className="mb-1 size-10 rounded-[10px]">
-          <Icon className="size-5" aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle className="text-[15px] leading-[normal] font-semibold tracking-normal">
-          {title}
-        </EmptyTitle>
-        <EmptyDescription className="text-[13px] leading-normal">
-          {description}
-        </EmptyDescription>
-      </EmptyHeader>
-      {action ? <EmptyContent className="mt-2">{action}</EmptyContent> : null}
+    <Empty
+      className={cn(
+        'gap-1.5 rounded-none border-0 p-0 px-5 text-center',
+        layout === 'page' ? 'py-14' : 'pt-10 pb-11',
+        className,
+      )}
+    >
+      <div data-slot="empty-state" data-layout={layout} className="contents">
+        <EmptyHeader className="max-w-[360px] gap-1.5">
+          <EmptyMedia variant="icon" className="mb-1">
+            <Icon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle
+            className={cn(
+              layout === 'page' ? 'text-base' : 'text-[15px]',
+              'font-semibold leading-[normal] tracking-normal text-wrap wrap-anywhere',
+            )}
+          >
+            <Heading className="contents">{title}</Heading>
+          </EmptyTitle>
+          <EmptyDescription className="text-[13px] leading-normal text-wrap wrap-anywhere">
+            {description}
+          </EmptyDescription>
+        </EmptyHeader>
+        {action ? <EmptyContent className="mt-2">{action}</EmptyContent> : null}
+      </div>
     </Empty>
   );
 }
+
+export type NoResultsStateProps = {
+  thing: string;
+  query?: string | undefined;
+  onReset?: () => void;
+  layout?: StateLayout;
+  className?: string;
+};
 
 export function NoResultsState({
   thing,
   query,
   onReset,
   layout = 'list',
-}: {
-  thing: string;
-  query?: string;
-  onReset: () => void;
-  layout?: StateLayout;
-}) {
-  const compact = layout === 'inline';
+  className,
+}: NoResultsStateProps) {
+  const trimmedQuery = query?.trim();
+  const title = trimmedQuery
+    ? `No ${thing} match “${trimmedQuery}”`
+    : `No ${thing} match these filters`;
+
+  if (layout === 'inline') {
+    return (
+      <p
+        data-slot="no-results-state"
+        data-layout="inline"
+        className={cn(
+          'min-w-0 text-[13px] leading-5 text-muted-foreground text-wrap wrap-anywhere',
+          className,
+        )}
+      >
+        {title}. Try other words
+        {onReset ? (
+          <>
+            {' '}
+            or{' '}
+            <button
+              type="button"
+              onClick={onReset}
+              className="cursor-pointer font-medium text-foreground underline underline-offset-2"
+            >
+              Reset filters
+            </button>
+          </>
+        ) : null}
+        .
+      </p>
+    );
+  }
+
   return (
     <Empty
-      className={
-        compact
-          ? 'gap-1.5 rounded-none p-0 px-2 py-3'
-          : 'gap-1.5 rounded-none p-0 px-5 pt-10 pb-11'
-      }
+      className={cn(
+        'gap-1.5 rounded-none border-0 p-0 px-5 text-center',
+        layout === 'page' ? 'py-14' : 'pt-10 pb-11',
+        className,
+      )}
     >
-      <EmptyHeader className="max-w-[360px] gap-1.5">
-        <EmptyMedia variant="icon" className="mb-1 size-10 rounded-[10px]">
-          <SearchIcon className="size-5" aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle className="text-[15px] leading-[normal] font-semibold tracking-normal">
-          {query
-            ? `No ${thing} match “${query}”`
-            : `No ${thing} match these filters`}
-        </EmptyTitle>
-        <EmptyDescription className="text-[13px] leading-normal">
-          Try other words or reset the filters.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent className="mt-2">
-        <Button type="button" variant="outline" onClick={onReset}>
-          <XIcon className="size-3.5" aria-hidden="true" />
-          Reset filters
-        </Button>
-      </EmptyContent>
+      <div
+        data-slot="no-results-state"
+        data-layout={layout}
+        className="contents"
+      >
+        <EmptyHeader className="max-w-[360px] gap-1.5">
+          <EmptyMedia variant="icon" className="mb-1">
+            <SearchXIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle
+            className={cn(
+              layout === 'page' ? 'text-base' : 'text-[15px]',
+              'font-semibold leading-[normal] tracking-normal text-wrap wrap-anywhere',
+            )}
+          >
+            {title}
+          </EmptyTitle>
+          <EmptyDescription className="text-[13px] leading-5">
+            Try other words or reset the filters.
+          </EmptyDescription>
+        </EmptyHeader>
+        {onReset ? (
+          <EmptyContent className="mt-2">
+            <Button type="button" variant="outline" size="sm" onClick={onReset}>
+              <XIcon data-icon="inline-start" aria-hidden="true" />
+              Reset filters
+            </Button>
+          </EmptyContent>
+        ) : null}
+      </div>
     </Empty>
   );
 }
 
-export function ErrorState({
-  thing,
-  onRetry,
-  layout = 'list',
-}: {
+export type ErrorStateProps = {
   thing: string;
   onRetry?: () => void;
   retrying?: boolean;
   error?: unknown;
   layout?: StateLayout;
-}) {
-  // `retrying` and `error` are final props but unused in this Track 0 stub.
-  if (!onRetry) return <p role="alert">We could not load {thing}.</p>;
-  if (layout === 'inline')
-    return <InlineListFailure thing={thing} onRetry={onRetry} />;
-  return <ListFailure thing={thing} onRetry={onRetry} />;
+  className?: string;
+};
+
+export function ErrorState({
+  thing,
+  onRetry,
+  retrying = false,
+  error,
+  layout = 'list',
+  className,
+}: ErrorStateProps) {
+  const presented = presentError({
+    error,
+    context: layout,
+    area: 'workspace',
+    subject: thing,
+  });
+  // Track 0's presenter stub only interpolates subjects for page/list. Keep
+  // the canonical inline copy truthful while Track E replaces the presenter.
+  const body =
+    layout === 'inline' &&
+    presented.body === 'We could not complete this. Try again.'
+      ? `We could not load ${thing}. Try again.`
+      : presented.body;
+  const retry = onRetry ? (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="shrink-0"
+      disabled={retrying}
+      aria-busy={retrying || undefined}
+      onClick={onRetry}
+    >
+      <RefreshCwIcon
+        data-icon="inline-start"
+        aria-hidden="true"
+        className={cn(retrying && 'animate-spin')}
+      />
+      Try again
+    </Button>
+  ) : null;
+
+  if (layout === 'inline') {
+    return (
+      <p
+        data-slot="error-state"
+        data-layout="inline"
+        role="alert"
+        className={cn(
+          'min-w-0 px-2 py-1 text-[13px] leading-[1.5] text-muted-foreground text-wrap wrap-anywhere',
+          className,
+        )}
+      >
+        {body}
+        {onRetry ? (
+          <>
+            {' '}
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={retrying}
+              aria-busy={retrying || undefined}
+              className="cursor-pointer font-medium text-foreground underline underline-offset-2 disabled:cursor-default disabled:opacity-60"
+            >
+              Try again
+            </button>
+          </>
+        ) : null}
+      </p>
+    );
+  }
+
+  return (
+    <div
+      data-slot="error-state"
+      data-layout={layout}
+      role="alert"
+      className={cn(
+        'flex min-w-0 items-center gap-3 rounded-[12px] border border-border bg-muted py-2.5 pr-2.5 pl-3.5 text-[15px] leading-5',
+        className,
+      )}
+    >
+      <CircleAlertIcon
+        className="size-[18px] shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <span className="min-w-0 flex-1 text-wrap wrap-anywhere">{body}</span>
+      {retry}
+    </div>
+  );
 }
+
+export type NoAccessStateProps = {
+  layout: 'route' | 'inline';
+  title?: string;
+  text?: string;
+  action?: StatusAction;
+  className?: string;
+};
 
 export function NoAccessState({
   layout,
   title = 'No access',
   text = 'You do not have access to this page.',
   action = { label: 'Go to workspace', href: '/workspace' },
-}: {
-  layout: 'route' | 'inline';
-  title?: string;
-  text?: string;
-  action?: StatusAction;
-}) {
-  if (layout === 'inline')
+  className,
+}: NoAccessStateProps) {
+  if (layout === 'inline') {
     return (
       <p
+        data-slot="no-access-state"
+        data-layout="inline"
         role="alert"
-        className="text-muted-foreground flex items-center gap-1.5 text-[13px] leading-[1.5]"
+        className={cn(
+          'flex min-w-0 items-start gap-1.5 text-[13px] leading-5 text-muted-foreground text-wrap wrap-anywhere',
+          className,
+        )}
       >
-        <LockIcon className="size-4 shrink-0" aria-hidden="true" />
-        {text}
+        <LockIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">{text}</span>
       </p>
     );
+  }
   return (
-    <StatusPage icon={<LockIcon />} title={title} text={text} action={action} />
+    <StatusPage
+      icon={<LockIcon aria-hidden="true" />}
+      title={title}
+      text={text}
+      action={action}
+    />
   );
 }

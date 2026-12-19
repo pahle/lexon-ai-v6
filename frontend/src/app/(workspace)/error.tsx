@@ -2,7 +2,7 @@
 
 import { AlertCircleIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { StatusPage } from '../../components/states/status-page';
+import { StatusPage } from '../../components/states';
 
 export default function WorkspaceError({
   retry,

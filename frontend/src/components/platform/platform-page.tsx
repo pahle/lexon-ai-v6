@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { LockIcon } from 'lucide-react';
 import { useWorkspace } from '../shell/workspace-provider';
-import { StatusPage } from '../states/status-page';
+import { StatusPage } from '../states';
 
 /**
  * The platform console gate. Anyone who is not a platform administrator sees

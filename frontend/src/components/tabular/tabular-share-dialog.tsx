@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from '../ui/select';
 import { Spinner } from '../ui/spinner';
-import { ListFailure } from '../states/list-failure';
+import { ErrorState } from '../states';
 
 export interface ShareMember {
   userId: string;
@@ -186,7 +186,8 @@ export function TabularShareDialog({
             </div>
           ) : null}
           {loadFailed ? (
-            <ListFailure
+            <ErrorState
+              layout="list"
               thing="people"
               onRetry={() => {
                 setShares(null);

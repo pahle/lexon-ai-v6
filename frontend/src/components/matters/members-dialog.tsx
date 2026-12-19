@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { ErrorState } from '@/components/states';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Select,
@@ -220,9 +221,11 @@ export function MembersDialog({
             </div>
           ) : null}
           {members.isError ? (
-            <p role="alert" className="text-destructive text-[13px]">
-              We could not load the members of this matter.
-            </p>
+            <ErrorState
+              layout="inline"
+              thing="the members of this matter"
+              onRetry={() => void members.refetch()}
+            />
           ) : null}
           <div className="flex justify-end">
             <Button

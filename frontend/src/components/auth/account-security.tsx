@@ -28,7 +28,7 @@ import { PendingButton } from '../forms/pending-button';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { toast } from 'sonner';
 import { useSubmissionLock } from '../forms/use-submission-lock';
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { formatRelativeTime } from '../../lib/relative-time';
@@ -102,7 +102,7 @@ export function AccountSecurity() {
     await query.invalidateQueries({ queryKey: ['account'] });
   };
   if (!security.data)
-    return <LoadingState message="Loading account security" />;
+    return <LoadingState label="Loading account security" />;
   if (activeAction) {
     return (
       <div className="flex flex-col gap-4">

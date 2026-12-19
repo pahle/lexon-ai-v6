@@ -220,7 +220,7 @@ it('does not open or highlight a search match when its owner scope expires durin
   expect(navigate).not.toHaveBeenCalled();
 });
 
-it('shows an Empty no-results state and Clear removes the search without another request', async () => {
+it('shows a canonical no-results state and Reset removes the search without another request', async () => {
   const client = {
     search: vi
       .fn()
@@ -241,11 +241,11 @@ it('shows an Empty no-results state and Clear removes the search without another
     view.container.querySelector('[data-slot="empty-title"]')?.textContent,
   ).toBe('No chats match “no matching chats”');
   expect(view.container.textContent).toContain(
-    'Search looks in chat titles and messages. Try other words.',
+    'Try other words or reset the filters.',
   );
   await act(async () =>
     [...view.container.querySelectorAll('button')]
-      .find((button) => button.textContent === 'Clear search')
+      .find((button) => button.textContent?.includes('Reset filters'))
       ?.click(),
   );
   expect(client.search).toHaveBeenCalledOnce();

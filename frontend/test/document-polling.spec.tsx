@@ -361,3 +361,49 @@ it('throttles the poll cadence — never faster than the initial interval', asyn
   // 22 seconds of running OCR yields a handful of fetches, never a hot loop.
   expect(total).toBeLessThanOrEqual(5);
 });
+
+it('ignores a stale response for an earlier search query', async () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+  type ListResult = Awaited<ReturnType<DocumentsApi['list']>>;
+  const first = deferred<ListResult>();
+  const second = deferred<ListResult>();
+  const list = vi.fn(
+    (_projectId: string, input: { query?: string }): Promise<ListResult> =>
+      input.query === 'first' ? first.promise : second.promise,
+  );
+  const client = { list } as unknown as DocumentsApi;
+  function QueryProbe({ query }: { query: string }) {
+    const { page } = useDocumentPolling(client, projectId, true, query);
+    return <output>{page?.items[0]?.displayName ?? 'none'}</output>;
+  }
+  const view = await render(wrapper(<QueryProbe query="first" />));
+  expect(list).toHaveBeenCalledTimes(1);
+  await view.rerender(wrapper(<QueryProbe query="second" />));
+  expect(list).toHaveBeenCalledTimes(2);
+  second.resolve({
+    notModified: false,
+    page: pageOf([
+      { ...summary('ready'), displayName: 'second.pdf' } as DocumentSummary,
+    ]),
+    etag: 'W/"second"',
+  });
+  await act(async () => undefined);
+  expect(view.container.textContent).toContain('second.pdf');
+  first.resolve({
+    notModified: false,
+    page: pageOf([
+      { ...summary('ready'), displayName: 'first.pdf' } as DocumentSummary,
+    ]),
+    etag: 'W/"first"',
+  });
+  await act(async () => undefined);
+  expect(view.container.textContent).toContain('second.pdf');
+  expect(view.container.textContent).not.toContain('first.pdf');
+  await view.unmount();
+});
