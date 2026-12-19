@@ -51,15 +51,22 @@ Built after F20, not in numeric order: they are not planned for development yet.
 | F15 | Playbooks: contract review rules, import, applying a playbook to a document review                          | F13, F14   | —     | —     |
 | F16 | MCP connectors: connector management, OAuth / bearer / headers, tool discovery and policies, write approval | F5         | —     | —     |
 
-## Core repair slices (product owner, 2026-12-19)
+## Parity program (product owner, 2026-12-19)
 
-After the full audit (product far below the reference on the core workflow), new product breadth is frozen. Three repair slices are built in order. Each must pass a side-by-side golden-path run before the next brief is written.
+After the full audit, new breadth is frozen and work proceeds as vertical feature slices that close the parity gaps end to end (behavior, backend, UI/UX, known bugs). Each slice is gated by side-by-side golden-path scripts, not by prototypes or pixel baselines; baselines are regression-only.
 
 | ID  | Slice | Depends on | Brief |
 | --- | ----- | ---------- | ----- |
-| C1  | Documents in chat: upload from composer and Library, model read tools (list / full read / find), any-term search with coverage, extraction fixes (DOCX tables, PDF order, stable citations), no plumbing text in answers, server error fix | F8 | [C1](C1-documents-in-chat.md) |
-| C2  | Drafting and citations: DOCX generated and edited from chat through the F14 editor, citations open in a side panel next to the chat | C1, F14 | — |
-| C3  | Matter workspace: explorer, viewer, and chat in one three-panel view | C2 | — |
+| C1  | Documents in chat: upload from composer and Library, model read tools, any-term search with coverage, extraction fixes, no plumbing text, server error fix | F8 | [C1](C1-documents-in-chat.md) |
+| F   | Foundation: CI stability (root-cause flakes), shared primitives (share dialog, scope badge, states kit, status tokens), error taxonomy, global design drift | — | [F](F-foundation.md) |
+| C2  | Chat parity: DOCX/XLSX generation with cards, citation and document side panel, informed diff and per-change review, excerpts, side chats, model and effort choice, rich copy, per-tool activity, document requests, composer accessibility | C1, F14 | [C2](C2-chat-parity.md) |
+| V2  | Matters, documents and Library parity (three-panel matter workspace, creation, viewer, versions, folders, uploads) | C1, C2 | [V2](V2-matters-documents-library.md) |
+| V3  | Tabular review parity | V2 | [V3](V3-tabular-review.md) |
+| V4  | Workflows, skills, quick actions, memory | C2 | — |
+| V5  | Word add-in made real | C2 | — |
+| V6  | Platform and governance | F | — |
+| V7  | Playbooks (former F15) | V3 | — |
+| V8  | Indonesian legal sources | C2 | — |
 
 ## Cross-cutting rules (apply to every slice, not deferred to F17/F20)
 
