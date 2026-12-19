@@ -219,9 +219,11 @@ const dockInputClasses =
 
 // Option rows behave like buttons even though their prototype shape is a
 // full-width `.orow`: pointer cursor, accent hover, 1px active press, and the
-// standard ring halo for keyboard focus.
+// standard ring halo for keyboard focus. Rows have only a top separator, so
+// the halo does not recolor a border; reduced motion removes both the color
+// transition and the press translation.
 const interactiveRowClasses =
-  'cursor-pointer transition-[background-color,translate] outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px';
+  'cursor-pointer transition-[background-color,translate] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0';
 
 interface QuestionDraft {
   readonly checked: ReadonlySet<number>;

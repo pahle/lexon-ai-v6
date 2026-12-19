@@ -1070,6 +1070,9 @@ it('gives option and free-text rows pointer, hover, active, and focus-visible st
         expect(row.className).toContain('active:translate-y-px');
         expect(row.className).toContain('focus-visible:ring-3');
         expect(row.className).toContain('focus-visible:ring-ring/50');
+        expect(row.className).not.toContain('focus-visible:border-ring');
+        expect(row.className).toContain('motion-reduce:transition-none');
+        expect(row.className).toContain('motion-reduce:active:translate-y-0');
       }
     };
     expectRowStates();
