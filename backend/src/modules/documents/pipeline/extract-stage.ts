@@ -94,13 +94,117 @@ export async function extractPdfContent(
   }
 }
 
-interface XmlNode {
+interface OrderedXmlElement {
   [key: string]: unknown;
 }
 
-function asArray<T>(value: T | T[] | undefined): T[] {
-  if (value === undefined) return [];
-  return Array.isArray(value) ? value : [value];
+function orderedTag(element: OrderedXmlElement): string | undefined {
+  for (const key of Object.keys(element)) {
+    if (key !== '#text' && key !== ':@') return key;
+  }
+  return undefined;
+}
+
+function isOrderedXmlElement(value: unknown): value is OrderedXmlElement {
+  return typeof value === 'object' && value !== null;
+}
+
+function orderedChildren(element: OrderedXmlElement): OrderedXmlElement[] {
+  const tag = orderedTag(element);
+  if (!tag) return [];
+  const children = element[tag];
+  if (!Array.isArray(children)) return [];
+  return children.filter(isOrderedXmlElement);
+}
+
+function orderedAttribute(
+  element: OrderedXmlElement,
+  name: string,
+): unknown {
+  const attributes = element[':@'];
+  if (!isOrderedXmlElement(attributes)) return undefined;
+  return attributes[`@_${name}`];
+}
+
+function directText(element: OrderedXmlElement): string {
+  let text = '';
+  for (const child of orderedChildren(element)) {
+    const value = child['#text'];
+    if (typeof value === 'string') text += value;
+    else if (typeof value === 'number') text += String(value);
+  }
+  return text;
+}
+
+const INLINE_CONTAINERS = new Set([
+  'r',
+  'hyperlink',
+  'smartTag',
+  'ins',
+  'sdt',
+  'sdtContent',
+  'customXml',
+  'fldSimple',
+]);
+
+function inlineText(element: OrderedXmlElement): string {
+  let text = directText(element);
+  for (const child of orderedChildren(element)) {
+    const tag = orderedTag(child);
+    if (!tag) continue;
+    if (tag === 't') text += directText(child);
+    else if (tag === 'tab') text += '\t';
+    else if (tag === 'br' || tag === 'cr') text += '\n';
+    else if (INLINE_CONTAINERS.has(tag)) text += inlineText(child);
+  }
+  return text;
+}
+
+function paragraphHints(element: OrderedXmlElement): {
+  style?: string;
+  numbered: boolean;
+} {
+  const hints: { style?: string; numbered: boolean } = { numbered: false };
+  const properties = orderedChildren(element).find(
+    (child) => orderedTag(child) === 'pPr',
+  );
+  if (!properties) return hints;
+  for (const child of orderedChildren(properties)) {
+    const tag = orderedTag(child);
+    if (tag === 'pStyle') {
+      const style = orderedAttribute(child, 'val');
+      if (typeof style === 'string') hints.style = style;
+    } else if (tag === 'numPr') hints.numbered = true;
+  }
+  return hints;
+}
+
+function tableRows(element: OrderedXmlElement): string[] {
+  const rows: string[] = [];
+  for (const row of orderedChildren(element)) {
+    if (orderedTag(row) !== 'tr') continue;
+    const cells: string[] = [];
+    for (const cell of orderedChildren(row)) {
+      if (orderedTag(cell) !== 'tc') continue;
+      const parts: string[] = [];
+      for (const block of orderedChildren(cell)) {
+        const tag = orderedTag(block);
+        if (tag === 'p') {
+          const text = inlineText(block);
+          if (text.trim().length > 0) parts.push(text);
+        } else if (tag === 'tbl') {
+          const nested = tableRows(block)
+            .map((text) => text.replaceAll('\t', ' '))
+            .filter((text) => text.trim().length > 0)
+            .join(' ');
+          if (nested.length > 0) parts.push(nested);
+        }
+      }
+      cells.push(parts.join(' '));
+    }
+    rows.push(cells.join('\t'));
+  }
+  return rows;
 }
 
 /** Ordered paragraphs/runs with paragraph indexes, cumulative character
@@ -122,45 +226,37 @@ export function extractDocxContent(bytes: Uint8Array): DocxExtraction {
     attributeNamePrefix: '@_',
     processEntities: false,
     removeNSPrefix: true,
+    preserveOrder: true,
   });
-  let parsed: XmlNode;
+  let parsed: OrderedXmlElement[];
   try {
-    parsed = parser.parse(xml) as XmlNode;
+    parsed = parser.parse(xml) as OrderedXmlElement[];
   } catch {
     throw new Error('invalid_docx');
   }
-  const document = parsed['document'] as XmlNode | undefined;
-  const body = document?.['body'] as XmlNode | undefined;
+  const document = parsed.find((node) => orderedTag(node) === 'document');
+  const body = document
+    ? orderedChildren(document).find((node) => orderedTag(node) === 'body')
+    : undefined;
   if (!body) throw new Error('invalid_docx');
   const paragraphs: DocxParagraph[] = [];
   let offset = 0;
-  for (const paragraphNode of asArray(body['p'] as XmlNode | XmlNode[])) {
-    const hints: { style?: string; numbered: boolean } = { numbered: false };
-    const properties = paragraphNode['pPr'] as XmlNode | undefined;
-    if (properties) {
-      const styleNode = properties['pStyle'] as XmlNode | undefined;
-      const style = styleNode?.['@_val'];
-      if (typeof style === 'string') hints.style = style;
-      if (properties['numPr'] !== undefined) hints.numbered = true;
-    }
-    let text = '';
-    for (const run of asArray(paragraphNode['r'] as XmlNode | XmlNode[])) {
-      for (const textNode of asArray(run['t'] as unknown)) {
-        if (typeof textNode === 'string') text += textNode;
-        else if (textNode && typeof textNode === 'object') {
-          const inner = (textNode as XmlNode)['#text'];
-          if (typeof inner === 'string') text += inner;
-          else if (typeof inner === 'number') text += String(inner);
-        }
-      }
-      if (run['tab'] !== undefined) text += '\t';
-      if (run['br'] !== undefined) text += '\n';
-    }
+  const pushUnit = (
+    text: string,
+    hints: { style?: string; numbered: boolean },
+  ) => {
     const index = paragraphs.length;
     paragraphs.push({ index, text, offset, hints });
     // One separator per paragraph boundary keeps offsets stable for anchors
     // that span paragraphs — chunk text joins with the same separator.
     offset += text.length + 1;
+  };
+  for (const block of orderedChildren(body)) {
+    const tag = orderedTag(block);
+    if (tag === 'p') pushUnit(inlineText(block), paragraphHints(block));
+    else if (tag === 'tbl') {
+      for (const row of tableRows(block)) pushUnit(row, { numbered: false });
+    }
   }
   return { paragraphs };
 }

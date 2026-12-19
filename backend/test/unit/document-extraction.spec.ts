@@ -39,14 +39,10 @@ function pdfWithText(text: string): Uint8Array {
   return new Uint8Array(Buffer.from(pdf, 'latin1'));
 }
 
-function docxWithParagraphs(paragraphs: string[]): Uint8Array {
-  const body = paragraphs
-    .map(
-      (text) => `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`,
-    )
-    .join('');
+function docxWithBody(body: string, documentPrefix = ''): Uint8Array {
   const documentXml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    documentPrefix +
     `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
     `<w:body>${body}</w:body></w:document>`;
   const contentTypes =
@@ -66,6 +62,32 @@ function docxWithParagraphs(paragraphs: string[]): Uint8Array {
     '_rels/.rels': strToU8(rels),
     'word/document.xml': strToU8(documentXml),
   });
+}
+
+function docxWithParagraphs(paragraphs: string[]): Uint8Array {
+  return docxWithBody(
+    paragraphs
+      .map(
+        (text) =>
+          `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`,
+      )
+      .join(''),
+  );
+}
+
+function paragraph(text: string): string {
+  return `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+}
+
+function table(rows: string[][]): string {
+  return `<w:tbl>${rows
+    .map(
+      (cells) =>
+        `<w:tr>${cells
+          .map((cell) => `<w:tc>${paragraph(cell)}</w:tc>`)
+          .join('')}</w:tr>`,
+    )
+    .join('')}</w:tbl>`;
 }
 
 describe('extractPdfContent', () => {
@@ -111,6 +133,59 @@ describe('extractDocxContent', () => {
   it('carries structural hints for chunking when styles are present', async () => {
     const result = await extractDocxContent(docxWithParagraphs(['Body text']));
     expect(result.paragraphs[0]).toHaveProperty('hints');
+  });
+
+  it('emits interleaved paragraphs and table rows in document order', () => {
+    const result = extractDocxContent(
+      docxWithBody(
+        paragraph('Before the table') +
+          table([
+            ['Party', 'Role'],
+            ['ABC Ltd', 'Tenant'],
+          ]) +
+          paragraph('After the table'),
+      ),
+    );
+
+    expect(result.paragraphs.map((entry) => entry.text)).toEqual([
+      'Before the table',
+      'Party\tRole',
+      'ABC Ltd\tTenant',
+      'After the table',
+    ]);
+    expect(result.paragraphs.map((entry) => entry.index)).toEqual([0, 1, 2, 3]);
+    expect(result.paragraphs[2]!.offset).toBe(
+      'Before the table'.length + 1 + 'Party\tRole'.length + 1,
+    );
+  });
+
+  it('flattens a nested table inside its containing cell before the next cell', () => {
+    const nested =
+      '<w:tbl><w:tr>' +
+      `<w:tc>${paragraph('Outer left')}` +
+      `<w:tbl><w:tr><w:tc>${paragraph('Nested A')}</w:tc>` +
+      `<w:tc>${paragraph('Nested B')}</w:tc></w:tr></w:tbl>` +
+      '</w:tc>' +
+      `<w:tc>${paragraph('Outer right')}</w:tc>` +
+      '</w:tr></w:tbl>';
+
+    const result = extractDocxContent(docxWithBody(nested));
+
+    expect(result.paragraphs.map((entry) => entry.text)).toEqual([
+      'Outer left Nested A Nested B\tOuter right',
+    ]);
+  });
+
+  it('does not expand internal XML entities in extracted text', () => {
+    const result = extractDocxContent(
+      docxWithBody(
+        paragraph('&c1entity;'),
+        '<!DOCTYPE w:document [<!ENTITY c1entity "EXPANDED">]>',
+      ),
+    );
+
+    expect(result.paragraphs[0]?.text).toBe('&c1entity;');
+    expect(result.paragraphs[0]?.text).not.toContain('EXPANDED');
   });
 });
 
