@@ -30,3 +30,5 @@ export * from './lifecycle.js';
 export * from './skills.js';
 export * from './builtin-skills/index.js';
 export * from './tabular-review.js';
+
+export * from './document-read-tools.js';

@@ -17,6 +17,7 @@ import {
 } from './ai-run.js';
 import type { ChatShareSummary, ShareAddInput } from './projects.js';
 import { QuotaAdmissionSchema } from './usage-audit.js';
+import { ComposerDocumentUploadsSchema } from './document-read-tools.js';
 // The operation summary schema lives beside the run stream events that carry
 // it (ai-run.ts); re-export so both import paths keep working.
 export { ChatOperationSnapshotSchema };
@@ -311,6 +312,9 @@ export const CreateChatInputSchema = z.strictObject({
   // the run-start full-context fast path. The server re-checks visibility and
   // silently drops versions the actor cannot see.
   documentVersionIds: z.array(uuid).max(8).optional(),
+  // C1: first-message composer upload references follow the same contract
+  // as SendMessageInput.
+  documentUploads: ComposerDocumentUploadsSchema.optional(),
   // F21 S5: explicit skill attachments — at most 4 per message, each a
   // builtin:<slug>/custom:<uuid> union key. Like workflows, an inaccessible
   // key HARD-FAILS the run start with uniform existence-hiding.
@@ -325,6 +329,9 @@ export const SendMessageInputSchema = z.strictObject({
   text: chatText,
   effort: ChatEffortSchema,
   documentVersionIds: z.array(uuid).max(8).optional(),
+  // C1: upload-session file references for composer files whose extraction
+  // may still be pending when the user sends the message.
+  documentUploads: ComposerDocumentUploadsSchema.optional(),
   // F10 S2: at most one explicitly attached workflow per message. Unlike
   // document pins, an inaccessible id HARD-FAILS the run start with uniform
   // 404 existence-hiding (STOP a ruling — silent omission risks silent
