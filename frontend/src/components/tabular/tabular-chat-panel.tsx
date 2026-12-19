@@ -46,7 +46,7 @@ export function TabularChatPanel({
   return (
     <aside
       aria-label="Review chat"
-      className="border-border bg-background flex h-full w-[min(430px,42vw)] min-w-[340px] flex-col border-l max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(430px,calc(100%-24px))] max-lg:shadow-xl"
+      className="border-border bg-background flex h-full w-[min(430px,42vw)] min-w-[340px] flex-col border-l max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:w-[min(430px,calc(100%-24px))] max-md:shadow-xl"
     >
       <div className="border-border flex items-start justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
@@ -70,8 +70,8 @@ export function TabularChatPanel({
         </p>
       ) : !identity || binding === null ? (
         <div className="text-muted-foreground flex flex-1 items-center justify-center gap-2 text-sm">
-          <Spinner className="size-3.5" aria-hidden="true" /> Opening review
-          chat…
+          <Spinner className="size-3.5" aria-hidden="true" />
+          <span className="sr-only">Opening review chat…</span>
         </div>
       ) : binding.chatId !== null && binding.access === 'reader' ? (
         <div className="flex min-h-0 flex-1 flex-col">
