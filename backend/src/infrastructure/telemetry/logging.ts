@@ -3,12 +3,37 @@ import { randomUUID } from 'node:crypto';
 import type { Params } from 'nestjs-pino';
 import type { Options } from 'pino-http';
 import type { RuntimeName } from '../../config/runtime-config.js';
+import { ROUTE_TEMPLATE_REQUEST_KEY } from './route-template.interceptor.js';
 
 const identifier = /^[a-zA-Z0-9_-]{1,128}$/;
 // Response codes are the declared contract enum; errorKind is a class name
 // plus an optional driver code (SQLSTATE or ECONNREFUSED-style), never text.
 const contractCode = /^[A-Z][A-Z0-9_]*$/;
 const errorKindField = /^[A-Za-z_$][\w$]{0,63}(?::[0-9A-Z]{1,16})?$/;
+
+const methodField = /^[A-Z][A-Z0-9_-]{0,15}$/;
+const routeTemplateField = /^(?:unmatched|\/[^\s?]{1,240})$/;
+
+/** Express mutates `req.route` while routing, so by response completion the
+ * parameterised template (`/api/chats/:chatId`) is available without the
+ * concrete ids or query string. Unmatched 404s carry a safe sentinel. */
+export function requestRouteTemplate(req: IncomingMessage): string {
+  const request = req as IncomingMessage & {
+    baseUrl?: unknown;
+    route?: unknown;
+    [ROUTE_TEMPLATE_REQUEST_KEY]?: unknown;
+  };
+  const captured = request[ROUTE_TEMPLATE_REQUEST_KEY];
+  if (typeof captured === 'string' && routeTemplateField.test(captured))
+    return captured;
+  const route = request.route as { path?: unknown } | undefined;
+  const path = route?.path;
+  if (typeof path !== 'string' || !path.startsWith('/')) return 'unmatched';
+  const base = typeof request.baseUrl === 'string' ? request.baseUrl : '';
+  const template = path === '/' ? base || '/' : `${base}${path}`;
+  return routeTemplateField.test(template) ? template : 'unmatched';
+}
+
 const events = new Set([
   'job_processed',
   'http_request_failed',
@@ -65,10 +90,15 @@ export function createLoggingOptions(
       genReqId: assignRequestId,
       customAttributeKeys: { reqId: 'requestId' },
       wrapSerializers: false,
+      customProps: (req: IncomingMessage, res: { statusCode?: number }) =>
+        typeof res.statusCode === 'number' && res.statusCode >= 400
+          ? { routeTemplate: requestRouteTemplate(req) }
+          : {},
       serializers: {
         req: (req: { id?: unknown; method?: unknown }) => ({
           id: req.id,
           method: req.method,
+          routeTemplate: requestRouteTemplate(req as IncomingMessage),
         }),
         res: (res: { statusCode?: unknown }) => ({
           statusCode: res.statusCode,
@@ -111,6 +141,16 @@ export function createLoggingOptions(
           )
             safe.errorKind = object.errorKind;
           if (
+            typeof object.method === 'string' &&
+            methodField.test(object.method)
+          )
+            safe.method = object.method;
+          if (
+            typeof object.routeTemplate === 'string' &&
+            routeTemplateField.test(object.routeTemplate)
+          )
+            safe.routeTemplate = object.routeTemplate;
+          if (
             typeof object.responseTime === 'number' &&
             Number.isFinite(object.responseTime)
           )
@@ -134,14 +174,26 @@ export function createLoggingOptions(
             runtime,
             msg: 'Runtime event',
           };
-          if (
-            record.req &&
-            typeof record.req === 'object' &&
-            'id' in record.req &&
-            typeof record.req.id === 'string' &&
-            identifier.test(record.req.id)
-          )
-            safe.requestId = record.req.id;
+          if (record.req && typeof record.req === 'object') {
+            if (
+              'id' in record.req &&
+              typeof record.req.id === 'string' &&
+              identifier.test(record.req.id)
+            )
+              safe.requestId = record.req.id;
+            if (
+              'method' in record.req &&
+              typeof record.req.method === 'string' &&
+              methodField.test(record.req.method)
+            )
+              safe.method = record.req.method;
+            if (
+              'routeTemplate' in record.req &&
+              typeof record.req.routeTemplate === 'string' &&
+              routeTemplateField.test(record.req.routeTemplate)
+            )
+              safe.routeTemplate = record.req.routeTemplate;
+          }
           for (const name of ['requestId', 'jobId', 'orgId', 'userId']) {
             const value = record[name];
             if (typeof value === 'string' && identifier.test(value))
@@ -156,6 +208,16 @@ export function createLoggingOptions(
             errorKindField.test(record.errorKind)
           )
             safe.errorKind = record.errorKind;
+          if (
+            typeof record.method === 'string' &&
+            methodField.test(record.method)
+          )
+            safe.method = record.method;
+          if (
+            typeof record.routeTemplate === 'string' &&
+            routeTemplateField.test(record.routeTemplate)
+          )
+            safe.routeTemplate = record.routeTemplate;
           if (typeof record.responseTime === 'number')
             safe.responseTime = record.responseTime;
           if (Array.isArray(record.fields))

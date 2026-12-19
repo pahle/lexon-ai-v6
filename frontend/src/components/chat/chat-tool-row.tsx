@@ -461,6 +461,12 @@ export function ChatToolRow(props: ChatToolRowProps) {
     props.toolName === 'ask_user' || operation?.kind === 'question';
   const [expanded, setExpanded] = useState(false);
 
+  if (
+    props.toolName === 'load_skill' ||
+    props.toolName === 'read_skill_reference'
+  )
+    return null;
+
   if (pending)
     return (
       <ChatWaitingPill

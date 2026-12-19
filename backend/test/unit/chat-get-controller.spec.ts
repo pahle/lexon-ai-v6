@@ -25,10 +25,10 @@ function cookieIdentityHeaders(origin: string) {
   };
 }
 
-// A 304 response must end the request and hand nothing back to the framework:
-// returning the Response object lets the transport try to write a body on an
-// already-ended response (ERR_HTTP_HEADERS_SENT).
-test('GET chat returns undefined after ending a 304 response', async () => {
+// A passthrough 304 response must remain framework-owned. Manually ending it
+// makes Nest perform a second write when the handler returns, which is the
+// ERR_HTTP_HEADERS_SENT production defect.
+test('GET chat returns undefined without ending a 304 response itself', async () => {
   const chatId = randomUUID();
   const identities = new RequestIdentity();
   const request = {};
@@ -82,7 +82,7 @@ test('GET chat returns undefined after ending a 304 response', async () => {
   );
   expect(result).toBeUndefined();
   expect(response.statusCode).toBe(304);
-  expect(response.ended).toBe(true);
+  expect(response.ended).toBe(false);
   expect(headers).toEqual({
     etag: 'W/"v1.tag"',
     'cache-control': 'no-store',

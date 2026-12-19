@@ -1331,7 +1331,13 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
               data: activity,
             }) as ChatUIMessage['parts'][number],
         ),
-        ...message.operations.map(operationToToolPart),
+        ...message.operations
+          .filter(
+            (operation) =>
+              operation.toolName !== 'load_skill' &&
+              operation.toolName !== 'read_skill_reference',
+          )
+          .map(operationToToolPart),
       ]),
     ],
     metadata: {
