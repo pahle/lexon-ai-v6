@@ -110,6 +110,7 @@ function Harness({
   const uploads = useComposerUploads(api, {
     ...(uploader ? { uploader } : {}),
     ...(readiness ? { readiness, pollIntervalMs: 1 } : {}),
+    sentRetentionMs: 20,
   });
   return (
     <>
@@ -118,6 +119,9 @@ function Harness({
         entries={uploads.entries}
         onRemove={uploads.remove}
       />
+      <button type="button" data-mark-sent onClick={uploads.markSent}>
+        Mark sent
+      </button>
       <output data-upload-references>
         {JSON.stringify(uploads.references)}
       </output>
@@ -294,6 +298,37 @@ it('updates a processing chip to ready after the extraction readiness poll', asy
     ).toContain('Perjanjian Sewa.pdf');
     const [reference] = references(view.container) as Array<{ state: string }>;
     expect(reference?.state).toBe('ready');
+  } finally {
+    await view.unmount();
+  }
+});
+
+it('keeps sent upload chips visible as waiting state without reusing their references', async () => {
+  const api = apiSpy();
+  const view = await render(
+    <Harness api={api} uploader={vi.fn(async () => undefined)} />,
+  );
+  try {
+    await chooseFile(view.container, pdfFile());
+    await settleUntil(() =>
+      Boolean(
+        view.container
+          .querySelector('[data-composer-upload-state]')
+          ?.textContent?.includes('Processing'),
+      ),
+    );
+    expect(references(view.container)).toHaveLength(1);
+    const mark = view.container.querySelector('[data-mark-sent]')!;
+    await act(async () => {
+      mark.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(
+      view.container.querySelector('[data-composer-upload]'),
+    ).not.toBeNull();
+    expect(references(view.container)).toEqual([]);
+    await settleUntil(
+      () => view.container.querySelector('[data-composer-upload]') === null,
+    );
   } finally {
     await view.unmount();
   }

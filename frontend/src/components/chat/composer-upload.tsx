@@ -16,6 +16,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import {
+  COMPOSER_DOCUMENT_READINESS_WAIT_MS,
   DOCUMENT_ACCEPTED_EXTENSIONS,
   DOCUMENT_ACCEPTED_TYPE_LABELS,
   type ComposerDocumentUploadReference,
@@ -72,6 +73,7 @@ export interface ComposerUploadEntry {
   readonly state: ComposerUploadEntryState;
   readonly progress: number;
   readonly error?: string;
+  readonly sent?: boolean;
   readonly documentId?: string;
   readonly documentVersionId?: string;
 }
@@ -109,7 +111,8 @@ function validateFile(file: File, activeCount: number): string | null {
 function referenceFor(
   entry: ComposerUploadEntry,
 ): ComposerDocumentUploadReference | null {
-  if (!entry.uploadSessionId || entry.state === 'failed') return null;
+  if (!entry.uploadSessionId || entry.state === 'failed' || entry.sent)
+    return null;
   return {
     uploadSessionId: entry.uploadSessionId,
     fileId: entry.fileId,
@@ -145,15 +148,19 @@ export function useComposerUploads(
       file: DocumentUploadSessionFile,
     ) => Promise<'processing' | 'ready' | 'failed'>;
     pollIntervalMs?: number;
+    sentRetentionMs?: number;
   },
 ) {
   const uploader = options?.uploader ?? xhrUpload;
   const onCompleted = options?.onCompleted;
   const readiness = options?.readiness ?? api?.readiness;
   const pollIntervalMs = options?.pollIntervalMs ?? 1_000;
+  const sentRetentionMs =
+    options?.sentRetentionMs ?? COMPOSER_DOCUMENT_READINESS_WAIT_MS + 5_000;
   const [entries, setEntries] = useState<readonly ComposerUploadEntry[]>([]);
   const entriesRef = useRef(entries);
   const controlsRef = useRef(new Map<string, UploadControl>());
+  const sentTimerRef = useRef<number | null>(null);
 
   const writeEntries = useCallback((next: readonly ComposerUploadEntry[]) => {
     entriesRef.current = next;
@@ -337,13 +344,29 @@ export function useComposerUploads(
   );
 
   const clear = useCallback(() => {
+    if (sentTimerRef.current !== null) {
+      window.clearTimeout(sentTimerRef.current);
+      sentTimerRef.current = null;
+    }
     for (const control of controlsRef.current.values())
       control.cancelled = true;
     writeEntries([]);
   }, [writeEntries]);
 
+  const markSent = useCallback(() => {
+    writeEntries(entriesRef.current.map((entry) => ({ ...entry, sent: true })));
+    if (sentTimerRef.current !== null)
+      window.clearTimeout(sentTimerRef.current);
+    sentTimerRef.current = window.setTimeout(() => {
+      sentTimerRef.current = null;
+      clear();
+    }, sentRetentionMs);
+  }, [clear, sentRetentionMs, writeEntries]);
+
   useEffect(
     () => () => {
+      if (sentTimerRef.current !== null)
+        window.clearTimeout(sentTimerRef.current);
       for (const control of controlsRef.current.values())
         control.cancelled = true;
     },
@@ -356,6 +379,7 @@ export function useComposerUploads(
     addFiles,
     remove,
     clear,
+    markSent,
     hasPreparing: entries.some((entry) => entry.state === 'preparing'),
   };
 }
@@ -464,17 +488,19 @@ export function ComposerUploadChips({
               />
             )}
             <span className="min-w-0 truncate">{entry.displayName}</span>
-            <button
-              type="button"
-              aria-label="Remove upload"
-              onClick={(event) => {
-                event.stopPropagation();
-                onRemove(entry.key);
-              }}
-              className="text-muted-foreground hover:text-foreground focus-visible:outline-ring -mr-0.5 inline-flex size-5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1"
-            >
-              <XIcon aria-hidden="true" className="size-3.5" />
-            </button>
+            {!entry.sent ? (
+              <button
+                type="button"
+                aria-label="Remove upload"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRemove(entry.key);
+                }}
+                className="text-muted-foreground hover:text-foreground focus-visible:outline-ring -mr-0.5 inline-flex size-5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1"
+              >
+                <XIcon aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : null}
           </span>
           <span
             data-composer-upload-state
