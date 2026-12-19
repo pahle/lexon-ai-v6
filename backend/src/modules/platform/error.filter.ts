@@ -12,6 +12,7 @@ import type { Request, Response } from 'express';
 import type { ErrorResponse } from '@lexon/contracts';
 import { ChatApiError, SafeErrorMessages } from '@lexon/contracts';
 import { pgFailure } from '../../infrastructure/db/index.js';
+import { requestRouteTemplate } from '../../infrastructure/telemetry/logging.js';
 import { routeFamily } from './route-family.js';
 
 // A 23505 is a client conflict only for constraints we expect callers to hit.
@@ -243,6 +244,8 @@ export class SafeErrorFilter implements ExceptionFilter {
       code: detail.code,
       ...(status >= 500 ? { errorKind: errorKind(error) } : {}),
       ...(typeof id === 'string' ? { requestId: id } : {}),
+      ...(typeof request.method === 'string' ? { method: request.method } : {}),
+      routeTemplate: requestRouteTemplate(request),
     });
     if (response.headersSent || response.writableEnded) {
       // The original response is already committed (SSE or an upstream manual

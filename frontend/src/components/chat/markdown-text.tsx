@@ -157,6 +157,16 @@ const markdownComponentsDimmed = memoizeMarkdownComponents(
   createMarkdownComponents(true),
 ) as Components;
 
+/** Skill loading is rendered as activity metadata, never as answer prose.
+ * Older or misbehaving streams may nevertheless commit a plumbing line; strip
+ * only whole lines with those exact prefixes so legitimate legal text survives. */
+export function stripSkillPlumbingLines(text: string): string {
+  return text.replace(
+    /^[ \t]*(?:Loaded skill|Load skill)\b[^\n]*(?:\n|$)/gm,
+    '',
+  );
+}
+
 type MarkdownProps = Partial<TextMessagePartProps> & {
   readonly source?: string;
 };
@@ -214,7 +224,8 @@ function LiveMarkdownText(props: MarkdownProps) {
     [localCitations],
   );
   const preprocess = useCallback(
-    (text: string) => sourceWithCitationMarkers(text, localCitations),
+    (text: string) =>
+      stripSkillPlumbingLines(sourceWithCitationMarkers(text, localCitations)),
     [localCitations],
   );
   return (

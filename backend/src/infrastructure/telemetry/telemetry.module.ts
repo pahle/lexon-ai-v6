@@ -6,10 +6,12 @@ import {
   RequestMethod,
 } from '@nestjs/common';
 import { TerminusModule } from '@nestjs/terminus';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import type { RuntimeName } from '../../config/runtime-config.js';
 import { SentryTunnelMiddleware } from './sentry-tunnel.middleware.js';
 import { createLoggingOptions } from './logging.js';
+import { RouteTemplateInterceptor } from './route-template.interceptor.js';
 
 // F20 task 6 (spec S7): the envelope tunnel mounts only for the api
 // runtime. One runtime runs per process, so a module-level binding is
@@ -26,7 +28,10 @@ export class TelemetryModule implements NestModule {
         TerminusModule,
         LoggerModule.forRoot(createLoggingOptions(runtime)),
       ],
-      providers: runtime === 'api' ? [SentryTunnelMiddleware] : [],
+      providers: [
+        ...(runtime === 'api' ? [SentryTunnelMiddleware] : []),
+        { provide: APP_INTERCEPTOR, useClass: RouteTemplateInterceptor },
+      ],
       exports: [LoggerModule, TerminusModule],
     };
   }
