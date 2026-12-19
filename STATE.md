@@ -50,6 +50,13 @@ Running now:
   shared contracts. Then fan out 4 implementers.
 - C1 brief merged: PR #364 → `ef949d6c`.
 
+**Program strategy locked (owner delegated, 2026-12-19): `playbooks/parity-program.md`.**
+Vertical feature slices F (foundation) → V1 Chat (C1 is its first part) → V2
+Matters/Docs → V3 Tabular → V4 Workflows/Skills/Memory → V5 Word → V6
+Governance → V7 Playbooks → V8 Indonesian legal sources. Brief generator runs
+the side-by-side gate and merges; owner approves visual baselines once per
+slice. Horizontal sweeps S1–S4 finish, merge once, then retire.
+
 ## Next actions
 
 0. **C1 brief written:** draft PR #364 (`brief-c1-documents-in-chat`):
