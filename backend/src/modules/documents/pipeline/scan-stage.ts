@@ -82,9 +82,11 @@ export async function scanAndVerify(input: {
           ? error
           : new ClamdUnavailableError();
       // A large source stream can otherwise remain wedged behind the tee's
-      // backpressure after clamd has already failed. Destroying the tee wakes
-      // the drain waiter and lets the source iterator close.
+      // backpressure after clamd has already failed; a stalled source can
+      // wait forever for another byte. Destroy both sides so the drain waiter
+      // and the source iterator close instead of leaking the pass.
       tee.destroy(unavailable);
+      input.stream.destroy(unavailable);
       throw unavailable;
     });
   } catch (error) {

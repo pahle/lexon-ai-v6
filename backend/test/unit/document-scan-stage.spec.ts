@@ -48,4 +48,35 @@ describe('scanAndVerify oversized scan-unavailable cleanup', () => {
     );
     expect(yielded).toBeGreaterThan(0);
   });
+
+  it('does not wait forever for a stalled source after the scanner fails', async () => {
+    const stream = new Readable({
+      read() {
+        // Deliberately never pushes: the scan failure itself must cancel the
+        // source rather than waiting for another byte that may never arrive.
+      },
+    });
+    const scanPort = {
+      probe: async () => 'up' as const,
+      scan: async () => {
+        throw new ClamdUnavailableError();
+      },
+    };
+    const outcome = await Promise.race([
+      scanAndVerify({
+        stream,
+        scanPort,
+        expectedSha256Hex: '0'.repeat(64),
+        expectedSizeBytes: 1,
+      }).then(
+        () => 'unexpected-clean',
+        (error: unknown) =>
+          error instanceof ClamdUnavailableError
+            ? 'unavailable'
+            : 'wrong-error',
+      ),
+      new Promise((resolve) => setTimeout(() => resolve('timeout'), 200)),
+    ]);
+    expect(outcome).toBe('unavailable');
+  });
 });
