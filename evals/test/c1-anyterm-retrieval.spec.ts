@@ -66,6 +66,7 @@ it(
       deltaMrrAt10:
         summary.afterAnyTerm.mrrAt10 - summary.beforeConjunctive.mrrAt10,
     };
+    expect(comparison.deltaRecallAt5).toBeGreaterThanOrEqual(0);
     for (const arm of Object.values(summary)) {
       expect(arm.count).toBe(labelled.length);
       expect(arm.recallAt5).toBeGreaterThanOrEqual(0);

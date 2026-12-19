@@ -274,3 +274,5 @@ export {
   CHAT_INSTRUCTIONS,
   composeInstructionsForCapabilities,
 } from '../modules/chat/chat-instructions.js';
+
+export * from './c1-document-contract.js';
