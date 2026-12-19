@@ -62,6 +62,13 @@ typecheck green; Track C still running. Sweeps S1/S2/S3 done (branches
 `sweep-1..3`), S4 resumed. Brief drafts running for C2 (chat parity), F
 (foundation), V2 (matters/docs/library), V3 (tabular) → scratchpad `briefs/`.
 
+**BLOCKER (2026-12-19):** main is effectively red: required check compose-e2e (2/3)
+fails consistently on `chat-thread.spec.ts:684` (retry/cancel). Admin merge is
+also blocked by branch protection. Hotfix agent running in
+`/private/tmp/lexon-fix-e2e` (branch `fix-chat-retry-e2e`). Docs PRs waiting on
+it: #365 (PRODUCT/DESIGN.md), #366 (F, C2, V2, V3 briefs + roadmap). Sweep
+batch `sweep-batch-1` (S1–S4 merged) is being fixed for 11 unit failures.
+
 ## Next actions
 
 0. **C1 brief written:** draft PR #364 (`brief-c1-documents-in-chat`):
