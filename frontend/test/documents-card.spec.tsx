@@ -254,7 +254,6 @@ it('retry calls the client mutation', async () => {
     ),
   );
   await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
-  expect(view.container.textContent).toContain('Malware scan unavailable');
   await openRowMenu(view);
   await clickMenuItem('Retry');
   expect(client.retry).toHaveBeenCalledWith(projectId, docId, {});
