@@ -114,7 +114,7 @@ export function QuotaNotice({
   return (
     <div
       role="status"
-      className="border-amber-500/30 bg-amber-500/10 mb-3 rounded-lg border p-3 text-sm text-amber-800 dark:text-amber-300"
+      className="border-lexon-warning/30 bg-lexon-warning/10 text-lexon-warning mb-3 rounded-lg border p-3 text-sm"
     >
       <div className="font-medium">Usage warning</div>
       <p className="mt-1">

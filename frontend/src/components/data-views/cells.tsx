@@ -2,6 +2,11 @@ import { ChevronRightIcon, MailIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { FC, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  StatusBadge as CanonicalStatusBadge,
+  StatusDot,
+  type StatusTone,
+} from '@/components/status/status-presentation';
 import { cn } from '@/lib/utils';
 
 type Shape = 'person' | 'organization' | 'invitation';
@@ -91,38 +96,32 @@ export const MoneyCell: FC<{ amount: number }> = ({ amount }) => (
   <span className="tabular-nums">{formatRupiah(amount)}</span>
 );
 
-const tones = {
-  neutral: 'border-input text-foreground',
-  // Prototype revision 16 `.badge.warn`: red-text, border 45% red-text.
-  warning: 'border-lexon-red-text/45 text-lexon-red-text',
-  inactive: 'border-input text-muted-foreground',
-} as const;
+type DataStatusTone = StatusTone | 'inactive';
+
+const dataStatusTones: Record<DataStatusTone, StatusTone> = {
+  neutral: 'neutral',
+  warning: 'warning',
+  inactive: 'stopped',
+  processing: 'processing',
+  success: 'success',
+  attention: 'attention',
+  failed: 'failed',
+  stopped: 'stopped',
+};
 
 export const StatusBadge: FC<{
-  tone?: keyof typeof tones;
+  tone?: DataStatusTone;
   children: ReactNode;
 }> = ({ tone = 'neutral', children }) => (
-  <span
-    className={cn(
-      'inline-flex h-5 items-center rounded-full border px-2 text-xs font-medium',
-      tones[tone],
-    )}
-  >
-    {children}
-  </span>
+  <CanonicalStatusBadge
+    tone={dataStatusTones[tone]}
+    label={children}
+    showIcon={typeof children === 'string' || typeof children === 'number'}
+  />
 );
 
 export const OnOffDot: FC<{ on: boolean }> = ({ on }) => (
-  <span className="inline-flex items-center gap-1.5">
-    <span
-      aria-hidden="true"
-      className={cn(
-        'size-1.5 rounded-full',
-        on ? 'bg-lexon-success' : 'bg-muted-foreground',
-      )}
-    />
-    {on ? 'On' : 'Off'}
-  </span>
+  <StatusDot tone={on ? 'success' : 'stopped'} label={on ? 'On' : 'Off'} />
 );
 
 export const TagCell: FC<{ children: ReactNode }> = ({ children }) => (

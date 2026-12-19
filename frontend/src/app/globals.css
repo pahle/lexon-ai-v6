@@ -88,7 +88,7 @@
 }
 
 :root {
-  /* LEX-DS-001 v3.0.1, brand v4.1. Red is reserved: primary actions,
+  /* LEX-DS-001 v3.8, brand v4.1. Red is reserved: primary actions,
      focus, pressed toggles, and flagged items only. */
   color-scheme: light;
   --background: #ffffff;
