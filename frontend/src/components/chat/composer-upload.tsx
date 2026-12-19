@@ -128,9 +128,11 @@ export function useComposerUploads(
       sha256: string,
       onProgress?: (fraction: number) => void,
     ) => Promise<void>;
+    onCompleted?: (file: DocumentUploadSessionFile) => void;
   },
 ) {
   const uploader = options?.uploader ?? xhrUpload;
+  const onCompleted = options?.onCompleted;
   const [entries, setEntries] = useState<readonly ComposerUploadEntry[]>([]);
   const entriesRef = useRef(entries);
   const controlsRef = useRef(new Map<string, UploadControl>());
@@ -217,6 +219,7 @@ export function useComposerUploads(
             ? { documentVersionId: completed.documentVersionId }
             : {}),
         });
+        onCompleted?.(completed);
       } catch (error) {
         if (!control?.cancelled)
           updateEntry(entry.key, {
@@ -225,7 +228,7 @@ export function useComposerUploads(
           });
       }
     },
-    [api, updateEntry, uploader],
+    [api, onCompleted, updateEntry, uploader],
   );
 
   const addFiles = useCallback(

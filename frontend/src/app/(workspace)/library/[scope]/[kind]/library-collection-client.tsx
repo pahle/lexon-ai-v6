@@ -36,6 +36,7 @@ export function LibraryCollectionClient({
       organizationKind={identity.organization.kind}
       organizationName={identity.organization.name}
       userName={identity.user.name}
+      userId={identity.user.id}
       orgRole={identity.organization.role}
       mattersClient={mattersClient}
       documentsClient={documentsClient}

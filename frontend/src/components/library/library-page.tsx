@@ -14,6 +14,7 @@ import {
   MoveIcon,
   PenLineIcon,
   TrashIcon,
+  UploadIcon,
   XIcon,
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -21,6 +22,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -60,6 +62,11 @@ import {
   type MoveExecutionResult,
   type MoveItem,
 } from '@/components/folders/move-to-dialog';
+import {
+  ComposerUploadChips,
+  useComposerUploads,
+  type ComposerUploadApi,
+} from '@/components/chat/composer-upload';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { DocumentsApi } from '@/lib/documents-api';
@@ -298,9 +305,11 @@ export function LibraryPage({
   organizationKind,
   organizationName,
   userName,
+  userId,
   orgRole,
   mattersClient,
   documentsClient,
+  uploadTransport,
 }: {
   client: LibraryApi;
   tenantKey: string;
@@ -309,9 +318,16 @@ export function LibraryPage({
   organizationKind: 'personal' | 'team';
   organizationName: string;
   userName: string;
+  userId: string;
   orgRole: 'owner' | 'admin' | 'member';
   mattersClient?: MattersApi | undefined;
   documentsClient?: DocumentsApi | undefined;
+  uploadTransport?: (
+    url: string,
+    file: File,
+    sha256: string,
+    onProgress?: (fraction: number) => void,
+  ) => Promise<void>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -334,6 +350,8 @@ export function LibraryPage({
   >(null);
   const [selectCapNotice, setSelectCapNotice] = useState(false);
   const [draggingIds, setDraggingIds] = useState<readonly string[]>([]);
+  const [fileDropActive, setFileDropActive] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [moveStatus, setMoveStatus] = useState<string | null>(null);
   const [moveRefusals, setMoveRefusals] = useState<string[]>([]);
@@ -450,6 +468,26 @@ export function LibraryPage({
       queryKey: ['library', tenantKey, libraryScope, kind],
     });
   };
+  const uploadApi = useMemo<ComposerUploadApi>(
+    () => ({
+      createUploadSession: (input) =>
+        client.createUploadSession(libraryScope, kind, {
+          ...input,
+          ...(folderId ? { folderId } : {}),
+        }),
+      completeUploadFile: (sessionId, fileId) =>
+        client.completeUploadFile(libraryScope, kind, sessionId, fileId),
+      cancelUploadSession: (sessionId) =>
+        client.cancelUploadSession(libraryScope, kind, sessionId),
+    }),
+    [client, folderId, kind, libraryScope],
+  );
+  const libraryUploads = useComposerUploads(uploadApi, {
+    ...(uploadTransport ? { uploader: uploadTransport } : {}),
+    onCompleted: () => {
+      void invalidate();
+    },
+  });
   const saveCreate = async (name: string) => {
     await client.createFolder(libraryScope, kind, {
       name,
@@ -688,7 +726,9 @@ export function LibraryPage({
       muted: true,
       cell: (row) =>
         row.type === 'document'
-          ? (row.document.uploadedByName ?? 'Former member')
+          ? (row.document.uploadedByName ??
+            (row.document.uploadedByUserId === userId ? userName : null) ??
+            'Former member')
           : '—',
     },
     {
@@ -824,7 +864,29 @@ export function LibraryPage({
       tab={kind}
       onTab={(nextKind) => router.push(`/library/${libraryScope}/${nextKind}`)}
     >
-      <section className="border-border bg-background relative overflow-hidden rounded-[12px] border">
+      <section
+        className={cn(
+          'border-border bg-background relative overflow-hidden rounded-[12px] border',
+          fileDropActive && 'ring-lexon-red ring-2 ring-inset',
+        )}
+        onDragOver={(event) => {
+          if (!canManage || ![...event.dataTransfer.types].includes('Files'))
+            return;
+          event.preventDefault();
+          setFileDropActive(true);
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget === event.target) setFileDropActive(false);
+        }}
+        onDrop={(event) => {
+          if (!canManage || ![...event.dataTransfer.types].includes('Files'))
+            return;
+          event.preventDefault();
+          setFileDropActive(false);
+          const files = [...event.dataTransfer.files];
+          if (files.length > 0) libraryUploads.addFiles(files);
+        }}
+      >
         <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 md:px-5 md:py-4">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div
@@ -990,6 +1052,44 @@ export function LibraryPage({
                 Back to Templates
               </Button>
             ) : null}
+            <input
+              ref={uploadInputRef}
+              data-library-upload-input
+              type="file"
+              multiple
+              accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.tif,.tiff"
+              className="hidden"
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(event) => {
+                const files = [...(event.currentTarget.files ?? [])];
+                event.currentTarget.value = '';
+                if (canManage && files.length > 0)
+                  libraryUploads.addFiles(files);
+              }}
+            />
+            <span className="flex flex-col items-end gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!canManage}
+                title={
+                  canManage
+                    ? undefined
+                    : 'Only owners and admins can upload to the firm library.'
+                }
+                onClick={() => uploadInputRef.current?.click()}
+              >
+                <UploadIcon aria-hidden="true" />
+                Upload
+              </Button>
+              {!canManage ? (
+                <span className="text-muted-foreground max-w-52 text-right text-xs">
+                  Only owners and admins can upload to the firm library.
+                </span>
+              ) : null}
+            </span>
             {canManage ? (
               <Button
                 type="button"
@@ -1047,6 +1147,19 @@ export function LibraryPage({
                 />
               }
             />
+            {libraryUploads.entries.length > 0 ? (
+              <div className="border-border flex flex-wrap items-center gap-2 border-t px-4 py-2.5 md:px-5">
+                <ComposerUploadChips
+                  entries={libraryUploads.entries}
+                  onRemove={libraryUploads.remove}
+                />
+              </div>
+            ) : null}
+            {fileDropActive ? (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-white/75 text-sm font-medium">
+                Drop files to upload to this library
+              </div>
+            ) : null}
             {searching ? (
               <div className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5">
                 Flat results across all folders.

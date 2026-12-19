@@ -113,6 +113,7 @@ async function show(
         organizationKind="team"
         organizationName="Kantor Hukum Nusantara"
         userName="Dewi Lestari"
+        userId={userId}
         orgRole="owner"
         {...props}
       />
@@ -146,6 +147,129 @@ const clickMenuItem = async (text: string) => {
 };
 
 describe('LibraryPage', () => {
+
+  it('uploads a personal-library file through a session and refreshes the collection', async () => {
+    const sessionId = '77777777-7777-4777-8777-777777777777';
+    const fileId = '88888888-8888-4888-8888-888888888888';
+    const treeLevel = vi.fn(async () => level());
+    const createUploadSessionImpl: LibraryApi['createUploadSession'] = async (
+      _scope,
+      _kind,
+      input,
+    ) => ({
+        id: sessionId,
+        projectId: null,
+        folderId: null,
+        libraryScope: 'personal' as const,
+        libraryKind: 'files' as const,
+        libraryOwnerUserId: userId,
+        state: 'open' as const,
+        files: input.files.map((file) => ({
+          id: file.fileId,
+          name: file.name,
+          mediaType: file.mediaType,
+          sizeBytes: file.sizeBytes,
+          sha256: file.sha256,
+          state: 'pending' as const,
+          refusalReason: null,
+          targetDocumentId: null,
+          documentId: null,
+          documentVersionId: null,
+          uploadUrl: `http://objects.test/${file.fileId}`,
+        })),
+        expiresAt: '2026-12-08T11:00:00.000Z',
+        createdAt: now,
+        updatedAt: now,
+    });
+    const createUploadSession = vi.fn(createUploadSessionImpl);
+    const completeUploadFileImpl: LibraryApi['completeUploadFile'] = async (
+      _scope,
+      _kind,
+      _session,
+      id,
+    ) => ({
+        id,
+        name: 'Perjanjian Sewa.pdf',
+        mediaType: 'application/pdf' as const,
+        sizeBytes: 1024,
+        sha256: 'ab'.repeat(32),
+        state: 'completed' as const,
+        refusalReason: null,
+        targetDocumentId: null,
+        documentId: docA,
+        documentVersionId: '44444444-4444-4444-8444-444444444447',
+    });
+    const completeUploadFile = vi.fn(completeUploadFileImpl);
+    const api = client({ treeLevel, createUploadSession, completeUploadFile });
+    const view = await show(api, {
+      uploadTransport: async () => undefined,
+    });
+    try {
+      const button = byText(view.container, 'Upload');
+      expect(button).toBeTruthy();
+      const input = view.container.querySelector<HTMLInputElement>(
+        '[data-library-upload-input]',
+      )!;
+      const file = new File(['%PDF'], 'Perjanjian Sewa.pdf', {
+        type: 'application/pdf',
+      });
+      Object.defineProperty(input, 'files', {
+        configurable: true,
+        value: [file],
+      });
+      await act(async () => {
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await settleUntil(() =>
+        Boolean(
+          view.container
+            .querySelector('[data-composer-upload-state]')
+            ?.textContent?.includes('Processing'),
+        ),
+      );
+      expect(createUploadSession).toHaveBeenCalledWith(
+        'personal',
+        'files',
+        expect.objectContaining({
+          files: [
+            expect.objectContaining({
+              name: 'Perjanjian Sewa.pdf',
+              mediaType: 'application/pdf',
+              sizeBytes: file.size,
+              duplicateAction: 'keep_both',
+            }),
+          ],
+        }),
+      );
+      expect(completeUploadFile).toHaveBeenCalledWith(
+        'personal',
+        'files',
+        sessionId,
+        expect.any(String),
+      );
+      await settleUntil(() => treeLevel.mock.calls.length > 1);
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it('shows the firm-library upload control disabled for a member', async () => {
+    const view = await show(client(), {
+      libraryScope: 'firm',
+      orgRole: 'member',
+    });
+    try {
+      const upload = byText(view.container, 'Upload')?.closest('button');
+      expect(upload).toBeTruthy();
+      expect(upload?.disabled).toBe(true);
+      expect(view.container.textContent).toContain(
+        'Only owners and admins can upload to the firm library.',
+      );
+    } finally {
+      await view.unmount();
+    }
+  });
+
   it('renders the personal files surface with scope control, tabs, breadcrumbs, folders, documents, and summary', async () => {
     const api = client();
     const view = await show(api);
