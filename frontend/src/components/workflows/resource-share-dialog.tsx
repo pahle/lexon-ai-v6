@@ -221,7 +221,7 @@ function ResourceShareForm({
             <Label
               key={value}
               data-disabled={disabled || undefined}
-              className="border-input has-checked:border-foreground/40 has-checked:bg-accent/40 has-[:focus-visible]:ring-ring/50 relative flex cursor-pointer flex-col gap-0.5 rounded-xl border px-3.5 py-2.5 has-[:focus-visible]:ring-3 data-disabled:cursor-not-allowed data-disabled:opacity-50"
+              className="border-input has-data-checked:border-foreground/40 has-data-checked:bg-accent/40 has-[:focus-visible]:ring-ring/50 relative flex cursor-pointer flex-col gap-0.5 rounded-xl border px-3.5 py-2.5 has-[:focus-visible]:ring-3 data-disabled:cursor-not-allowed data-disabled:opacity-50"
             >
               <RadioGroupItem
                 value={value}
@@ -237,8 +237,8 @@ function ResourceShareForm({
       </RadioGroup>
       {organizationDisabled ? (
         <p className="text-muted-foreground text-xs">
-          Personal skills cannot be visible to everyone in the organization.
-          You can still add individual members, or duplicate the skill to the
+          Personal skills cannot be visible to everyone in the organization. You
+          can still add individual members, or duplicate the skill to the
           organization for team-wide use.
         </p>
       ) : null}

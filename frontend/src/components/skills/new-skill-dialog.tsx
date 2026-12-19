@@ -154,7 +154,7 @@ function NewSkillForm({
                     aria-label={choiceLabel}
                     className="absolute inset-0 size-full opacity-0 after:hidden"
                   />
-                  <span className="border-input text-muted-foreground has-checked:border-foreground has-checked:text-foreground inline-flex h-8 items-center rounded-full border px-3 text-[13px] font-medium">
+                  <span className="border-input text-muted-foreground has-data-checked:border-foreground has-data-checked:text-foreground inline-flex h-8 items-center rounded-full border px-3 text-[13px] font-medium">
                     {choiceLabel}
                   </span>
                 </Label>
