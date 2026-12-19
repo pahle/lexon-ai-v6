@@ -324,7 +324,7 @@ export function MattersPage({
         onConfirm={() => {
           const target = deleting;
           if (!target) return;
-          void client.remove(target.id).then(async () => {
+          void client.remove(target.id, { chatCount: target.chatCount }).then(async () => {
             setDeleting(null);
             if (isTenantScopeCurrent(queryClient, scope))
               await queryClient.invalidateQueries({

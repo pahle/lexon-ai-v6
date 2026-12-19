@@ -13,6 +13,7 @@ import {
   OrgProjectSummarySchema,
   OrgProjectsQuerySchema,
   ProjectCreateInputSchema,
+  ProjectDeleteInputSchema,
   ProjectInstructionsInputSchema,
   ProjectMemberSummarySchema,
   ProjectPageSchema,

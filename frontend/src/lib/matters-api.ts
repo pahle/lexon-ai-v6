@@ -63,7 +63,7 @@ export interface MattersApi {
     projectId: string,
     input: contracts.ProjectInstructionsInput,
   ): Promise<{ instructions: string | null }>;
-  remove(projectId: string): Promise<void>;
+  remove(projectId: string, input: contracts.ProjectDeleteInput): Promise<void>;
   listChats(projectId: string): Promise<ProjectChatItem[]>;
   listMembers(projectId: string): Promise<contracts.ProjectMemberSummary[]>;
   addMember(
@@ -170,7 +170,13 @@ export function createMattersClient(options: MattersClientOptions): MattersApi {
         'PATCH',
         contracts.ProjectInstructionsInputSchema.parse(input),
       ),
-    remove: (projectId) => call(`/projects/${id(projectId)}`, null, 'DELETE'),
+    remove: (projectId, input) =>
+      call(
+        `/projects/${id(projectId)}`,
+        null,
+        'DELETE',
+        contracts.ProjectDeleteInputSchema.parse(input),
+      ),
     listChats: async (projectId) =>
       (await call(`/projects/${id(projectId)}/chats`, ProjectChatsSchema))
         .items,

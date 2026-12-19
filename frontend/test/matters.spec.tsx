@@ -379,7 +379,38 @@ it('Matter page: delete confirm names the chat count', async () => {
   const alert = document.body.querySelector('[role="alertdialog"]')!;
   expect(alert.textContent).toContain('Prasetyo acquisition');
   expect(alert.textContent).toContain('2 chats');
+  const client = api({
+    remove: vi.fn(async () => undefined),
+  });
   await view.unmount();
+  const removing = await render(
+    tree(<MatterPage client={client} scope={scope} projectId={owned.id} />),
+  );
+  await settleUntil(
+    () =>
+      removing.container.querySelector('button[aria-label="Matter actions"]') !==
+      null,
+  );
+  await act(async () =>
+    removing.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Matter actions"]')!
+      .click(),
+  );
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('[role="menuitem"]')]
+      .find((i) => i.textContent === 'Delete matter')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
+  );
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('button')]
+      .find((i) => i.textContent?.trim() === 'Delete matter')!
+      .click(),
+  );
+  await settleUntil(() => vi.mocked(client.remove).mock.calls.length === 1);
+  expect(client.remove).toHaveBeenCalledWith(owned.id, { chatCount: 2 });
+  await removing.unmount();
 });
 
 // F9 task 6 — the matter page wires the memory card into the right rail

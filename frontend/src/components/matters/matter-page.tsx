@@ -161,7 +161,8 @@ export function MatterPage({
     await queryClient.invalidateQueries({ queryKey: ['matters', scope.orgId] });
   };
   const remove = useMutation({
-    mutationFn: () => client.remove(projectId),
+    mutationFn: () =>
+      client.remove(projectId, { chatCount: project.data?.chatCount ?? 0 }),
     onSuccess: async () => {
       if (!isTenantScopeCurrent(queryClient, scope)) return;
       await queryClient.invalidateQueries({ queryKey: ['matters'] });
