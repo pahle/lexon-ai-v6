@@ -5,6 +5,9 @@ import { Button } from '../src/components/ui/button';
 import { Input } from '../src/components/ui/input';
 import { Textarea } from '../src/components/ui/textarea';
 import { Badge } from '../src/components/ui/badge';
+import { Card } from '../src/components/ui/card';
+import { InputGroup } from '../src/components/ui/input-group';
+import { SidebarInset } from '../src/components/ui/sidebar';
 import { Switch } from '../src/components/ui/switch';
 import { Skeleton } from '../src/components/ui/skeleton';
 import {
@@ -91,6 +94,34 @@ test('badge: 20px, fully round, 12px weight 500', async () => {
   const badge = view.container.querySelector('[data-slot="badge"], span');
   has(badge, 'h-5', 'rounded-full', 'text-xs', 'font-medium', 'px-2');
   expect(cls(badge)).not.toContain('rounded-4xl');
+});
+
+test('shell inset, card, input group, and chat error row use the corrected 12px/8px geometry', async () => {
+  const view = await render(
+    <>
+      <SidebarInset />
+      <Card />
+      <InputGroup />
+    </>,
+  );
+  has(
+    view.container.querySelector('[data-slot="sidebar-inset"]'),
+    'md:peer-data-[variant=inset]:rounded-[12px]',
+  );
+  const card = view.container.querySelector('[data-slot="card"]');
+  has(card, 'rounded-[12px]', '[--card-spacing:--spacing(5)]');
+  expect(cls(card)).not.toMatch(/(^|\s)(rounded-md|rounded-xl)(?=\s|$)/);
+  has(
+    view.container.querySelector('[data-slot="input-group"]'),
+    'h-9',
+    'rounded-[8px]',
+  );
+
+  const thread = (
+    await import('../src/components/assistant-ui/elements/thread.aui.tsx?raw')
+  ).default;
+  expect(thread).toContain('rounded-[12px] border py-2.5');
+  expect(thread).not.toContain('rounded-xl border py-2.5');
 });
 
 test('switch is 36x20px and skeleton is a 12px muted line, radius 6px', async () => {

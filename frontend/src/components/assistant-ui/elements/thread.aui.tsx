@@ -784,7 +784,7 @@ const ResponseFailed: FC<{ disabled: boolean; hideReload?: boolean }> = ({
 }) => (
   <div
     role="alert"
-    className="bg-muted border-border flex items-center gap-3 rounded-xl border py-2.5 pr-2.5 pl-3.5 text-[15px] leading-[1.75]"
+    className="bg-muted border-border flex items-center gap-3 rounded-[12px] border py-2.5 pr-2.5 pl-3.5 text-[15px] leading-[1.75]"
   >
     <CircleAlertIcon
       className="text-muted-foreground size-[18px] shrink-0"
