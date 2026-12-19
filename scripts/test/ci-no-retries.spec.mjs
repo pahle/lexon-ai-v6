@@ -80,7 +80,7 @@ test('ordinary workflows do not mask failures with retries or ignored test outco
 test('flake-round is manual-only and carries the F repetition lanes and artifacts', () => {
   const source = read('.github/workflows/flake-round.yml');
   const triggerBlock =
-    source.match(/^on:\n(?<block>(?:  .*\n)+)/mu)?.groups?.block ?? '';
+    source.match(/^on:\n(?<block>(?: {2}.*\n)+)/mu)?.groups?.block ?? '';
   assert.ok(triggerBlock.includes('workflow_dispatch:'));
   assert.equal(triggerBlock.includes('pull_request:'), false);
   assert.equal(triggerBlock.includes('push:'), false);
@@ -100,7 +100,7 @@ test('flake-round is manual-only and carries the F repetition lanes and artifact
     const start = lines.indexOf(`  ${lane}:`);
     assert.notEqual(start, -1, `missing ${lane}`);
     const rest = lines.slice(start + 1);
-    const endOffset = rest.findIndex((line) => /^  [a-z0-9-]+:$/u.test(line));
+    const endOffset = rest.findIndex((line) => /^ {2}[a-z0-9-]+:$/u.test(line));
     const body = rest
       .slice(0, endOffset < 0 ? undefined : endOffset)
       .join('\n');
