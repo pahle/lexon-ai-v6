@@ -395,6 +395,28 @@ describe('DocxEditorShell', () => {
     await view.unmount();
   });
 
+  it('does not offer version saving from Viewing mode', async () => {
+    const api = client();
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    const save = [...view.container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Save version'),
+    )!;
+    expect(save.disabled).toBe(true);
+    await act(async () => {
+      save.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(api.saveVersion).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
   it('surfaces save conflicts and offers a reload-latest recovery action', async () => {
     const saveVersion = vi
       .fn()
@@ -407,7 +429,19 @@ describe('DocxEditorShell', () => {
         sizeBytes: 3,
         createdAt: '2026-12-16T00:00:00.000Z',
       });
-    const api = client({ saveVersion });
+    const openEditor = vi
+      .fn()
+      .mockResolvedValueOnce(openWire())
+      .mockResolvedValueOnce(
+        openWire({
+          currentVersionId: '66666666-6666-4666-8666-666666666666',
+          currentVersionNumber: 8,
+        }),
+      );
+    const contentUrl = vi.fn(
+      (version: number) => `/api/content/docx/${version}`,
+    );
+    const api = client({ saveVersion, openEditor, contentUrl });
     const onReloadLatest = vi.fn();
     const view = await render(
       <DocxEditorShell
@@ -446,6 +480,13 @@ describe('DocxEditorShell', () => {
       reload!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(onReloadLatest).toHaveBeenCalledTimes(1);
+    await settleUntil(() => openEditor.mock.calls.length === 2);
+    await settleUntil(
+      () =>
+        !(view.container.textContent ?? '').includes('newer version exists'),
+    );
+    expect(api.fetchBytes).toHaveBeenLastCalledWith('/api/content/docx/8');
+    expect(vendor.editor.load).toHaveBeenCalled();
     await view.unmount();
   });
 
