@@ -73,3 +73,8 @@ export {
   type DocumentRetrievalMatch,
 } from './retrieval/document-retrieval.service.js';
 export { validateDocx } from './pipeline/validate-stage.js';
+export { resolveComposerDocumentUploads } from './composer-uploads.js';
+export {
+  readComposerUploadRow,
+  waitForComposerUploads,
+} from './composer-upload-readiness.js';

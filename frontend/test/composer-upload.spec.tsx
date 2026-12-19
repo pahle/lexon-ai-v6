@@ -1,4 +1,4 @@
-import { act, useEffect, useState } from 'react';
+import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import type {
   DocumentUploadSession,

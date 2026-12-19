@@ -65,7 +65,7 @@ import {
 import { titleExcerpt } from './chat-title.service.js';
 import { weakMatch } from './etag.js';
 import { listChatDocumentOptions } from './document-options.js';
-import { resolveComposerDocumentUploads } from '../documents/composer-uploads.js';
+import { resolveComposerDocumentUploads } from '../documents/index.js';
 
 const listCursorSchema = z.tuple([
   z.literal(1),

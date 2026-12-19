@@ -149,7 +149,6 @@ const clickMenuItem = async (text: string) => {
 describe('LibraryPage', () => {
   it('uploads a personal-library file through a session and refreshes the collection', async () => {
     const sessionId = '77777777-7777-4777-8777-777777777777';
-    const fileId = '88888888-8888-4888-8888-888888888888';
     const treeLevel = vi.fn(async () => level());
     const createUploadSessionImpl: LibraryApi['createUploadSession'] = async (
       _scope,

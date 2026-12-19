@@ -85,7 +85,7 @@ import { DeadlineCalculatorRefusalError } from './deadline-calculator.js';
 import {
   readComposerUploadRow,
   waitForComposerUploads,
-} from '../documents/composer-upload-readiness.js';
+} from '../documents/index.js';
 import { ToolExecutionRefusalError } from './tool-execution-refusal.js';
 import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
