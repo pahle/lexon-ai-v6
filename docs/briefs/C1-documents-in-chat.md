@@ -96,9 +96,9 @@ without explanation.
     "Upload from computer" next to picking existing documents. Uploaded
     files attach to the message immediately as pending chips with progress.
     The message can be sent while processing; the assistant waits for the
-    document to become ready (with a visible status), up to a bound, then
+    document to become ready (with a visible status), up to 90 s, then
     answers. In a matter chat the file is stored in the matter. In a
-    standalone chat it is stored in the user's personal Library.
+    standalone chat it is stored in the root of the user's personal Library.
 13. **Library upload.** The Library page (personal, and firm for
     owners/admins) gets upload by button and drag-and-drop, using the
     upload-session endpoints F7.2 already provides.
@@ -263,9 +263,12 @@ screens C1 touches and are approved at the owner stop.
 LEX-ARC-001 §3.2, §4.2, §4.3 (v1.11), §4.7, §7.2. LEX-DS-001 §5.3. Audit:
 brief-generator branch `reviews/2026-12-19-full-audit/`.
 
+## Decisions (product owner, 2026-12-19)
+
+1. Readiness wait bound for composer uploads: **90 s**, then the assistant
+   answers without the document and says which one is not ready.
+2. Standalone-chat uploads go to the **root of the personal Library**.
+
 ## Open questions
 
-1. Readiness wait bound for composer uploads: 60 s or 120 s before the
-   assistant answers without the document? (Brief generator default: 90 s.)
-2. Should the standalone-chat upload go to a "Chat uploads" folder in the
-   personal Library, or to the Library root?
+None.
