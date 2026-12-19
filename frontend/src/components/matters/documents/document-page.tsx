@@ -268,10 +268,11 @@ export const DocumentPage: FC<{
             inspected.mediaType === 'image/png' ||
             inspected.mediaType === 'image/jpeg' ||
             inspected.mediaType === 'image/tiff';
-          if (
+          const canonicalDocxEditor =
             inspected.mediaType ===
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-          ) {
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document' &&
+            inspected.id === current?.id;
+          if (canonicalDocxEditor) {
             return (
               <DocxEditorShell
                 key={inspected.id}
@@ -290,7 +291,7 @@ export const DocumentPage: FC<{
               />
             );
           }
-          if (inspected.mediaType === 'application/msword') {
+          if (isWord) {
             const downloadUrl = client.downloadUrl(
               projectId,
               documentId,
@@ -496,8 +497,6 @@ const PdfViewerLoader: FC<{
   renditionNotice?: boolean;
   singleImage?: boolean;
   initialPage?: number;
-  /** Inspects an immutable older version instead of the current one. */
-  versionNumber?: number;
   citationAnchor?: {
     readonly page: number;
     readonly bbox: {

@@ -548,3 +548,48 @@ it('a failed PDF load offers retry instead of only a download fallback', async (
   expect(loadDocument).toHaveBeenCalledTimes(2);
   await view.unmount();
 });
+
+
+it('an older DOCX version opens its immutable rendition, never the editable current editor', async () => {
+  const currentDocx = version({
+    versionNumber: 2,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as never,
+    previewState: 'ready' as never,
+  });
+  const olderDocx = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as never,
+    previewState: 'ready' as never,
+  });
+  const client = clientWith(detail(currentDocx), {
+    items: [currentDocx, olderDocx],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        versionNumber={1}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
+  expect(
+    view.container.querySelector('[data-testid="canonical-docx-editor"]'),
+  ).toBeNull();
+  expect(client.contentUrl).toHaveBeenCalledWith(
+    projectId,
+    documentId,
+    1,
+    'rendition',
+  );
+  expect(view.container.textContent).toContain('Preview rendition');
+  await view.unmount();
+});

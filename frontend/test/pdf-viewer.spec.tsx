@@ -65,6 +65,7 @@ function pageValue(view: { container: HTMLElement }) {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
 
@@ -424,5 +425,60 @@ it('exposes the page text as a semantic reading alternative to the canvas', asyn
     '[data-slot="pdf-text-alternative"]',
   );
   expect(textRegion?.textContent).toContain('Clause 4.2 Payment terms');
+  await view.unmount();
+});
+
+
+it('fit-width observes the viewer container itself, not only window resize', async () => {
+  const observed: Element[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe(target: Element) {
+        observed.push(target);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const doc = fakeDocument(2);
+  doc.pageSize = vi.fn(async () => ({ width: 600, height: 800 }));
+  const view = await render(
+    <PdfViewer document={doc} initialPage={1} initialZoom="fit-width" />,
+  );
+  await settle();
+  expect(observed).toContain(view.container.firstElementChild);
+  await view.unmount();
+});
+
+it('toolbar controls use the standard icon size and expose shortcut tooltips', async () => {
+  const doc = fakeDocument(3);
+  const view = await render(<PdfViewer document={doc} initialPage={1} />);
+  await settleUntil(() => view.container.textContent!.includes('/ 3'));
+  const next = toolbarButton(view, /^next page/i)!;
+  const previous = toolbarButton(view, /^previous page/i)!;
+  expect(next.className).not.toContain('size-7');
+  expect(previous.className).not.toContain('size-7');
+  act(() => next.focus());
+  await settleUntil(
+    () => document.body.textContent?.includes('Next page') === true,
+  );
+  expect(document.body.textContent).toMatch(/Next page.*→/s);
+  await view.unmount();
+});
+
+it('low-confidence page lists use compact ranges instead of repeated and', async () => {
+  const doc = fakeDocument(10);
+  const view = await render(
+    <PdfViewer
+      document={doc}
+      initialPage={1}
+      ocrNotice={{ kind: 'lowconf', pages: [1, 2, 3, 5, 8] }}
+    />,
+  );
+  await settleUntil(() => view.container.textContent!.includes('/ 10'));
+  expect(view.container.textContent).toContain('pages 1–3, 5, and 8');
+  expect(view.container.textContent).not.toContain('1 and 2 and 3');
   await view.unmount();
 });

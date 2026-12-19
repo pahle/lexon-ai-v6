@@ -7,7 +7,15 @@
 // and never render a real PDF.
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FC } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FC,
+  type ReactNode,
+} from 'react';
 import {
   ChevronFirstIcon,
   ChevronLastIcon,
@@ -20,6 +28,11 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 export interface PdfDocumentHandle {
@@ -38,6 +51,62 @@ export interface PdfDocumentHandle {
 }
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 300, 400];
+
+/** Compact legal-page references: consecutive pages collapse to ranges and
+ * long enumerations use commas rather than a chain of “and”. */
+export function formatPageList(pages: readonly number[]): string {
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let index = 0; index < sorted.length; ) {
+    let end = index;
+    while (end + 1 < sorted.length && sorted[end + 1] === sorted[end]! + 1)
+      end += 1;
+    parts.push(
+      end > index ? `${sorted[index]}–${sorted[end]}` : `${sorted[index]}`,
+    );
+    index = end + 1;
+  }
+  if (parts.length <= 1) return parts[0] ?? '';
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
+}
+
+/** Icon-only viewer controls carry both an accessible name and visible
+ * shortcut/help copy; the shared 32px icon size is the densest allowed. */
+const ViewerIconButton: FC<
+  ComponentProps<typeof Button> & {
+    label: string;
+    shortcut?: string;
+    children: ReactNode;
+  }
+> = ({ label, shortcut, children, ...props }) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={label}
+          {...props}
+        />
+      }
+    >
+      {children}
+    </TooltipTrigger>
+    <TooltipContent>
+      {label}
+      {shortcut ? (
+        <>
+          {' '}
+          <kbd data-slot="kbd" className="text-background/80">
+            {shortcut}
+          </kbd>
+        </>
+      ) : null}
+    </TooltipContent>
+  </Tooltip>
+);
 
 // F7.1 task 13 / prototype r20 — the OCR notices the viewer chrome carries.
 // running: progress while scanned pages are read; lowconf: pages named with
@@ -137,8 +206,19 @@ export const PdfViewer: FC<{
       if (el) setContainerWidth(Math.max(0, el.clientWidth - 32));
     };
     measure();
+    const el = rootRef.current;
+    const observer =
+      el && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(measure)
+        : null;
+    if (el && observer) observer.observe(el);
+    // Window resize remains a fallback for jsdom and older embedded webviews;
+    // the observer is what follows sidebar/panel layout changes.
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
     // isMobile in the deps: the unresolved window renders null, so the root
     // element only exists after resolution — the measurement must re-run
     // then or fit-width never gets its container width.
@@ -317,28 +397,21 @@ export const PdfViewer: FC<{
             </span>
           ) : (
             <span className="inline-flex items-center gap-1">
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="First page"
+              <ViewerIconButton
+                label="First page"
                 disabled={pageNumber <= 1}
                 onClick={() => goTo(1)}
               >
                 <ChevronFirstIcon className="size-4" aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="Previous page"
+              </ViewerIconButton>
+              <ViewerIconButton
+                label="Previous page"
+                shortcut="←"
                 disabled={pageNumber <= 1}
                 onClick={() => goTo(pageNumber - 1)}
               >
                 <ChevronLeftIcon className="size-4" aria-hidden />
-              </Button>
+              </ViewerIconButton>
               <span className="text-muted-foreground flex items-center gap-1 text-[13px] tabular-nums">
                 <Input
                   type="number"
@@ -374,65 +447,51 @@ export const PdfViewer: FC<{
                 />
                 / {doc.pageCount}
               </span>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="Next page"
+              <ViewerIconButton
+                label="Next page"
+                shortcut="→"
                 disabled={pageNumber >= doc.pageCount}
                 onClick={() => goTo(pageNumber + 1)}
               >
                 <ChevronRightIcon className="size-4" aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="Last page"
+              </ViewerIconButton>
+              <ViewerIconButton
+                label="Last page"
                 disabled={pageNumber >= doc.pageCount}
                 onClick={() => goTo(doc.pageCount)}
               >
                 <ChevronLastIcon className="size-4" aria-hidden />
-              </Button>
+              </ViewerIconButton>
             </span>
           )}
           <span className="flex-1" aria-hidden />
           <span className="inline-flex items-center gap-1">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="Zoom out"
-              onClick={() => zoomStep(-1)}
-            >
+            <ViewerIconButton label="Zoom out" onClick={() => zoomStep(-1)}>
               <ZoomOutIcon className="size-4" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-7 min-w-14 rounded px-1 text-[13px] tabular-nums"
-              aria-label={
-                zoom === 'fit-width'
-                  ? 'Fit width — reset zoom to 100%'
-                  : `${zoom}% — reset zoom to 100%`
-              }
-              onClick={() => setZoom(100)}
-            >
-              {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="Zoom in"
-              onClick={() => zoomStep(1)}
-            >
+            </ViewerIconButton>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-8 min-w-14 rounded px-1 text-[13px] tabular-nums"
+                    aria-label={
+                      zoom === 'fit-width'
+                        ? 'Fit width — reset zoom to 100%'
+                        : `${zoom}% — reset zoom to 100%`
+                    }
+                    onClick={() => setZoom(100)}
+                  />
+                }
+              >
+                {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
+              </TooltipTrigger>
+              <TooltipContent>Reset zoom to 100%</TooltipContent>
+            </Tooltip>
+            <ViewerIconButton label="Zoom in" onClick={() => zoomStep(1)}>
               <ZoomInIcon className="size-4" aria-hidden />
-            </Button>
+            </ViewerIconButton>
             <Button
               type="button"
               size="sm"
@@ -493,7 +552,7 @@ export const PdfViewer: FC<{
                 <CircleAlertIcon className="size-3.5" aria-hidden />
                 <span className="flex-1">
                   Text on {notice.pages.length === 1 ? 'page' : 'pages'}{' '}
-                  {notice.pages.join(' and ')} was read with low confidence —
+                  {formatPageList(notice.pages)} was read with low confidence —
                   verify citations against the scan. All pages are searchable.
                 </span>
               </div>
@@ -549,6 +608,7 @@ export const PdfViewer: FC<{
           tabIndex={0}
           role="region"
           aria-label="Document pages"
+          aria-keyshortcuts="ArrowLeft ArrowRight"
           onKeyDown={onViewerKeyDown}
         >
           <div
