@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
+import { DocumentToolListItemSchema } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { CHAT_TOOLS } from '../../src/modules/chat/chat-tools.js';
 import {
   createProjectScenario,
   withAppTenant,
+  withAppTenantSession,
   type Queryable,
 } from '../../src/infrastructure/db/testing/project-fixture.js';
 
@@ -16,6 +19,8 @@ interface SeedDocumentInput {
   libraryOwnerUserId?: string | null;
   displayName?: string;
   status?: string;
+  mediaType?: string;
+  pageCount?: number | null;
   versionCount?: number;
   currentVersionNumber?: number | null;
   chunks?: readonly string[];
@@ -68,8 +73,8 @@ async function seedDocument(
       `INSERT INTO app.document_versions
          (org_id,id,document_id,version_number,original_file_name,media_type,
           size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state,page_count)
-       VALUES ($1,$2,$3,$4,$5,'application/pdf',1024,
-         decode(repeat('ab',32),'hex'),$6,$7,$8,'ind','not_needed',3)`,
+       VALUES ($1,$2,$3,$4,$5,$9,1024,
+         decode(repeat('ab',32),'hex'),$6,$7,$8,'ind','not_needed',$10)`,
       [
         input.orgId,
         versionId,
@@ -79,6 +84,8 @@ async function seedDocument(
         status === 'ready' ? `active/${versionId}` : null,
         status,
         input.uploaderUserId,
+        input.mediaType ?? 'application/pdf',
+        input.pageCount === undefined ? 3 : input.pageCount,
       ],
     );
     if (index === versionCount - 1) {
@@ -170,9 +177,13 @@ test('document read list returns only current versions in the authoritative matt
       currentDocumentVersionId: current.versionIds[1],
       versionNumber: 2,
       displayName: 'current.pdf',
-      container: { kind: 'matter', matterId: scenario.projectId },
-      readiness: 'ready',
+      mediaType: 'application/pdf',
+      status: 'ready',
+      reasonCode: null,
+      ocrState: 'not_needed',
+      containerKind: 'matter',
     });
+    expect(DocumentToolListItemSchema.safeParse(row).success).toBe(true);
     expect(rows.map((candidate) => candidate.documentId)).not.toContainEqual(
       expect.stringMatching(/cross/),
     );
@@ -207,12 +218,187 @@ test('document read list hides personal-library and unauthorized rows without ex
       [colleaguePersonal.currentVersionId!, ownPersonal.currentVersionId!],
     );
     expect(rows.map((row) => row.documentId)).toEqual([ownPersonal.documentId]);
-    expect(rows[0]).toMatchObject({
-      container: {
-        kind: 'personal_library',
-        ownerUserId: scenario.users.viewer,
-      },
+    expect(rows[0]).toMatchObject({ containerKind: 'personal_library' });
+    expect(DocumentToolListItemSchema.safeParse(rows[0]).success).toBe(true);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('list_documents executor derives matter scope from run context and returns contract rows', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seeded = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      displayName: 'executor-scope.pdf',
     });
+    const tool = CHAT_TOOLS.find((candidate) => candidate.id === 'list_documents');
+    expect(tool, 'list_documents must be registered').toBeDefined();
+    const result = await withAppTenantSession(
+      pools.app,
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      (tenant) =>
+        tool!.execute(
+          {},
+          {
+            actor: { orgId: scenario.orgId, userId: scenario.users.owner },
+            runId: scenario.runId,
+            operationId: randomUUID(),
+            signal: new AbortController().signal,
+            tenant,
+          } as never,
+        ),
+    );
+    expect(result).toMatchObject({ status: 'ok' });
+    expect((result as { documents: unknown[] }).documents).toEqual([
+      expect.objectContaining({
+        documentId: seeded.documentId,
+        currentDocumentVersionId: seeded.currentVersionId,
+        displayName: 'executor-scope.pdf',
+        containerKind: 'matter',
+      }),
+    ]);
+  } finally {
+    await pools.close();
+  }
+});
+
+async function executeTool(
+  pools: ReturnType<typeof createPlatformPools>,
+  scenario: Awaited<ReturnType<typeof createProjectScenario>>,
+  toolId: string,
+  input: unknown,
+  userId = scenario.users.owner,
+) {
+  const tool = CHAT_TOOLS.find((candidate) => candidate.id === toolId);
+  expect(tool, `${toolId} must be registered`).toBeDefined();
+  return withAppTenantSession(pools.app, { orgId: scenario.orgId, userId }, (tenant) =>
+    tool!.execute(input, {
+      actor: { orgId: scenario.orgId, userId },
+      runId: scenario.runId,
+      operationId: randomUUID(),
+      signal: new AbortController().signal,
+      tenant,
+    } as never),
+  );
+}
+
+test('read_documents bounds each version at 32 KiB and continues in order by page', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seeded = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: Array.from({ length: 6 }, (_, index) => `chunk-${index}-` + 'x'.repeat(8_900)),
+    });
+    await pools.migrator.query(
+      'UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2',
+      [scenario.orgId, scenario.runId, JSON.stringify({ resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] })],
+    );
+    const first = (await executeTool(pools, scenario, 'read_documents', {
+      documents: [{ documentVersionId: seeded.currentVersionId }],
+    })) as any;
+    expect(first.status).toBe('ok');
+    expect(first.unavailable).toEqual([]);
+    expect(first.documents).toHaveLength(1);
+    const firstPage = first.documents[0];
+    expect(firstPage.positionKind).toBe('page');
+    expect(Buffer.byteLength(firstPage.text, 'utf8')).toBeLessThanOrEqual(32 * 1024);
+    expect(firstPage.text).toContain('chunk-0-');
+    expect(firstPage.text).not.toContain('chunk-4-');
+    expect(firstPage.rangeLabel).toMatch(/^pages? /);
+    expect(firstPage.continuation).toMatchObject({ positionKind: 'page', page: expect.any(Number) });
+
+    const second = (await executeTool(pools, scenario, 'read_documents', {
+      documents: [{ documentVersionId: seeded.currentVersionId, continuationToken: firstPage.continuation.token }],
+    })) as any;
+    expect(second.status).toBe('ok');
+    const secondPage = second.documents[0];
+    expect(secondPage.text).not.toContain('chunk-0-');
+    expect(secondPage.text).toContain('chunk-');
+    expect(secondPage.text.indexOf('chunk-3-')).toBeLessThan(secondPage.text.indexOf('chunk-4-'));
+  } finally {
+    await pools.close();
+  }
+});
+
+test('read_documents uses chunk continuation for DOCX and rejects malformed tokens fail-closed', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seeded = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      pageCount: null,
+      chunks: Array.from({ length: 5 }, (_, index) => `docx-${index}-` + 'y'.repeat(8_900)),
+    });
+    await pools.migrator.query(
+      'UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2',
+      [scenario.orgId, scenario.runId, JSON.stringify({ resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] })],
+    );
+    const result = (await executeTool(pools, scenario, 'read_documents', {
+      documents: [{ documentVersionId: seeded.currentVersionId }],
+    })) as any;
+    expect(result.status).toBe('ok');
+    expect(result.documents[0].positionKind).toBe('chunk');
+    expect(result.documents[0].continuation).toMatchObject({ positionKind: 'chunk', chunkIndex: expect.any(Number) });
+
+    const malformed = (await executeTool(pools, scenario, 'read_documents', {
+      documents: [{ documentVersionId: seeded.currentVersionId, continuationToken: 'not-a-token' }],
+    })) as any;
+    expect(malformed).toMatchObject({ status: 'error', documents: [], error: { kind: 'invalid_continuation' } });
+  } finally {
+    await pools.close();
+  }
+});
+
+test('read_documents refuses superseded versions distinctly and hides invisible versions as not found', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const superseded = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      versionCount: 2,
+      chunks: ['current text'],
+    });
+    const personal = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.editor,
+      libraryScope: 'personal',
+      chunks: ['private text'],
+    });
+    await pools.migrator.query(
+      'UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2',
+      [scenario.orgId, scenario.runId, JSON.stringify({ resourceIds: [scenario.projectChatId], documentVersionIds: [superseded.versionIds[0], personal.currentVersionId] })],
+    );
+    const result = (await executeTool(pools, scenario, 'read_documents', {
+      documents: [
+        { documentVersionId: superseded.versionIds[0]! },
+        { documentVersionId: personal.currentVersionId! },
+      ],
+    })) as any;
+    expect(result.status).toBe('error');
+    expect(result.unavailable).toEqual([
+      { documentVersionId: superseded.versionIds[0], reason: 'not_current_version' },
+      { documentVersionId: personal.currentVersionId, reason: 'not_found' },
+    ]);
   } finally {
     await pools.close();
   }

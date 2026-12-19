@@ -142,13 +142,51 @@ describe('document retrieval tool contracts', () => {
   });
 
   it('registers both tools as size-capped read tools under the document retrieval capability', () => {
-    for (const id of ['search_documents', 'read_chunk']) {
+    for (const id of [
+      'search_documents',
+      'read_chunk',
+      'list_documents',
+      'read_documents',
+      'find_in_document',
+    ]) {
       const tool = readTool(id);
       expect(tool.timeoutMs).toBe(5_000);
-      expect(tool.maxResultBytes).toBe(16_384);
+      expect(tool.maxResultBytes).toBe(
+        id === 'read_documents' ? 24_576 : 16_384,
+      );
       expect(tool.capabilities).toEqual(['documents.retrieve']);
       expect(tool.pauseKind).toBeNull();
     }
+  });
+
+
+  it('registers C1 document read tools with server-derived scope and bounded outputs', () => {
+    const list = readTool('list_documents');
+    expect(list.inputSchema.safeParse({}).success).toBe(true);
+    expect(list.inputSchema.safeParse({ matterId: runId }).success).toBe(false);
+
+    const read = readTool('read_documents');
+    expect(
+      read.inputSchema.safeParse({
+        documents: [{ documentVersionId: versionId }],
+      }).success,
+    ).toBe(true);
+    expect(read.inputSchema.safeParse({ documents: [] }).success).toBe(false);
+    expect(
+      read.inputSchema.safeParse({
+        documents: Array.from({ length: 9 }, () => ({ documentVersionId: versionId })),
+      }).success,
+    ).toBe(false);
+
+    const find = readTool('find_in_document');
+    expect(
+      find.inputSchema.safeParse({ documentVersionId: versionId, phrase: 'pasal 12' })
+        .success,
+    ).toBe(true);
+    expect(
+      find.inputSchema.safeParse({ documentVersionId: versionId, phrase: 'x'.repeat(241) })
+        .success,
+    ).toBe(false);
   });
 
   it('adds the retrieval capability to interactive chat profiles and gates advertised schemas', () => {
@@ -161,7 +199,10 @@ describe('document retrieval tool contracts', () => {
     const registry = createProductionRunRegistry();
     const permitted = permittedToolSchemas(registry, ['documents.retrieve']);
     expect(Object.keys(permitted).sort()).toEqual([
+      'find_in_document',
+      'list_documents',
       'read_chunk',
+      'read_documents',
       'search_documents',
     ]);
     expect(permittedToolSchemas(registry, [])).toEqual({});

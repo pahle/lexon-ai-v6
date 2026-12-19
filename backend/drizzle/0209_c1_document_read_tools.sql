@@ -27,10 +27,10 @@ WITH authorized AS (
 ), selected AS (
   SELECT a.org_id,a.document_id,a.project_id,a.library_scope,a.library_kind,
     a.library_owner_user_id,a.display_name,v.id AS version_id,v.version_number,
-    v.status,v.ocr_state,v.page_count
+    v.status,v.reason_code,v.ocr_state,v.page_count,v.media_type
   FROM authorized a
   CROSS JOIN LATERAL (
-    SELECT candidate.id,candidate.version_number,candidate.status,candidate.ocr_state,candidate.page_count,
+    SELECT candidate.id,candidate.version_number,candidate.status,candidate.reason_code,candidate.ocr_state,candidate.page_count,candidate.media_type,
       CASE WHEN candidate.id=ANY(COALESCE(p_attached_version_ids,'{}'::uuid[])) THEN 0 ELSE 1 END AS attached_rank,
       CASE WHEN candidate.id=a.current_version_id THEN 0 ELSE 1 END AS current_rank
     FROM app.document_versions candidate
@@ -46,19 +46,16 @@ SELECT COALESCE(jsonb_agg(jsonb_build_object(
   'currentDocumentVersionId',selected.version_id,
   'displayName',selected.display_name,
   'versionNumber',selected.version_number,
-  'container',CASE
-    WHEN selected.project_id IS NOT NULL THEN jsonb_build_object('kind','matter','matterId',selected.project_id)
-    WHEN selected.library_scope='personal' THEN jsonb_build_object('kind','personal_library','ownerUserId',selected.library_owner_user_id)
-    ELSE jsonb_build_object('kind','firm_library')
-  END,
-  'readiness',CASE
-    WHEN selected.status='ready' THEN 'ready'
-    WHEN selected.status IN ('failed','blocked') THEN 'failed'
-    ELSE 'processing'
-  END,
-  'ocrIncomplete',selected.status='ready' AND selected.ocr_state IN ('queued','waiting_capacity','running','done_partial','failed'),
+  'mediaType',selected.media_type,
   'pageCount',selected.page_count,
-  'excerpt',NULL
+  'status',selected.status,
+  'reasonCode',selected.reason_code,
+  'ocrState',selected.ocr_state,
+  'containerKind',CASE
+    WHEN selected.project_id IS NOT NULL THEN 'matter'
+    WHEN selected.library_scope='personal' THEN 'personal_library'
+    ELSE 'firm_library'
+  END
 ) ORDER BY lower(selected.display_name),selected.document_id),'[]'::jsonb)
 FROM selected;
 $$;

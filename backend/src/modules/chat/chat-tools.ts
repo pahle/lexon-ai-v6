@@ -3,7 +3,11 @@ import {
   AskUserToolInputSchema,
   DeadlineCalculatorToolInputSchema,
   RenameChatToolInputSchema,
+  DocumentListToolInputSchema,
+  DocumentToolListItemSchema,
+  FindInDocumentToolInputSchema,
   ReadChunkToolInputSchema,
+  ReadDocumentsToolInputSchema,
   SearchDocumentsToolInputSchema,
   type ChatSearchQueryInterpretation,
 } from '@lexon/contracts';
@@ -210,6 +214,134 @@ function chunkFailure(error: unknown) {
   return readChunkError('unavailable');
 }
 
+
+const documentVersionIdsSchema = z.array(z.uuid()).max(32);
+
+function configuredDocumentVersionIds(resolvedConfig: unknown): string[] {
+  const value = record(resolvedConfig).documentVersionIds;
+  const parsed = documentVersionIdsSchema.safeParse(value);
+  return parsed.success ? [...parsed.data] : [];
+}
+
+async function documentToolScope(tenant: TenantSession, runId: string) {
+  const run = await runs.find(tenant, runId);
+  if (!run) return null;
+  const chatId = runChatId(run.resolvedConfig);
+  let matterId: string | null = null;
+  if (chatId) {
+    const { client } = requireSession(tenant);
+    const chat = await client.query<{ project_id: string | null }>(
+      'SELECT project_id FROM app.chats WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL',
+      [run.orgId, chatId],
+    );
+    matterId = chat.rows[0]?.project_id ?? null;
+  }
+  return {
+    matterId,
+    attachedVersionIds: configuredDocumentVersionIds(run.resolvedConfig),
+    documentIds: await subagentDocumentIds(tenant, runId),
+  };
+}
+
+function documentListError(operationId: string) {
+  return {
+    status: 'error',
+    documents: [],
+    error: { kind: 'unavailable', message: 'Document list unavailable' },
+    activity: {
+      operationId,
+      state: 'error',
+      errorKind: 'unavailable',
+      documentCount: 0,
+      readyCount: 0,
+    },
+  };
+}
+
+const listDocumentsTool: ReadToolDefinition = {
+  id: 'list_documents',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: DocumentListToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 16_384,
+  capabilities: ['documents.retrieve'],
+  async execute(input, context) {
+    try {
+      if (!context.tenant) return documentListError(context.operationId);
+      DocumentListToolInputSchema.parse(input);
+      const scope = await documentToolScope(context.tenant, context.runId);
+      if (!scope) return documentListError(context.operationId);
+      const { client } = requireSession(context.tenant);
+      const result = await client.query<{ result: unknown }>(
+        'SELECT ops.document_tool_list($1,$2,$3) AS result',
+        [scope.matterId, scope.attachedVersionIds, scope.documentIds ?? null],
+      );
+      const documents = z
+        .array(DocumentToolListItemSchema)
+        .parse(result.rows[0]?.result ?? []);
+      return {
+        status: 'ok',
+        documents,
+        activity: {
+          operationId: context.operationId,
+          state: 'done',
+          documentCount: documents.length,
+          readyCount: documents.filter((document) => document.status === 'ready')
+            .length,
+        },
+      };
+    } catch {
+      return documentListError(context.operationId);
+    }
+  },
+};
+
+// Read/find executors are implemented in the following C1 steps. Registering
+// their strict input contracts here keeps tool advertisement atomic with the
+// capability gate; until their controlled SQL lands they fail closed.
+const readDocumentsTool: ReadToolDefinition = {
+  id: 'read_documents',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: ReadDocumentsToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 24_576,
+  capabilities: ['documents.retrieve'],
+  async execute() {
+    return {
+      status: 'error',
+      documents: [],
+      unavailable: [],
+      error: { kind: 'unavailable', message: 'Document read unavailable' },
+    };
+  },
+};
+
+const findInDocumentTool: ReadToolDefinition = {
+  id: 'find_in_document',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: FindInDocumentToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 16_384,
+  capabilities: ['documents.retrieve'],
+  async execute() {
+    return {
+      status: 'error',
+      documentId: '00000000-0000-4000-8000-000000000000',
+      documentVersionId: '00000000-0000-4000-8000-000000000000',
+      displayName: 'document',
+      phrase: 'x',
+      matches: [],
+      error: { kind: 'unavailable', message: 'Document find unavailable' },
+    };
+  },
+};
+
 const searchDocumentsTool: ReadToolDefinition = {
   id: 'search_documents',
   version: 1,
@@ -363,6 +495,9 @@ const renameChatTool: TransactionalWriteToolDefinition = {
 export const CHAT_TOOLS: readonly ToolDefinition[] = Object.freeze([
   askUserTool,
   deadlineCalculatorTool,
+  listDocumentsTool,
+  readDocumentsTool,
+  findInDocumentTool,
   searchDocumentsTool,
   readChunkTool,
   renameChatTool,
