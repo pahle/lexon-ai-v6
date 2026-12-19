@@ -2,171 +2,171 @@
 name: Lexon
 description: Quiet legal work in white, ink, and one reserved red.
 colors:
-  paper-white: "#FFFFFF"
-  ink-black: "#1A1718"
-  surface-grey: "#F5F4F4"
-  hover-grey: "#F2F1F1"
-  line-soft: "#ECEAEA"
-  sidebar-line: "#E6E4E4"
-  input-grey: "#DDDADA"
-  muted-grey: "#6B6567"
-  seal-red: "#B3202A"
-  seal-red-deep: "#8E1A22"
-  seal-tint: "#F7E6E8"
-  seal-wash: "#FBF1F2"
-  deleted-grey: "#9A9495"
-  night-black: "#080606"
-  warning-ochre: "#8A5300"
-  success-green: "#2F6B3A"
-  dark-ground: "#121011"
-  dark-surface: "#242021"
-  dark-line: "#2C2829"
-  dark-input: "#57504F"
-  pale-ink: "#F2F0F0"
-  pale-muted: "#A69FA1"
-  bright-seal: "#F0646C"
-  dark-sidebar: "#181516"
-  dark-hover: "#2A2627"
-  dark-seal-tint: "#3A1A1E"
-  dark-seal-wash: "#2A1517"
-  dark-deleted: "#7D7678"
-  warning-gold: "#E0A83A"
-  success-mint: "#7CC08A"
+  paper-white: '#FFFFFF'
+  ink-black: '#1A1718'
+  surface-grey: '#F5F4F4'
+  hover-grey: '#F2F1F1'
+  line-soft: '#ECEAEA'
+  sidebar-line: '#E6E4E4'
+  input-grey: '#DDDADA'
+  muted-grey: '#6B6567'
+  seal-red: '#B3202A'
+  seal-red-deep: '#8E1A22'
+  seal-tint: '#F7E6E8'
+  seal-wash: '#FBF1F2'
+  deleted-grey: '#9A9495'
+  night-black: '#080606'
+  warning-ochre: '#8A5300'
+  success-green: '#2F6B3A'
+  dark-ground: '#121011'
+  dark-surface: '#242021'
+  dark-line: '#2C2829'
+  dark-input: '#57504F'
+  pale-ink: '#F2F0F0'
+  pale-muted: '#A69FA1'
+  bright-seal: '#F0646C'
+  dark-sidebar: '#181516'
+  dark-hover: '#2A2627'
+  dark-seal-tint: '#3A1A1E'
+  dark-seal-wash: '#2A1517'
+  dark-deleted: '#7D7678'
+  warning-gold: '#E0A83A'
+  success-mint: '#7CC08A'
 typography:
   display:
-    fontFamily: "EB Garamond, Georgia, serif"
-    fontSize: "46px"
+    fontFamily: 'EB Garamond, Georgia, serif'
+    fontSize: '46px'
     fontWeight: 400
   auth-display:
-    fontFamily: "EB Garamond, Georgia, serif"
-    fontSize: "36px"
+    fontFamily: 'EB Garamond, Georgia, serif'
+    fontSize: '36px'
     fontWeight: 400
     lineHeight: 1.1
   headline:
-    fontFamily: "EB Garamond, Georgia, serif"
-    fontSize: "32px"
+    fontFamily: 'EB Garamond, Georgia, serif'
+    fontSize: '32px'
     fontWeight: 400
-    letterSpacing: "-0.005em"
+    letterSpacing: '-0.005em'
   title:
-    fontFamily: "EB Garamond, Georgia, serif"
-    fontSize: "26px"
+    fontFamily: 'EB Garamond, Georgia, serif'
+    fontSize: '26px'
     fontWeight: 400
   body:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "16px"
+    fontFamily: 'Inter, system-ui, sans-serif'
+    fontSize: '16px'
     fontWeight: 400
     lineHeight: 1.75
   interface:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "14px"
+    fontFamily: 'Inter, system-ui, sans-serif'
+    fontSize: '14px'
     fontWeight: 400
   control:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "14px"
+    fontFamily: 'Inter, system-ui, sans-serif'
+    fontSize: '14px'
     fontWeight: 500
   hint:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "13px"
+    fontFamily: 'Inter, system-ui, sans-serif'
+    fontSize: '13px'
     fontWeight: 400
   label:
-    fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "12px"
+    fontFamily: 'Inter, system-ui, sans-serif'
+    fontSize: '12px'
     fontWeight: 500
   document:
     fontFamily: "TeX Gyre Bonum, 'Bookman Old Style', Georgia, serif"
   mono:
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace'
 rounded:
-  menu-item: "4px"
-  question-checkbox: "5px"
-  nav-item: "6px"
-  skeleton: "6px"
-  control: "8px"
-  base: "10px"
-  card: "12px"
-  status-tile: "14px"
-  question-panel: "16px"
-  bubble: "20px"
-  composer: "20px"
-  pill: "999px"
+  menu-item: '4px'
+  question-checkbox: '5px'
+  nav-item: '6px'
+  skeleton: '6px'
+  control: '8px'
+  base: '10px'
+  card: '12px'
+  status-tile: '14px'
+  question-panel: '16px'
+  bubble: '20px'
+  composer: '20px'
+  pill: '999px'
 spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "20px"
-  "2xl": "24px"
-  "3xl": "28px"
-  "4xl": "32px"
-  "5xl": "40px"
+  xs: '4px'
+  sm: '8px'
+  md: '12px'
+  lg: '16px'
+  xl: '20px'
+  '2xl': '24px'
+  '3xl': '28px'
+  '4xl': '32px'
+  '5xl': '40px'
 components:
   button-primary:
-    backgroundColor: "{colors.seal-red}"
-    textColor: "{colors.paper-white}"
-    typography: "{typography.control}"
-    rounded: "{rounded.control}"
-    padding: "0 12px"
-    height: "32px"
+    backgroundColor: '{colors.seal-red}'
+    textColor: '{colors.paper-white}'
+    typography: '{typography.control}'
+    rounded: '{rounded.control}'
+    padding: '0 12px'
+    height: '32px'
   button-destructive:
-    backgroundColor: "{colors.seal-red-deep}"
-    textColor: "{colors.paper-white}"
-    typography: "{typography.control}"
-    rounded: "{rounded.control}"
-    padding: "0 12px"
-    height: "32px"
+    backgroundColor: '{colors.seal-red-deep}'
+    textColor: '{colors.paper-white}'
+    typography: '{typography.control}'
+    rounded: '{rounded.control}'
+    padding: '0 12px'
+    height: '32px'
   input-default:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.interface}"
-    rounded: "{rounded.control}"
-    padding: "0 12px"
-    height: "36px"
+    backgroundColor: 'transparent'
+    textColor: '{colors.ink-black}'
+    typography: '{typography.interface}'
+    rounded: '{rounded.control}'
+    padding: '0 12px'
+    height: '36px'
   dialog-default:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.interface}"
-    rounded: "{rounded.card}"
-    padding: "24px"
-    width: "440px"
+    backgroundColor: '{colors.paper-white}'
+    textColor: '{colors.ink-black}'
+    typography: '{typography.interface}'
+    rounded: '{rounded.card}'
+    padding: '24px'
+    width: '440px'
   card-default:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.interface}"
-    rounded: "{rounded.card}"
-    padding: "20px"
+    backgroundColor: '{colors.paper-white}'
+    textColor: '{colors.ink-black}'
+    typography: '{typography.interface}'
+    rounded: '{rounded.card}'
+    padding: '20px'
   badge-default:
-    backgroundColor: "{colors.surface-grey}"
-    textColor: "{colors.muted-grey}"
-    typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "0 8px"
-    height: "20px"
+    backgroundColor: '{colors.surface-grey}'
+    textColor: '{colors.muted-grey}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    padding: '0 8px'
+    height: '20px'
   empty-default:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.interface}"
-    rounded: "{rounded.base}"
-    padding: "40px 20px 44px"
+    backgroundColor: 'transparent'
+    textColor: '{colors.ink-black}'
+    typography: '{typography.interface}'
+    rounded: '{rounded.base}'
+    padding: '40px 20px 44px'
   error-row-default:
-    backgroundColor: "{colors.surface-grey}"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.interface}"
-    rounded: "{rounded.card}"
-    padding: "10px 10px 10px 14px"
+    backgroundColor: '{colors.surface-grey}'
+    textColor: '{colors.ink-black}'
+    typography: '{typography.interface}'
+    rounded: '{rounded.card}'
+    padding: '10px 10px 10px 14px'
   toast-default:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.interface}"
-    rounded: "{rounded.base}"
-    padding: "12px 16px"
-    width: "320px"
+    backgroundColor: '{colors.paper-white}'
+    textColor: '{colors.ink-black}'
+    typography: '{typography.interface}'
+    rounded: '{rounded.base}'
+    padding: '12px 16px'
+    width: '320px'
   composer-default:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.body}"
-    rounded: "{rounded.composer}"
-    padding: "16px 14px 12px 16px"
-    width: "880px"
+    backgroundColor: '{colors.paper-white}'
+    textColor: '{colors.ink-black}'
+    typography: '{typography.body}'
+    rounded: '{rounded.composer}'
+    padding: '16px 14px 12px 16px'
+    width: '880px'
 ---
 
 # Design System: Lexon
@@ -182,6 +182,7 @@ The system is deliberately restrained. There are no decorative gradients, market
 Lexon is desktop- and tablet-first because legal comparison, review, and document work need room. Dense data views remain calm: one primary action, clear typographic hierarchy, explicit state text, visible keyboard focus, and reduced-motion alternatives. Internal machinery is never part of the product voice.
 
 **Key Characteristics:**
+
 - White, ink, muted grey, and one reserved seal red.
 - EB Garamond for legal gravity at page scale; Inter for the working interface; TeX Gyre Bonum only for quoted legal documents.
 - Compact 32px controls, 36px fields, 12px cards, and an 880px reading column for chat and platform work.
@@ -219,39 +220,39 @@ The palette is a neutral legal desk punctuated by one seal red, with matched lig
 
 The CSS variables are the contract. Components use the role variable, never a hard-coded palette value and never a theme branch.
 
-| Role variable | Light palette key | Dark palette key |
-|---|---|---|
-| `background` | `paper-white` | `dark-ground` |
-| `card`, `popover` | `paper-white` | `ink-black` |
-| `foreground` | `ink-black` | `pale-ink` |
-| `muted`, `secondary`, `user-bubble` | `surface-grey` | `dark-surface` |
-| `accent` | `hover-grey` | `dark-surface` |
-| `muted-foreground` | `muted-grey` | `pale-muted` |
-| `border` | `line-soft` | `dark-line` |
-| `input` | `input-grey` | `dark-input` |
-| `primary` | `seal-red` | `seal-red` |
-| `primary-foreground` | `paper-white` | `paper-white` |
-| `secondary-foreground` | `ink-black` | `pale-ink` |
-| `accent-foreground` | `ink-black` | `pale-ink` |
-| `card-foreground`, `popover-foreground` | `ink-black` | `pale-ink` |
-| `destructive` | `seal-red-deep` | `bright-seal` |
-| `destructive-fill` | `seal-red-deep` | `seal-red-deep` |
-| `ring` | `seal-red` | `bright-seal` |
-| `red-text` | `seal-red` | `bright-seal` |
-| `tint` | `seal-tint` | `dark-seal-tint` |
-| `flag` | `seal-wash` | `dark-seal-wash` |
-| `deleted` | `deleted-grey` | `dark-deleted` |
-| `night` | `night-black` | `night-black` |
-| `warning` | `warning-ochre` | `warning-gold` |
-| `success` | `success-green` | `success-mint` |
-| `sidebar` | `surface-grey` | `dark-sidebar` |
-| `sidebar-foreground` | `ink-black` | `pale-ink` |
-| `sidebar-primary` | `ink-black` | `pale-ink` |
-| `sidebar-primary-foreground` | `paper-white` | `dark-ground` |
-| `sidebar-accent` | `line-soft` | `dark-hover` |
-| `sidebar-accent-foreground` | `ink-black` | `pale-ink` |
-| `sidebar-border` | `sidebar-line` | `dark-line` |
-| `sidebar-ring` | `seal-red` | `bright-seal` |
+| Role variable                           | Light palette key | Dark palette key |
+| --------------------------------------- | ----------------- | ---------------- |
+| `background`                            | `paper-white`     | `dark-ground`    |
+| `card`, `popover`                       | `paper-white`     | `ink-black`      |
+| `foreground`                            | `ink-black`       | `pale-ink`       |
+| `muted`, `secondary`, `user-bubble`     | `surface-grey`    | `dark-surface`   |
+| `accent`                                | `hover-grey`      | `dark-surface`   |
+| `muted-foreground`                      | `muted-grey`      | `pale-muted`     |
+| `border`                                | `line-soft`       | `dark-line`      |
+| `input`                                 | `input-grey`      | `dark-input`     |
+| `primary`                               | `seal-red`        | `seal-red`       |
+| `primary-foreground`                    | `paper-white`     | `paper-white`    |
+| `secondary-foreground`                  | `ink-black`       | `pale-ink`       |
+| `accent-foreground`                     | `ink-black`       | `pale-ink`       |
+| `card-foreground`, `popover-foreground` | `ink-black`       | `pale-ink`       |
+| `destructive`                           | `seal-red-deep`   | `bright-seal`    |
+| `destructive-fill`                      | `seal-red-deep`   | `seal-red-deep`  |
+| `ring`                                  | `seal-red`        | `bright-seal`    |
+| `red-text`                              | `seal-red`        | `bright-seal`    |
+| `tint`                                  | `seal-tint`       | `dark-seal-tint` |
+| `flag`                                  | `seal-wash`       | `dark-seal-wash` |
+| `deleted`                               | `deleted-grey`    | `dark-deleted`   |
+| `night`                                 | `night-black`     | `night-black`    |
+| `warning`                               | `warning-ochre`   | `warning-gold`   |
+| `success`                               | `success-green`   | `success-mint`   |
+| `sidebar`                               | `surface-grey`    | `dark-sidebar`   |
+| `sidebar-foreground`                    | `ink-black`       | `pale-ink`       |
+| `sidebar-primary`                       | `ink-black`       | `pale-ink`       |
+| `sidebar-primary-foreground`            | `paper-white`     | `dark-ground`    |
+| `sidebar-accent`                        | `line-soft`       | `dark-hover`     |
+| `sidebar-accent-foreground`             | `ink-black`       | `pale-ink`       |
+| `sidebar-border`                        | `sidebar-line`    | `dark-line`      |
+| `sidebar-ring`                          | `seal-red`        | `bright-seal`    |
 
 ### Named Rules
 
