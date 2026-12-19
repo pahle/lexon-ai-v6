@@ -79,34 +79,40 @@ export class ClamdClient implements ClamdScanPort {
         }
       });
       socket.on('error', () => rejected?.(new ClamdUnavailableError()));
-      const timer = setTimeout(
-        () => rejected?.(new ClamdUnavailableError()),
-        this.#timeoutMs,
-      );
-      try {
-        for await (const piece of stream) {
-          let buffer = Buffer.isBuffer(piece) ? piece : Buffer.from(piece);
-          while (buffer.length > 0) {
-            const slice = buffer.subarray(0, this.#maxChunkBytes);
-            const header = Buffer.alloc(4);
-            header.writeUInt32BE(slice.length, 0);
-            if (!socket.write(header) || !socket.write(slice))
-              await new Promise<void>((resolve) =>
-                socket.once('drain', resolve),
-              );
-            buffer = buffer.subarray(slice.length);
-          }
+      void response.catch(() => undefined);
+      for await (const piece of stream) {
+        let buffer = Buffer.isBuffer(piece) ? piece : Buffer.from(piece);
+        while (buffer.length > 0) {
+          const slice = buffer.subarray(0, this.#maxChunkBytes);
+          const header = Buffer.alloc(4);
+          header.writeUInt32BE(slice.length, 0);
+          const headerFlushed = socket.write(header);
+          const sliceFlushed = socket.write(slice);
+          if (!headerFlushed || !sliceFlushed)
+            await new Promise<void>((resolve) => socket.once('drain', resolve));
+          buffer = buffer.subarray(slice.length);
         }
-        const terminator = Buffer.alloc(4);
-        socket.write(terminator);
-        const line = await response;
+      }
+      const terminator = Buffer.alloc(4);
+      socket.write(terminator);
+      let responseTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const line = await Promise.race([
+          response,
+          new Promise<string>((_, reject) => {
+            responseTimer = setTimeout(
+              () => reject(new ClamdUnavailableError()),
+              this.#timeoutMs,
+            );
+          }),
+        ]);
         if (line.trimEnd() === 'stream: OK') return 'clean';
         if (/^stream: .+ FOUND/.test(line)) return 'infected';
         // Anything else — error lines, truncations, garbage — is the daemon
         // failing to scan, never a clean bill.
         throw new ClamdUnavailableError();
       } finally {
-        clearTimeout(timer);
+        if (responseTimer) clearTimeout(responseTimer);
       }
     } catch (error) {
       if (error instanceof ClamdUnavailableError) throw error;
