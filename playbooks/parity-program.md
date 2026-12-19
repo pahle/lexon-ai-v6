@@ -84,7 +84,13 @@ Decisions taken by the brief generator under the delegation:
 
 - **Thinking roles use Devin Fusion** (`fusion-claude-opus-5-5-high-sidekick-swe-2-1-medium`): slice leads (spec, plan, track split, contracts), second-opinion reviews of track output, root-cause investigation of hard bugs, and brief critique.
 - **Implementation tracks use `swe-2-1-max`** (free). Fusion is not used to write feature code.
-- The Fusion quota resets on Sunday 2026-12-20 at 15:00 WIB. Spend it before then on the F and C2 leads and on C1 review. After the reset, use Fusion when it is available, and fall back to swe-2-1-max for leads.
+- The Fusion quota is large. It resets on Sunday 2026-12-20 at 15:00 WIB and again on 2026-12-22. Use it fully for the thinking roles:
+  - every slice lead;
+  - a mandatory Fusion review of every track branch before the brief generator merges it (correctness, regressions, scope, clean room);
+  - brief drafting for all remaining slices;
+  - root-cause work on hard bugs;
+  - bug-bash triage.
+- Read-only Fusion agents (briefs, reviews) do not start containers, so they do not count against the heavy-test limit.
 
 ## Machine limits (owner: OrbStack is the bottleneck)
 
