@@ -1,0 +1,13 @@
+# End-of-program review list (for the owner)
+
+The owner reviews everything once, at the end. This list records each
+autonomous decision and each visual-baseline approval, so nothing is hidden.
+
+| Date | Slice/PR | Decision or approval | Rationale | Evidence |
+|---|---|---|---|---|
+| 2026-12-19 | Program | Vertical slices F, V1–V9. MCP (V10) on hold | Owner delegation | `playbooks/parity-program.md` |
+| 2026-12-19 | C1 | Readiness wait of 90 s; standalone uploads go to the Library root | Owner answers | C1 brief |
+| 2026-12-19 | C2 | Typed legal artifacts, no arbitrary HTML/script artifacts | Confidential client data | C2 brief #0 |
+| 2026-12-19 | C2 | Model choice from the allowlist; no BYOK | Spec LEX-ARC-001 | C2 brief |
+| 2026-12-19 | Docs PRs #365/#366 | Merge without an owner read | Docs only | PRs |
+| 2026-12-19 | #367 sweep batch | `/organizations` now redirects to Settings → Members instead of a 404 | No dead page | commit f07dabed |

@@ -74,9 +74,9 @@ Decisions taken by the brief generator under the delegation:
    script is comparable or better, every matrix row of the slice is OK,
    BETTER, or documented N/A, there are no known P0/P1 bugs left in the area,
    the impeccable detector is clean, axe passes, and CI is green.
-6. **Owner touchpoint (once per slice):** one contact sheet of changed visual
+6. **No owner touchpoint (owner, 2026-12-19: never block on me; I review everything at the end).** The brief generator inspects changed visual baselines (before/after) and approves them, then squash-merges. Each approval and each autonomous decision is logged in `reviews/end-of-program-review.md` for the owner's single final review. (Old text, superseded: one contact sheet of changed visual
    baselines plus the side-by-side verdicts. The owner approves the baselines.
-   The brief generator then squash-merges to `main`.
+   The brief generator then squash-merges to `main`.)
 7. Two slices may run at the same time when their files do not overlap
    (e.g. V1 with F, V3 with V2 tail).
 
