@@ -24,8 +24,10 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { LoadingState } from '../states/page-states';
+import { ListFailure } from '../states/list-failure';
 import { ConfirmDialog } from '../data-views';
 import { SkillShareDialog } from './skill-share-dialog';
+import { skillDisplayName } from './skill-display';
 
 export function SkillDetailPage({
   client,
@@ -55,6 +57,7 @@ export function SkillDetailPage({
   const [editorMode, setEditorMode] = useState<'editor' | 'raw'>('editor');
   const [raw, setRaw] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -82,9 +85,19 @@ export function SkillDetailPage({
   if (detail.isPending) return <LoadingState />;
   if (detail.isError || !detail.data)
     return (
-      <p role="alert" className="p-6">
-        This skill could not be opened.
-      </p>
+      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-4 pt-10">
+        <h1 className="font-serif text-[28px]">Skill unavailable</h1>
+        <ListFailure thing="this skill" onRetry={() => void detail.refetch()} />
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.push('/skills')}
+          >
+            Back to skills
+          </Button>
+        </div>
+      </div>
     );
   const skill = detail.data;
   const editable = skill.canEdit;
@@ -176,7 +189,9 @@ export function SkillDetailPage({
         }
       }
       await refresh();
+      setSaved(true);
     } catch {
+      setSaved(false);
       setError('The skill could not be saved. Try again.');
     } finally {
       setSaving(false);
@@ -231,8 +246,8 @@ export function SkillDetailPage({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {skill.name}
+            <h1 className="min-w-0 font-serif text-[30px] leading-[normal] font-normal tracking-[-0.005em]">
+              {skillDisplayName(skill.name)}
             </h1>
             <SkillScopeBadge scope={skill.scope} />
             {!editable ? (
@@ -263,10 +278,21 @@ export function SkillDetailPage({
             Duplicate
           </Button>
           {editable ? (
-            <Button type="button" onClick={() => void save()} disabled={saving}>
-              <SaveIcon aria-hidden="true" />
-              {saving ? 'Saving…' : 'Save'}
-            </Button>
+            <span className="flex items-center gap-2">
+              <Button
+                type="button"
+                onClick={() => void save()}
+                disabled={saving}
+              >
+                <SaveIcon aria-hidden="true" />
+                {saving ? 'Saving…' : 'Save'}
+              </Button>
+              {saving || saved ? (
+                <span role="status" className="text-muted-foreground text-sm">
+                  {saving ? 'Saving changes…' : 'All changes saved'}
+                </span>
+              ) : null}
+            </span>
           ) : null}
           {skill.canManageShares ? (
             <Button
@@ -303,17 +329,18 @@ export function SkillDetailPage({
           <div className="grid gap-3">
             <div className="grid gap-1">
               <label className="text-sm font-medium" htmlFor="skill-name">
-                Name
+                Skill key
               </label>
               <Input
                 id="skill-name"
-                aria-label="Skill name"
+                aria-label="Skill key"
                 value={skill.name}
                 disabled
                 className="font-mono"
               />
               <p className="text-muted-foreground text-xs">
-                The exact name Lexon loads. It cannot be changed after creation.
+                The exact machine-readable name Lexon loads. It cannot be
+                changed after creation.
               </p>
             </div>
             <div className="grid gap-1">
@@ -327,7 +354,10 @@ export function SkillDetailPage({
                 id="skill-description"
                 aria-label="Skill description"
                 value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                onChange={(event) => {
+                  setSaved(false);
+                  setDescription(event.target.value);
+                }}
               />
             </div>
             <div className="grid gap-3 md:grid-cols-2">
@@ -339,7 +369,10 @@ export function SkillDetailPage({
                   id="skill-license"
                   aria-label="License"
                   value={license}
-                  onChange={(event) => setLicense(event.target.value)}
+                  onChange={(event) => {
+                    setSaved(false);
+                    setLicense(event.target.value);
+                  }}
                 />
               </div>
               <div className="grid gap-1">
@@ -353,7 +386,10 @@ export function SkillDetailPage({
                   id="skill-compatibility"
                   aria-label="Compatibility"
                   value={compatibility}
-                  onChange={(event) => setCompatibility(event.target.value)}
+                  onChange={(event) => {
+                    setSaved(false);
+                    setCompatibility(event.target.value);
+                  }}
                 />
               </div>
             </div>
@@ -365,7 +401,10 @@ export function SkillDetailPage({
                 id="skill-metadata"
                 aria-label="Metadata"
                 value={metadataText}
-                onChange={(event) => setMetadataText(event.target.value)}
+                onChange={(event) => {
+                  setSaved(false);
+                  setMetadataText(event.target.value);
+                }}
                 rows={3}
                 className="font-mono text-[13px]"
                 placeholder="practice_area: commercial-property"
@@ -415,6 +454,12 @@ export function SkillDetailPage({
               </dd>
             </div>
             <div>
+              <dt className="font-medium">Skill key</dt>
+              <dd className="text-muted-foreground font-mono text-[13px]">
+                {skill.name}
+              </dd>
+            </div>
+            <div>
               <dt className="font-medium">Visibility</dt>
               <dd className="text-muted-foreground">
                 {skill.visibility === 'organization'
@@ -460,7 +505,10 @@ export function SkillDetailPage({
             <Textarea
               aria-label="Raw SKILL.md"
               value={raw}
-              onChange={(event) => setRaw(event.target.value)}
+              onChange={(event) => {
+                setSaved(false);
+                setRaw(event.target.value);
+              }}
               rows={16}
               className="min-h-[320px] font-mono text-[13px]"
             />
@@ -483,7 +531,10 @@ export function SkillDetailPage({
             <Textarea
               id="skill-body"
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                setSaved(false);
+                setBody(e.target.value);
+              }}
               rows={14}
               className="min-h-[280px] font-mono text-[13px]"
             />
@@ -628,6 +679,7 @@ export function SkillDetailPage({
         <SkillShareDialog
           client={client}
           skill={skill}
+          orgId={scope.orgId}
           open={sharing}
           onOpenChange={setSharing}
           searchMembers={searchMembers ?? (async () => [])}
@@ -664,7 +716,7 @@ export function SkillDetailPage({
         open={deleting}
         onOpenChange={setDeleting}
         title="Delete this skill?"
-        description={`“${skill.name}” will be permanently deleted. This cannot be undone.`}
+        description={`“${skillDisplayName(skill.name)}” will be permanently deleted. This cannot be undone.`}
         confirmLabel="Delete skill"
         icon={TrashIcon}
         destructive

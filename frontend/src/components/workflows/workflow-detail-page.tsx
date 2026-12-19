@@ -20,6 +20,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { ConfirmDialog } from '../data-views';
 import { LoadingState } from '../states/page-states';
+import { ListFailure } from '../states/list-failure';
 import { WorkflowScopeBadge } from './workflow-scope-badge';
 import { WorkflowShareDialog } from './workflow-share-dialog';
 import type { WorkflowOrgScope } from './new-workflow-dialog';
@@ -48,9 +49,10 @@ export function WorkflowDetailPage({
     return (
       <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-4 pt-10">
         <h1 className="font-serif text-[28px]">Workflow unavailable</h1>
-        <p className="text-muted-foreground text-sm">
-          This workflow does not exist or you no longer have access to it.
-        </p>
+        <ListFailure
+          thing="this workflow"
+          onRetry={() => void detail.refetch()}
+        />
         <div>
           <Button
             type="button"
@@ -67,6 +69,7 @@ export function WorkflowDetailPage({
       client={client}
       mattersClient={mattersClient}
       workflow={detail.data}
+      scope={scope}
       onChanged={() =>
         void queryClient.invalidateQueries({
           queryKey: ['workflows', scope.orgId],
@@ -80,11 +83,13 @@ function WorkflowDetailBody({
   client,
   mattersClient,
   workflow,
+  scope,
   onChanged,
 }: {
   client: WorkflowsApi;
   mattersClient: MattersApi;
   workflow: WorkflowDetail;
+  scope: WorkflowOrgScope;
   onChanged: () => void;
 }) {
   const router = useRouter();
@@ -147,6 +152,10 @@ function WorkflowDetailBody({
     },
   });
 
+  const updateEdits = (patch: Partial<typeof edits>) => {
+    setSaved(false);
+    setEdits((current) => ({ ...current, ...patch }));
+  };
   const instructionChars = Array.from(edits.instructions.trim()).length;
 
   const runInChat = () => router.push(`/chat/new?workflowId=${workflow.id}`);
@@ -182,13 +191,20 @@ function WorkflowDetailBody({
         <div className="flex flex-wrap gap-2">
           {canEdit ? (
             <>
-              <Button
-                type="button"
-                disabled={save.isPending}
-                onClick={() => save.mutate()}
-              >
-                {save.isPending ? 'Saving…' : saved ? 'Saved' : 'Save'}
-              </Button>
+              <span className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  disabled={save.isPending}
+                  onClick={() => save.mutate()}
+                >
+                  {save.isPending ? 'Saving…' : 'Save'}
+                </Button>
+                {save.isPending || saved ? (
+                  <span role="status" className="text-muted-foreground text-sm">
+                    {save.isPending ? 'Saving changes…' : 'All changes saved'}
+                  </span>
+                ) : null}
+              </span>
               <Button type="button" variant="outline" onClick={runInChat}>
                 <MessagesSquareIcon aria-hidden="true" />
                 Run in chat
@@ -244,12 +260,7 @@ function WorkflowDetailBody({
               <Input
                 aria-label="Workflow title"
                 value={edits.title}
-                onChange={(event) =>
-                  setEdits((current) => ({
-                    ...current,
-                    title: event.target.value,
-                  }))
-                }
+                onChange={(event) => updateEdits({ title: event.target.value })}
                 className="md:w-[320px]"
               />
             </DetailField>
@@ -258,10 +269,7 @@ function WorkflowDetailBody({
                 aria-label="Workflow description"
                 value={edits.description}
                 onChange={(event) =>
-                  setEdits((current) => ({
-                    ...current,
-                    description: event.target.value,
-                  }))
+                  updateEdits({ description: event.target.value })
                 }
                 className="md:w-[320px]"
               />
@@ -271,10 +279,7 @@ function WorkflowDetailBody({
                 aria-label="Practice area"
                 value={edits.practiceArea}
                 onChange={(event) =>
-                  setEdits((current) => ({
-                    ...current,
-                    practiceArea: event.target.value,
-                  }))
+                  updateEdits({ practiceArea: event.target.value })
                 }
                 className="md:w-[200px]"
               />
@@ -284,10 +289,7 @@ function WorkflowDetailBody({
                 aria-label="Jurisdictions"
                 value={edits.jurisdictions}
                 onChange={(event) =>
-                  setEdits((current) => ({
-                    ...current,
-                    jurisdictions: event.target.value,
-                  }))
+                  updateEdits({ jurisdictions: event.target.value })
                 }
                 className="md:w-[200px]"
               />
@@ -333,10 +335,7 @@ function WorkflowDetailBody({
               rows={12}
               value={edits.instructions}
               onChange={(event) =>
-                setEdits((current) => ({
-                  ...current,
-                  instructions: event.target.value,
-                }))
+                updateEdits({ instructions: event.target.value })
               }
               className="min-h-[220px] font-mono text-[13px]"
             />
@@ -360,6 +359,7 @@ function WorkflowDetailBody({
       <WorkflowShareDialog
         client={client}
         workflow={workflow}
+        orgId={scope.orgId}
         searchMembers={(q, signal) =>
           mattersClient.searchMembers({ q }, signal)
         }

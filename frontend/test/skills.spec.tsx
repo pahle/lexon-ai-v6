@@ -120,7 +120,7 @@ it('Skills catalog renders approved copy, tabs, rows, scope badges, files, and e
     ),
   );
   await settleUntil(() =>
-    view.container.textContent!.includes('lease-termination-firm'),
+    view.container.textContent!.includes('Lease termination firm'),
   );
   const text = view.container.textContent!;
   expect(text).toContain('Skills');
@@ -132,8 +132,8 @@ it('Skills catalog renders approved copy, tabs, rows, scope badges, files, and e
   expect(text).toContain('Personal');
   expect(text).toContain('Files');
   expect(text).toContain('Enabled');
-  expect(text).toContain('lease-termination-firm');
-  expect(text).toContain('indonesian-statutory-citation');
+  expect(text).toContain('Lease termination firm');
+  expect(text).toContain('Indonesian statutory citation');
   expect(button(view.container, 'New skill')).toBeDefined();
   await view.unmount();
 });
@@ -189,7 +189,7 @@ it('Built-in detail is read-only with duplicate and run actions, but no editor c
     ),
   );
   await settleUntil(() =>
-    view.container.textContent!.includes('indonesian-statutory-citation'),
+    view.container.textContent!.includes('Indonesian statutory citation'),
   );
   const text = view.container.textContent!;
   expect(text).toContain('Built-in');
@@ -390,19 +390,19 @@ it('share dialog saves visibility and per-member role add/update/remove through 
   await settleUntil(() => view.container.querySelector('textarea') !== null);
   await act(async () => button(view.container, 'Share')!.click());
   await settleUntil(() =>
-    document.body.textContent!.includes('Share “lease-termination-firm”'),
+    document.body.textContent!.includes('Share “Lease termination firm”'),
   );
   const dialog = document.body.querySelector('[role="dialog"]')!;
   await act(async () =>
-    [...dialog.querySelectorAll('[role="radio"]')]
-      .find((el) => el.textContent?.includes('Organization'))!
+    dialog
+      .querySelector('[role="radio"][aria-label="Organization"]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true })),
   );
-  await settleUntil(() => searchMembers.mock.calls.length > 0);
   await setControlValue(
     dialog.querySelector('input[aria-label="Add people"]') as HTMLInputElement,
     'editor',
   );
+  await settleUntil(() => searchMembers.mock.calls.length > 0);
   await settleUntil(() => dialog.textContent!.includes('editor@example.com'));
   await act(async () =>
     [...dialog.querySelectorAll('button')]
@@ -410,16 +410,22 @@ it('share dialog saves visibility and per-member role add/update/remove through 
       .click(),
   );
   await settle();
-  const role = dialog.querySelector(
-    'select[aria-label="Role for Editor Example"]',
-  ) as HTMLSelectElement;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLSelectElement.prototype,
-      'value',
-    )!.set!.call(role, 'editor');
-    role.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  await act(async () =>
+    (
+      dialog.querySelector(
+        '[aria-label="Role for Editor Example"]',
+      ) as HTMLElement
+    ).click(),
+  );
+  await settle();
+  await act(async () =>
+    (
+      [...document.body.querySelectorAll('[role="option"]')].find(
+        (option) => option.textContent === 'Editor',
+      ) as HTMLElement
+    ).click(),
+  );
+  await settle();
   await act(async () =>
     [...dialog.querySelectorAll('button')]
       .find(
@@ -467,7 +473,7 @@ it('owner detail edits frontmatter fields and saves them with the Markdown body'
   );
   await settleUntil(() => view.container.querySelector('textarea') !== null);
   const nameInput = view.container.querySelector(
-    'input[aria-label="Skill name"]',
+    'input[aria-label="Skill key"]',
   ) as HTMLInputElement;
   expect(nameInput).not.toBeNull();
   expect(nameInput.disabled).toBe(true);
