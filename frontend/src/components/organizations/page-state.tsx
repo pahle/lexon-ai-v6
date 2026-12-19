@@ -27,7 +27,6 @@ export function identityMessage(error: unknown): string {
     error,
     context: 'action',
     area: 'organizations',
-    operation: 'save',
   }).body;
 }
 export function QueryFailure({
