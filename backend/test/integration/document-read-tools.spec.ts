@@ -351,22 +351,41 @@ test('list and read include composer uploads from the current and earlier turns 
     });
     // This follow-up turn carries only the new upload reference. The earlier
     // turn's upload must still be in scope, and neither reference carries a
-    // materialized version id in the JSON the client originally supplied.
-    await updateRunConfig(pools, scenario, {
-      resourceIds: [scenario.standaloneChatId],
-      documentUploads: [currentReference],
+    // materialized version id in the JSON the client originally supplied. It
+    // needs its own standalone-bound run: the write fence correctly forbids
+    // rebinding the fixture's project-chat run to another chat.
+    const currentRunId = randomUUID();
+    await seedChatRun(pools, scenario, {
+      runId: currentRunId,
+      chatId: scenario.standaloneChatId,
+      resolvedConfig: {
+        resourceIds: [scenario.standaloneChatId],
+        documentUploads: [currentReference],
+      },
     });
 
-    const listed = (await executeTool(pools, scenario, 'list_documents', {})) as {
+    const listed = (await executeTool(
+      pools,
+      scenario,
+      'list_documents',
+      {},
+      scenario.users.owner,
+      { runId: currentRunId },
+    )) as {
       documents: Array<{ documentId: string; displayName: string }>;
     };
     expect(listed.documents.map((document) => document.documentId).sort()).toEqual(
       [currentDocument.documentId, priorDocument.documentId].sort(),
     );
 
-    const read = (await executeTool(pools, scenario, 'read_documents', {
-      documents: [{ documentVersionId: priorDocument.currentVersionId }],
-    })) as DocumentToolPayload;
+    const read = (await executeTool(
+      pools,
+      scenario,
+      'read_documents',
+      { documents: [{ documentVersionId: priorDocument.currentVersionId }] },
+      scenario.users.owner,
+      { runId: currentRunId },
+    )) as DocumentToolPayload;
     expect(read.status).toBe('ok');
     expect(read.documents[0]?.segments[0]?.text).toContain(
       'jawaban dari lampiran sebelumnya',
@@ -417,6 +436,7 @@ async function updateRunConfig(
   const client = await pools.migrator.connect();
   try {
     await client.query('BEGIN');
+    await client.query("SELECT set_config('app.org_id',$1,true)", [scenario.orgId]);
     await client.query("SELECT set_config('app.user_id',$1,true)", [scenario.users.owner]);
     await client.query('UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2', [
       scenario.orgId,
@@ -440,6 +460,7 @@ async function seedChatRun(
   const client = await pools.migrator.connect();
   try {
     await client.query('BEGIN');
+    await client.query("SELECT set_config('app.org_id',$1,true)", [scenario.orgId]);
     await client.query("SELECT set_config('app.user_id',$1,true)", [scenario.users.owner]);
     await client.query(
       `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
@@ -543,21 +564,23 @@ test('read_documents returns ordered citable segments in logical order and sizes
       versionId: seeded.currentVersionId!,
       chunkIndex: 7,
       pageStart: 1,
-      text: 'logical-first-' + 'x'.repeat(8_900),
+      charStart: 1,
+      text: 'logical-first-' + 'x'.repeat(6_000),
     });
     await insertChunk(pools.migrator, {
       orgId: scenario.orgId,
       versionId: seeded.currentVersionId!,
       chunkIndex: 2,
       pageStart: 1,
-      text: 'logical-same-page-' + 'y'.repeat(8_900),
+      charStart: 7_000,
+      text: 'logical-same-page-' + 'y'.repeat(6_000),
     });
     await insertChunk(pools.migrator, {
       orgId: scenario.orgId,
       versionId: seeded.currentVersionId!,
       chunkIndex: 5,
       pageStart: 2,
-      text: 'logical-second-page-' + 'z'.repeat(8_900),
+      text: 'logical-second-page-' + 'z'.repeat(6_000),
     });
     await updateRunConfig(pools, scenario, {
       resourceIds: [scenario.projectChatId],
@@ -569,7 +592,7 @@ test('read_documents returns ordered citable segments in logical order and sizes
       'read_documents',
       { documents: [{ documentVersionId: seeded.currentVersionId }] },
       scenario.users.owner,
-      { remainingBudgetTokens: 10_000 },
+      { remainingBudgetTokens: 2_500 },
     )) as DocumentToolPayload;
     expect(first.status).toBe('ok');
     expect(Buffer.byteLength(JSON.stringify(first), 'utf8')).toBeLessThanOrEqual(10_000);
