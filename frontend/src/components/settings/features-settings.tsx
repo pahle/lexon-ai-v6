@@ -36,10 +36,6 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
     };
   }, [client]);
 
-  // Hidden-when-unavailable: an unconfigured deployment renders nothing at
-  // all — there is no upsell and no dead toggle.
-  if (state !== null && !state.available) return null;
-
   const toggle = async (enabled: boolean) => {
     if (state === null || pending) return;
     setPending(true);
@@ -65,6 +61,18 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
         </p>
       ) : state === null ? (
         <Skeleton className="h-16 w-full rounded-xl" />
+      ) : !state.available ? (
+        <div className="border-border rounded-xl border px-4 py-3.5">
+          <p className="text-[15px] font-medium">
+            Web research <Badge variant="secondary">Unavailable</Badge>
+          </p>
+          <p className="text-muted-foreground mt-1 text-sm leading-normal">
+            Web research is not configured on this Lexon deployment. The
+            deployment operator can configure a search provider to make it
+            available. Until then Lexon answers from your documents and its
+            training knowledge only.
+          </p>
+        </div>
       ) : (
         <>
           <div className="border-border flex items-center justify-between gap-4 rounded-xl border px-4 py-3.5">
