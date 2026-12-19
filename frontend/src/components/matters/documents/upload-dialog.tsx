@@ -167,6 +167,7 @@ function validate(
 export const UploadDialog: FC<{
   client: DocumentsApi;
   projectId: string;
+  folderId?: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   documents: Array<{
@@ -180,6 +181,7 @@ export const UploadDialog: FC<{
 }> = ({
   client,
   projectId,
+  folderId,
   open,
   onOpenChange,
   documents,
@@ -307,6 +309,7 @@ export const UploadDialog: FC<{
           return;
         }
         const session = await client.createUploadSession(projectId, {
+          ...(folderId !== undefined ? { folderId } : {}),
           files: manifests.map(({ entry, fileId, sha256 }) => ({
             fileId,
             name: entry.file.name,
@@ -372,7 +375,7 @@ export const UploadDialog: FC<{
         );
       }
     })();
-  }, [client, projectId, uploader, uploading]);
+  }, [client, projectId, folderId, uploader, uploading]);
 
   // entriesRef lets the async machine read the committed entries at start
   // without reclosing over stale state.
