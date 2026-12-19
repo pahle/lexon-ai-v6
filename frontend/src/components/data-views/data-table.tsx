@@ -1,17 +1,17 @@
 'use client';
 
-import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type DragEventHandler,
-  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -35,7 +35,6 @@ export type DataColumn<T> = {
   minWidth?: string;
   numeric?: boolean;
   muted?: boolean;
-  sortable?: boolean;
   /** Wrap instead of truncating (r18 `.dv-table td.wrap`); the row grows. */
   wrap?: boolean;
   /** Header text is read by screen readers only (the row-menu column). */
@@ -60,7 +59,7 @@ export type MobileRow = {
   trailing?: ReactNode;
 };
 
-const MOBILE_BELOW = 640;
+const MOBILE_BELOW = 768;
 
 /** Width of the element, from its own box (not the viewport), so it works inside any layout. */
 function useContainerWidth(ref: { current: HTMLElement | null }) {
@@ -137,26 +136,149 @@ export function DataTable<T>({
     if (openable(row) && !(event.target as HTMLElement).closest(interactive))
       onOpen!(row);
   };
-  const openProps = (row: T) =>
-    openable(row)
-      ? {
-          tabIndex: 0,
-          'aria-label': openLabel(row),
-          onKeyDown: (event: ReactKeyboardEvent) => {
-            if (event.target !== event.currentTarget) return;
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              onOpen!(row);
-            }
-          },
-        }
-      : {};
+  // Rows keep their pointer affordance, but keyboard/assistive technology
+  // never has to treat a plain tr/li as a control: the activatable row owns
+  // a real Open button. This is the supported row-action pattern for the
+  // data-view foundation.
+  const openControl = (row: T) =>
+    openable(row) ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={openLabel(row)}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen!(row);
+        }}
+      >
+        <ChevronRightIcon aria-hidden="true" />
+      </Button>
+    ) : null;
+  const hasOpenColumn = onOpen !== undefined;
   const pageIds = rows.map(getRowId);
+
+  const mobilePresentation = (m: MobileRow) => {
+    const titleOnly = !m.lead && !m.sub && !m.badge && !m.meta && !m.trailing;
+    // State-preserving escape hatch: when the mobile row is only the first
+    // cell (the inline folder editor pattern), render it in exactly the same
+    // child position inside the same td across the breakpoint. React then
+    // keeps the editor component instance, draft, and focus instead of
+    // remounting the row tree.
+    if (titleOnly) return m.title;
+    return (
+      <span className="flex min-w-0 flex-1 items-start gap-3">
+        {m.lead}
+        <span className="flex min-w-0 flex-1 flex-col gap-[3px] text-[13px] leading-[1.3]">
+          <b className="truncate text-sm leading-[1.3] font-medium">
+            {m.title}
+          </b>
+          {m.sub ? (
+            <small className="text-muted-foreground truncate text-xs leading-[1.3]">
+              {m.sub}
+            </small>
+          ) : null}
+          {m.badge ? (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {m.badge}
+            </span>
+          ) : null}
+          {m.meta ? (
+            <span className="text-muted-foreground flex flex-wrap items-center gap-1.5">
+              {m.meta}
+            </span>
+          ) : null}
+        </span>
+        {m.trailing}
+      </span>
+    );
+  };
 
   return (
     <div ref={ref} data-slot="data-table">
-      {mobile ? (
-        <ul role="list" className="border-border border-t">
+      {/*
+        One DOM tree in both presentations. The elements remain table/tr/td
+        hosts, so crossing 768px changes layout and ARIA roles without a
+        React remount; stateful cell content can survive the transition.
+      */}
+      <Table
+        role={mobile ? 'list' : 'table'}
+        className={cn(
+          'w-full text-sm',
+          mobile ? 'block' : 'table-fixed border-collapse',
+        )}
+      >
+        <TableHeader
+          className={mobile ? 'hidden' : undefined}
+          role={mobile ? 'presentation' : 'rowgroup'}
+        >
+          <TableRow className="hover:bg-transparent" role="row">
+            {selection ? (
+              <TableHead
+                scope="col"
+                className="bg-muted border-border w-[52px] border-y pr-0 pl-5"
+              >
+                <span className="sr-only">Selection</span>
+                <SelectAllCheckbox pageIds={pageIds} selection={selection} />
+              </TableHead>
+            ) : null}
+            {columns.map((column, index) => {
+              const sorted =
+                sort?.key === column.key ? sort.direction : undefined;
+              return (
+                <TableHead
+                  key={column.key}
+                  scope="col"
+                  aria-sort={sorted}
+                  style={
+                    column.width || column.minWidth
+                      ? { width: column.width, minWidth: column.minWidth }
+                      : undefined
+                  }
+                  className={cn(
+                    'bg-muted text-muted-foreground border-border h-10 border-y px-3 text-[13px]',
+                    !selection && index === 0 && 'pl-5',
+                    !hasOpenColumn && index === columns.length - 1 && 'pr-4',
+                    column.numeric && 'text-right',
+                  )}
+                >
+                  {column.hideHeader ? (
+                    <span className="sr-only">{column.header}</span>
+                  ) : sorted ? (
+                    <span className="text-foreground inline-flex items-center gap-1">
+                      {column.header}
+                      {sorted === 'descending' ? (
+                        <ArrowDownIcon
+                          className="text-muted-foreground size-3.5"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ArrowUpIcon
+                          className="text-muted-foreground size-3.5"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  ) : (
+                    column.header
+                  )}
+                </TableHead>
+              );
+            })}
+            {hasOpenColumn ? (
+              <TableHead
+                scope="col"
+                className="bg-muted border-border w-[44px] border-y pr-2 pl-1"
+              >
+                <span className="sr-only">Open</span>
+              </TableHead>
+            ) : null}
+          </TableRow>
+        </TableHeader>
+        <TableBody
+          className={mobile ? 'border-border block border-t' : undefined}
+          role={mobile ? 'presentation' : 'rowgroup'}
+        >
           {rows.map((row) => {
             const id = getRowId(row);
             const m: MobileRow = mobileRow
@@ -169,16 +291,19 @@ export function DataTable<T>({
                 };
             const dnd = rowDnd?.(row);
             return (
-              <li
+              <TableRow
                 key={id}
-                data-slot="data-mobile-row"
+                role={mobile ? 'listitem' : 'row'}
+                data-slot={mobile ? 'data-mobile-row' : 'table-row'}
                 data-state={
                   selection?.selectedIds.has(id) ? 'selected' : undefined
                 }
                 onClick={open(row)}
-                {...openProps(row)}
                 className={cn(
-                  'focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset border-border flex items-start gap-3 border-b py-3 pr-2 pl-4 last:border-b-0 data-[state=selected]:bg-muted/70',
+                  'focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset data-[state=selected]:bg-muted/70',
+                  mobile
+                    ? 'border-border flex items-start gap-3 border-b py-3 pr-2 pl-4 last:border-b-0'
+                    : undefined,
                   openable(row) && 'cursor-pointer',
                   rowClassName?.(row),
                 )}
@@ -186,154 +311,63 @@ export function DataTable<T>({
                 {...dnd}
               >
                 {selection ? (
-                  <span className="pt-2">
+                  <TableCell
+                    role={mobile ? 'presentation' : 'cell'}
+                    className={cn(
+                      'w-[52px] pr-0 pl-5',
+                      mobile && 'block w-auto flex-none p-0 pt-2',
+                    )}
+                  >
                     <RowCheckbox
                       id={id}
                       label={rowLabel(row)}
                       selection={selection}
                     />
-                  </span>
+                  </TableCell>
                 ) : null}
-                {m.lead}
-                <span className="flex min-w-0 flex-1 flex-col gap-[3px] text-[13px] leading-[1.3]">
-                  <b className="truncate text-sm leading-[1.3] font-medium">
-                    {m.title}
-                  </b>
-                  {m.sub ? (
-                    <small className="text-muted-foreground truncate text-xs leading-[1.3]">
-                      {m.sub}
-                    </small>
-                  ) : null}
-                  {m.badge ? (
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {m.badge}
-                    </span>
-                  ) : null}
-                  {m.meta ? (
-                    <span className="text-muted-foreground flex flex-wrap items-center gap-1.5">
-                      {m.meta}
-                    </span>
-                  ) : null}
-                </span>
-                {m.trailing}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <Table className="table-fixed border-collapse text-sm">
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {selection ? (
-                <TableHead
-                  scope="col"
-                  className="bg-muted border-border w-[52px] border-y pr-0 pl-5"
-                >
-                  <span className="sr-only">Selection</span>
-                  <SelectAllCheckbox pageIds={pageIds} selection={selection} />
-                </TableHead>
-              ) : null}
-              {columns.map((column, index) => {
-                const sorted =
-                  sort?.key === column.key ? sort.direction : undefined;
-                return (
-                  <TableHead
+                {columns.map((column, index) => (
+                  <TableCell
                     key={column.key}
-                    scope="col"
-                    aria-sort={sorted}
-                    style={
-                      column.width || column.minWidth
-                        ? { width: column.width, minWidth: column.minWidth }
-                        : undefined
-                    }
+                    role={mobile ? 'presentation' : 'cell'}
                     className={cn(
-                      'bg-muted text-muted-foreground border-border h-10 border-y px-3 text-[13px]',
+                      'h-12 px-3 py-1.5',
+                      // r18 `.w-menu`: the row-menu column never truncates —
+                      // an ellipsis glyph would bleed at the card edge.
+                      column.hideHeader
+                        ? 'text-right overflow-visible text-clip'
+                        : column.wrap
+                          ? 'whitespace-normal'
+                          : 'truncate',
                       !selection && index === 0 && 'pl-5',
-                      index === columns.length - 1 && 'pr-4',
-                      column.numeric && 'text-right',
+                      !hasOpenColumn && index === columns.length - 1 && 'pr-4',
+                      column.numeric && 'text-right tabular-nums',
+                      column.muted && 'text-muted-foreground',
+                      mobile && 'block h-auto border-0 p-0 whitespace-normal',
+                      mobile && index === 0 && 'min-w-0 flex-1 pl-0',
+                      mobile && index !== 0 && 'hidden',
                     )}
                   >
-                    {column.hideHeader ? (
-                      <span className="sr-only">{column.header}</span>
-                    ) : sorted ? (
-                      <span className="text-foreground inline-flex items-center gap-1">
-                        {column.header}
-                        {sorted === 'descending' ? (
-                          <ArrowDownIcon
-                            className="text-muted-foreground size-3.5"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <ArrowUpIcon
-                            className="text-muted-foreground size-3.5"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </span>
-                    ) : (
-                      column.header
+                    {mobile && index === 0
+                      ? mobilePresentation(m)
+                      : column.cell(row)}
+                  </TableCell>
+                ))}
+                {hasOpenColumn ? (
+                  <TableCell
+                    role={mobile ? 'presentation' : 'cell'}
+                    className={cn(
+                      'h-12 pr-2 pl-1 text-right',
+                      mobile && 'block h-auto flex-none p-0 pt-1',
                     )}
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => {
-              const id = getRowId(row);
-              const dnd = rowDnd?.(row);
-              return (
-                <TableRow
-                  key={id}
-                  data-state={
-                    selection?.selectedIds.has(id) ? 'selected' : undefined
-                  }
-                  onClick={open(row)}
-                  {...openProps(row)}
-                  className={cn(
-                    'focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset data-[state=selected]:bg-muted/70',
-                    openable(row) && 'cursor-pointer',
-                    rowClassName?.(row),
-                  )}
-                  {...rowAttributes?.(row)}
-                  {...dnd}
-                >
-                  {selection ? (
-                    <TableCell className="w-[52px] pr-0 pl-5">
-                      <RowCheckbox
-                        id={id}
-                        label={rowLabel(row)}
-                        selection={selection}
-                      />
-                    </TableCell>
-                  ) : null}
-                  {columns.map((column, index) => (
-                    <TableCell
-                      key={column.key}
-                      className={cn(
-                        'h-12 px-3 py-1.5',
-                        // r18 `.w-menu`: the row-menu column never truncates —
-                        // an ellipsis glyph would bleed at the card edge.
-                        column.hideHeader
-                          ? 'text-right overflow-visible text-clip'
-                          : column.wrap
-                            ? 'whitespace-normal'
-                            : 'truncate',
-                        !selection && index === 0 && 'pl-5',
-                        index === columns.length - 1 && 'pr-4',
-                        column.numeric && 'text-right tabular-nums',
-                        column.muted && 'text-muted-foreground',
-                      )}
-                    >
-                      {column.cell(row)}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      )}
+                  >
+                    {openControl(row)}
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </div>
   );
 }

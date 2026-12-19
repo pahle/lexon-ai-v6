@@ -146,6 +146,10 @@ export function useVersionActionDialogs({
                   disabled={pending}
                   maxLength={240}
                 />
+                <p className="text-muted-foreground text-xs leading-[1.5]">
+                  This changes the original file name recorded for this version.
+                  It does not rename the document shown in the matter.
+                </p>
               </Field>
               {error ? (
                 <p role="alert" className="text-destructive mt-3 text-sm">
@@ -156,7 +160,10 @@ export function useVersionActionDialogs({
                 <Button type="button" variant="ghost" onClick={close}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={pending}>
+                <Button
+                  type="submit"
+                  disabled={pending || renameValue.trim() === ''}
+                >
                   Rename version
                 </Button>
               </DialogFooter>

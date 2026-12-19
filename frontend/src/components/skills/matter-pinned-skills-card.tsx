@@ -9,6 +9,7 @@ import { DataTableCard } from '../data-views';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { SkillScopeBadge } from './skill-scope-badge';
+import { skillDisplayName } from './skill-display';
 
 export function MatterPinnedSkillsCard({
   client,
@@ -49,6 +50,9 @@ export function MatterPinnedSkillsCard({
       skill.enabled &&
       !pinKeys.includes(skill.key) &&
       (query.trim() === '' ||
+        skillDisplayName(skill.name)
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()) ||
         skill.name.toLowerCase().includes(query.trim().toLowerCase()) ||
         skill.description.toLowerCase().includes(query.trim().toLowerCase())),
   );
@@ -108,7 +112,7 @@ export function MatterPinnedSkillsCard({
                 />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium">
-                    {skill.name}
+                    {skillDisplayName(skill.name)}
                   </span>
                   <span className="text-muted-foreground truncate text-xs">
                     <SkillScopeBadge
@@ -129,14 +133,16 @@ export function MatterPinnedSkillsCard({
                   Open
                 </Button>
                 {canWrite ? (
-                  <button
+                  <Button
                     type="button"
-                    aria-label={`Unpin ${skill.name}`}
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Unpin ${skillDisplayName(skill.name)}`}
                     onClick={() => void unpin(skill.key)}
-                    className="text-muted-foreground hover:text-foreground focus-visible:outline-ring inline-flex size-7 items-center justify-center rounded-full focus-visible:outline-2"
+                    className="text-muted-foreground size-7 rounded-full"
                   >
                     <XIcon aria-hidden="true" className="size-4" />
-                  </button>
+                  </Button>
                 ) : null}
               </li>
             ))}
@@ -162,21 +168,22 @@ export function MatterPinnedSkillsCard({
                   {query.trim() && candidates.length > 0 ? (
                     <div className="bg-popover border-border absolute bottom-full z-30 mb-1 max-h-44 w-full overflow-auto rounded-lg border p-1 shadow-lg">
                       {candidates.slice(0, 6).map((skill) => (
-                        <button
+                        <Button
                           key={skill.key}
                           type="button"
+                          variant="ghost"
                           data-pin-option
                           onClick={() => {
                             setSelected(skill);
-                            setQuery(skill.name);
+                            setQuery(skillDisplayName(skill.name));
                           }}
-                          className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                          className="h-auto w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left text-sm"
                         >
                           <span className="min-w-0 flex-1 truncate">
-                            {skill.name}
+                            {skillDisplayName(skill.name)}
                           </span>
                           <SkillScopeBadge scope={skill.scope} />
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   ) : null}

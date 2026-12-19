@@ -23,9 +23,13 @@ import RootError from '../src/app/error';
 import WorkspaceError from '../src/app/(workspace)/error';
 import AuthLayout from '../src/app/(auth)/layout';
 
-test('bare organizations, bare organization IDs, and nested unknown paths call notFound', async () => {
-  expect(() => OrganizationsPage()).toThrow('not-found');
-  expect(() => OrganizationPage()).toThrow('not-found');
+test('retired organization index routes redirect to workspace settings while nested unknown paths call notFound', async () => {
+  expect(() => OrganizationsPage()).toThrow(
+    'redirect:/workspace?settings=members',
+  );
+  expect(() => OrganizationPage()).toThrow(
+    'redirect:/workspace?settings=members',
+  );
   expect(() => UnmatchedOrganizationPage()).toThrow('not-found');
 });
 

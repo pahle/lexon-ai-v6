@@ -1,12 +1,12 @@
-import { notFound } from 'next/navigation';
+import { redirect } from 'next/navigation';
 
 export default function OrganizationsPage(): never {
-  notFound();
+  redirect('/workspace?settings=members');
 }
 
 export const metadata = {
   title: 'Organizations | Lexon',
-  description: 'Organization workspace not found.',
+  description: 'Organization management has moved to workspace settings.',
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

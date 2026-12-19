@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { expect } from 'vitest';
 import { settle } from '../render';
 
 export async function click(el: Element) {
@@ -14,6 +15,42 @@ export async function typeInto(input: HTMLInputElement, value: string) {
     )!.set!.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+}
+
+const directCells = (row: Element) =>
+  Array.from(row.children).filter((el) => el.tagName === 'TD') as HTMLElement[];
+
+/**
+ * The responsive table keeps one DOM tree across the breakpoint: desktop
+ * cells remain mounted but display:none on mobile so stateful editors can
+ * survive the crossing. Assert the visible mobile presentation in the first
+ * cell, not the whole row's raw textContent, and prove the retained desktop
+ * cells really are hidden. Tables whose rows open through DataTable's own
+ * row action keep that final control visible.
+ */
+export function expectMobileRowPresentation(
+  row: Element,
+  expectedText: string,
+  { autoOpenCell = false }: { autoOpenCell?: boolean } = {},
+) {
+  const cells = directCells(row);
+  const presentation = cells[0];
+  expect(presentation, 'mobile presentation cell').toBeDefined();
+  expect(presentation!.className.split(/\s+/)).not.toContain('hidden');
+  expect(presentation!.textContent).toBe(expectedText);
+  const desktopCells = autoOpenCell ? cells.slice(1, -1) : cells.slice(1);
+  expect(desktopCells.length, 'retained desktop cells').toBeGreaterThan(0);
+  for (const cell of desktopCells)
+    expect(
+      cell.className.split(/\s+/),
+      'desktop cell hidden on mobile',
+    ).toContain('hidden');
+  if (autoOpenCell) {
+    const open = cells.at(-1);
+    expect(open, 'automatic open-control cell').toBeDefined();
+    expect(open!.className.split(/\s+/)).not.toContain('hidden');
+  }
+  return presentation!;
 }
 
 export async function key(el: Element, name: string) {

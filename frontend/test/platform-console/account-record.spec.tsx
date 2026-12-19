@@ -3,7 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AccountRecord } from '../../src/components/platform-console/account-record';
 import { formatPlatformDateTime } from '../../src/components/platform/platform-format';
 import { render, settle, settleUntil } from '../render';
-import { byText, click } from '../data-views/helpers';
+import {
+  byText,
+  click,
+  expectMobileRowPresentation,
+} from '../data-views/helpers';
 
 const ME = vi.hoisted(() => ({
   id: 'aaaaaaaa-e2bb-4255-8caf-4136c566a962',
@@ -581,16 +585,23 @@ test('teams on a narrow card: the prototype mobile rows', async () => {
     const rows = Array.from(
       v.container.querySelectorAll('[data-slot="data-mobile-row"]'),
     );
-    expect(rows.map((r) => r.textContent)).toEqual([
+    const expected = [
       'HNHukum Nusantarahukum-nusantaraOwner',
       'PBPro Bono Clinicpro-bono-clinicMember',
-    ]);
-    expect(rows[0]!.querySelector('b')!.textContent).toBe('Hukum Nusantara');
-    expect(rows[0]!.querySelector('small')!.textContent).toBe(
+    ];
+    expect(rows).toHaveLength(expected.length);
+    const presentations = rows.map((row, index) =>
+      expectMobileRowPresentation(row, expected[index]!),
+    );
+    expect(presentations[0]!.querySelector('b')!.textContent).toBe(
+      'Hukum Nusantara',
+    );
+    expect(presentations[0]!.querySelector('small')!.textContent).toBe(
       'hukum-nusantara',
     );
-    // Prototype `menu:false`: no trailing open link on the mobile row.
-    expect(rows[0]!.querySelector('a')).toBeNull();
+    // Prototype `menu:false`: no trailing open link in the visible mobile
+    // presentation (the retained desktop Open cell itself is hidden).
+    expect(presentations[0]!.querySelector('a')).toBeNull();
     // Prototype `.dv-av` lead (32px; LEX-DS-001 §5.7 mobile rows).
     for (const r of rows) {
       const lead = new Set(

@@ -2,6 +2,7 @@
 
 import { SearchIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   InputGroup,
   InputGroupAddon,
@@ -34,6 +35,7 @@ export const DataToolbar: FC<{
   debounceMs = 300,
 }) => {
   const [text, setText] = useState(query);
+  const textRef = useRef(query);
   const sent = useRef(query);
   const latest = useRef(onQuery);
   useEffect(() => {
@@ -41,8 +43,16 @@ export const DataToolbar: FC<{
   });
   // Follow the URL when it changes elsewhere (Reset, back/forward).
   useEffect(() => {
+    // A stale response must never overwrite trailing keystrokes. A clean
+    // input still follows external navigation/reset; dirty text wins until
+    // the parent catches up with exactly what the user typed.
+    const clean = textRef.current === sent.current;
+    const caughtUp = textRef.current === query;
     sent.current = query;
-    setText(query);
+    if (clean || caughtUp) {
+      textRef.current = query;
+      setText(query);
+    }
   }, [query]);
   useEffect(() => {
     const value = text.trim();
@@ -68,22 +78,29 @@ export const DataToolbar: FC<{
           aria-label={placeholder}
           placeholder={placeholder}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            textRef.current = event.target.value;
+            setText(event.target.value);
+          }}
         />
       </InputGroup>
       {facets}
       {query || hasFilters ? (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => {
+            textRef.current = '';
+            sent.current = '';
             setText('');
             onReset();
           }}
-          className="text-muted-foreground focus-visible:ring-ring/50 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium outline-none focus-visible:ring-3"
+          className="text-muted-foreground h-9 px-2.5 text-[13px]"
         >
           <XIcon className="size-3.5" aria-hidden="true" />
           Reset
-        </button>
+        </Button>
       ) : null}
       <span className="hidden flex-1 md:block" />
       {right}

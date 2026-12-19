@@ -6,6 +6,7 @@
 import type { FC } from 'react';
 import {
   DownloadIcon,
+  ExternalLinkIcon,
   PencilIcon,
   RotateCcwIcon,
   TrashIcon,
@@ -28,6 +29,7 @@ export const VersionList: FC<{
   onRestore?: (version: DocumentVersionSummary) => void;
   onRename?: (version: DocumentVersionSummary) => void;
   onDelete?: (version: DocumentVersionSummary) => void;
+  onOpen?: (version: DocumentVersionSummary) => void;
 }> = ({
   versions,
   currentVersionId,
@@ -37,9 +39,16 @@ export const VersionList: FC<{
   onRestore,
   onRename,
   onDelete,
+  onOpen,
 }) => {
   const rowActions = (row: DocumentVersionSummary) => {
     const items = [];
+    if (row.status === 'ready' && onOpen)
+      items.push({
+        label: 'Open',
+        icon: ExternalLinkIcon,
+        onSelect: () => onOpen(row),
+      });
     if (canDownload && row.status === 'ready')
       items.push({
         label: 'Download',
@@ -78,7 +87,7 @@ export const VersionList: FC<{
           <span className="font-medium">v{row.versionNumber}</span>
           {row.id === currentVersionId && (
             <span className="bg-muted inline-flex h-5 items-center rounded px-1.5 text-xs font-medium">
-              current
+              Current
             </span>
           )}
         </span>
@@ -95,13 +104,15 @@ export const VersionList: FC<{
       key: 'uploaded',
       header: 'Uploaded',
       width: '130px',
-      sortable: true,
       muted: true,
       cell: (row) =>
-        new Date(row.createdAt).toLocaleDateString('en-GB', {
+        new Date(row.createdAt).toLocaleString('en-GB', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
         }),
     },
     {
@@ -147,10 +158,13 @@ export const VersionList: FC<{
       ? `${(sizeBytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`
       : `${(sizeBytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
   const formatDate = (createdAt: string) =>
-    new Date(createdAt).toLocaleDateString('en-GB', {
+    new Date(createdAt).toLocaleString('en-GB', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
     });
   return (
     <DataTableCard
@@ -170,7 +184,7 @@ export const VersionList: FC<{
         rows={[...versions]}
         getRowId={(row) => row.id}
         mobileRow={(row) => ({
-          title: `v${row.versionNumber}${row.id === currentVersionId ? ' · current' : ''}`,
+          title: `v${row.versionNumber}${row.id === currentVersionId ? ' · Current' : ''}`,
           meta: `${row.uploadedByName ?? 'Former member'} · ${formatDate(row.createdAt)} · ${formatSize(row.sizeBytes)}`,
           badge: (
             <DocumentStatus

@@ -16,7 +16,9 @@ import type {
 } from '@lexon/contracts';
 import { DocumentsCard } from '../src/components/matters/documents/documents-card';
 import type { DocumentsApi } from '../src/lib/documents-api';
+import { toast } from 'sonner';
 import { render, settle, settleUntil } from './render';
+import { typeInto } from './data-views/helpers';
 
 const lifecycle = vi.hoisted(() => ({
   legalHolds: vi.fn(async (): Promise<LegalHoldListResponse> => ({
@@ -26,6 +28,11 @@ const lifecycle = vi.hoisted(() => ({
   liftLegalHold: vi.fn(async () => undefined),
 }));
 vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: lifecycle }));
+
+const navigation = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: navigation.push, replace: vi.fn() }),
+}));
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const docId = '22222222-2222-4222-8222-222222222222';
@@ -154,6 +161,7 @@ it('renders the empty state explaining the malware scan before the first upload'
   await settleUntil(() => view.container.textContent!.includes('scan'));
   expect(view.container.textContent).toMatch(/malware/i);
   expect(view.container.textContent).toMatch(/no documents/i);
+  expect(view.container.querySelector('[data-slot="empty"]')).not.toBeNull();
   await view.unmount();
 });
 
@@ -252,6 +260,89 @@ it('retry calls the client mutation', async () => {
   await view.unmount();
 });
 
+it('a viewer can open and download a ready document, and row activation uses client navigation', async () => {
+  navigation.push.mockClear();
+  const client = clientWith(async () => pageOf([makeDocument(version({}))]));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="viewer" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  const items = await openRowMenu(view);
+  expect(items).toContain('Open');
+  expect(items).toContain('Download');
+  expect(items).not.toContain('Rename');
+  expect(items).not.toContain('Delete');
+  const row = view.container.querySelector(
+    `[data-row-id="document-${docId}"]`,
+  )!;
+  row.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await settle();
+  expect(navigation.push).toHaveBeenCalledWith(
+    `/matters/${projectId}/documents/${docId}`,
+  );
+  await view.unmount();
+});
+
+it('rename failure stays visible inline and blank names cannot submit', async () => {
+  const client = clientWith(async () => pageOf([makeDocument(version({}))]));
+  vi.mocked(client.rename).mockRejectedValueOnce(new Error('offline'));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  await openRowMenu(view);
+  await clickMenuItem('Rename');
+  await settleUntil(
+    () => document.body.textContent?.includes('Rename document') === true,
+  );
+  const input = document.body.querySelector<HTMLInputElement>(
+    '#document-rename-input',
+  )!;
+  const submit = [...document.body.querySelectorAll('button')].find(
+    (el) => el.textContent?.trim() === 'Rename',
+  ) as HTMLButtonElement;
+  await typeInto(input, '');
+  expect(submit.disabled).toBe(true);
+  await typeInto(input, 'renamed.pdf');
+  submit.click();
+  await settleUntil(
+    () => document.body.textContent?.includes('could not be renamed') === true,
+  );
+  expect(document.body.textContent).toContain('Rename document');
+  expect(client.rename).toHaveBeenCalledOnce();
+  await view.unmount();
+});
+
+it('processing retry failure is announced instead of silently closing the menu', async () => {
+  const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '');
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({ status: 'failed', reasonCode: 'invalid_pdf' })),
+    ]),
+  );
+  vi.mocked(client.retry).mockRejectedValueOnce(new Error('offline'));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="editor" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  await openRowMenu(view);
+  await clickMenuItem('Retry');
+  await settleUntil(() => errorSpy.mock.calls.length > 0);
+  expect(errorSpy).toHaveBeenCalledWith(
+    'Processing could not be retried. Please try again.',
+  );
+  errorSpy.mockRestore();
+  await view.unmount();
+});
+
 it('blocked rows show Malware detected and offer no open, download, or retry', async () => {
   const client = clientWith(async () =>
     pageOf([
@@ -274,7 +365,7 @@ it('blocked rows show Malware detected and offer no open, download, or retry', a
   await view.unmount();
 });
 
-it('the viewer variant drops the upload action and all row menus', async () => {
+it('the viewer variant drops mutation controls but keeps document access actions', async () => {
   const client = clientWith(async () => pageOf([makeDocument(version({}))]));
   const view = await render(
     tree(
@@ -286,9 +377,8 @@ it('the viewer variant drops the upload action and all row menus', async () => {
     el.textContent?.trim(),
   );
   expect(buttons).not.toContain('Upload');
-  expect(
-    view.container.querySelector('button[aria-haspopup="menu"]'),
-  ).toBeNull();
+  const items = await openRowMenu(view);
+  expect(items).toEqual(['Open', 'Download']);
   await view.unmount();
 });
 

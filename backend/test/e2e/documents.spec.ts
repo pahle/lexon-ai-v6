@@ -476,12 +476,15 @@ async function waitForStatus(
   statusText: string | RegExp,
   timeoutMs = 120_000,
 ) {
-  // The data table renders list rows below the mobile breakpoint — no `tr`
-  // elements exist there. Match either form; only one exists per viewport.
+  // The data table keeps one row tree across the breakpoint. In the mobile
+  // presentation the status appears both in the visible mobile card copy and
+  // in the hidden desktop status cell, so assert the visible status copy.
   const row = page.locator('tr, [data-slot="data-mobile-row"]', {
     hasText: fileName,
   });
-  await expect(row.getByText(statusText)).toBeVisible({ timeout: timeoutMs });
+  await expect(row.getByText(statusText).filter({ visible: true })).toBeVisible(
+    { timeout: timeoutMs },
+  );
 }
 
 test.describe.configure({ mode: 'serial' });

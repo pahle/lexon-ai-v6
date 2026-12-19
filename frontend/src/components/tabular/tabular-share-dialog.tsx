@@ -5,6 +5,25 @@ import { UserPlusIcon, XIcon } from 'lucide-react';
 import type { TabularShare } from '@lexon/contracts';
 import type { TabularApi } from '../../lib/tabular-api';
 import { Button } from '../ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog';
+import { Input } from '../ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select';
+import { Spinner } from '../ui/spinner';
+import { ListFailure } from '../states/list-failure';
 
 export interface ShareMember {
   userId: string;
@@ -32,16 +51,27 @@ export function TabularShareDialog({
   const [role, setRole] = useState<'viewer' | 'editor'>('viewer');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void client.listShares(reviewId).then((items) => {
-      if (!cancelled) setShares(items);
-    });
+    setLoadFailed(false);
+    void client
+      .listShares(reviewId)
+      .then((items) => {
+        if (!cancelled) setShares(items);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setShares([]);
+          setLoadFailed(true);
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [client, reviewId]);
+  }, [client, reviewId, reloadKey]);
 
   const shareByEmail = async () => {
     const trimmed = email.trim().toLowerCase();
@@ -65,12 +95,8 @@ export function TabularShareDialog({
         created,
       ]);
       setEmail('');
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The share could not be added.',
-      );
+    } catch {
+      setError('The share could not be added. Try again.');
     } finally {
       setBusy(false);
     }
@@ -82,118 +108,142 @@ export function TabularShareDialog({
       setShares((current) =>
         (current ?? []).filter((entry) => entry.userId !== userId),
       );
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The share could not be removed.',
-      );
+    } catch {
+      setError('The share could not be removed. Try again.');
     }
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tabular-share-title"
-      className="border-border bg-background fixed top-1/2 left-1/2 z-50 flex w-[min(520px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border p-5 shadow-lg"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <button
-        type="button"
-        aria-label="Close share dialog"
-        onClick={onClose}
-        className="hover:bg-muted focus-visible:ring-ring/50 absolute top-3 right-3 inline-flex size-7 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-2"
-      >
-        <XIcon className="size-4" aria-hidden="true" />
-      </button>
-      <h2 id="tabular-share-title" className="text-base font-medium">
-        Share “{reviewName}”
-      </h2>
-      <p className="text-muted-foreground text-sm">
-        Sharing stays inside this organization. Viewers can inspect cells and
-        citations and export XLSX; editors can configure columns and start runs.
-        Cross-organization sharing is not available.
-      </p>
-      <div className="flex items-end gap-2">
-        <div className="flex flex-1 flex-col gap-1">
-          <label className="text-xs font-medium" htmlFor="share-email">
-            Member email
-          </label>
-          <input
-            id="share-email"
-            aria-label="Member email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="colleague@firm.id"
-            className="border-input bg-background focus-visible:ring-ring/50 rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
-          />
-        </div>
-        <select
-          aria-label="Share role"
-          value={role}
-          onChange={(event) =>
-            setRole(event.target.value as 'viewer' | 'editor')
-          }
-          className="border-input bg-background rounded-md border px-2 py-1.5 text-sm"
-        >
-          <option value="viewer">Viewer</option>
-          <option value="editor">Editor</option>
-        </select>
-        <Button size="sm" onClick={() => void shareByEmail()} disabled={busy}>
-          <UserPlusIcon aria-hidden="true" />
-          Share
-        </Button>
-      </div>
-      {error ? (
-        <p role="alert" className="text-destructive text-xs">
-          {error}
-        </p>
-      ) : null}
-      <h3 className="mt-1 text-[13px] font-medium">People</h3>
-      <div className="flex max-h-56 flex-col gap-2 overflow-y-auto">
-        {(shares ?? []).map((share) => (
-          <div key={share.userId} className="flex items-center gap-2 text-sm">
-            <span className="bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-full text-[10px] font-medium">
-              {(share.displayName ?? share.email)
-                .split(' ')
-                .map((part) => part[0] ?? '')
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </span>
-            <span className="min-w-0 flex-1">
-              <b className="block truncate text-[13px]">
-                {share.displayName ?? share.email}
-              </b>
-              <span className="text-muted-foreground block truncate text-xs">
-                {share.email}
-              </span>
-            </span>
-            <span className="text-muted-foreground text-xs">
-              {ROLE_LABEL[share.role as 'viewer' | 'editor'] ?? share.role}
-            </span>
-            <button
-              type="button"
-              aria-label={`Remove ${share.displayName ?? share.email}`}
-              onClick={() => void removeShare(share.userId)}
-              className="hover:bg-muted inline-flex size-6 cursor-pointer items-center justify-center rounded-md"
-            >
-              <XIcon className="size-3.5" aria-hidden="true" />
-            </button>
+      <DialogContent className="md:max-w-[520px]">
+        <DialogHeader>
+          <DialogTitle id="tabular-share-title">
+            Share “{reviewName}”
+          </DialogTitle>
+          <DialogDescription>
+            Sharing stays inside this organization. Viewers can inspect cells
+            and citations and export XLSX; editors can configure columns and
+            start runs. Cross-organization sharing is not available.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-2 md:flex-row md:items-end">
+          <div className="flex flex-1 flex-col gap-1.5">
+            <label className="text-sm font-medium" htmlFor="share-email">
+              Member email
+            </label>
+            <Input
+              id="share-email"
+              aria-label="Member email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="colleague@firm.id"
+            />
           </div>
-        ))}
-        {shares !== null && shares.length === 0 ? (
-          <p className="text-muted-foreground text-xs">
-            Only you can access this review.
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium" id="share-role-label">
+              Role
+            </span>
+            <Select
+              value={role}
+              onValueChange={(value) => setRole(value as 'viewer' | 'editor')}
+            >
+              <SelectTrigger
+                aria-labelledby="share-role-label"
+                className="w-full md:w-28"
+              >
+                <SelectValue>{ROLE_LABEL[role]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="viewer">Viewer</SelectItem>
+                  <SelectItem value="editor">Editor</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button size="sm" onClick={() => void shareByEmail()} disabled={busy}>
+            <UserPlusIcon aria-hidden="true" />
+            Share
+          </Button>
+        </div>
+        {error ? (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
           </p>
         ) : null}
-      </div>
-      <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={onClose}>
-          Done
-        </Button>
-      </div>
-    </div>
+        <h3 className="text-sm font-medium">People</h3>
+        <div className="flex max-h-56 flex-col gap-2 overflow-y-auto">
+          {shares === null && !loadFailed ? (
+            <div className="text-muted-foreground flex h-20 items-center justify-center gap-2 text-sm">
+              <Spinner className="size-3.5" aria-hidden="true" />
+              <span className="sr-only">Loading people…</span>
+            </div>
+          ) : null}
+          {loadFailed ? (
+            <ListFailure
+              thing="people"
+              onRetry={() => {
+                setShares(null);
+                setReloadKey((current) => current + 1);
+              }}
+            />
+          ) : null}
+          {!loadFailed
+            ? (shares ?? []).map((share) => (
+                <div
+                  key={share.userId}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <span className="bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-full text-[10px] font-medium">
+                    {(share.displayName ?? share.email)
+                      .split(' ')
+                      .map((part) => part[0] ?? '')
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-[13px]">
+                      {share.displayName ?? share.email}
+                    </b>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {share.email}
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    {ROLE_LABEL[share.role as 'viewer' | 'editor'] ??
+                      share.role}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${share.displayName ?? share.email}`}
+                    onClick={() => void removeShare(share.userId)}
+                  >
+                    <XIcon className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
+              ))
+            : null}
+          {!loadFailed && shares !== null && shares.length === 0 ? (
+            <p className="text-muted-foreground text-xs">
+              Only you can access this review.
+            </p>
+          ) : null}
+        </div>
+        <DialogFooter className="flex-row justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

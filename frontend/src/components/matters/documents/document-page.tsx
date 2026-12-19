@@ -8,10 +8,12 @@
 
 import { useContext, useEffect, useMemo, useState, type FC } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import Link from 'next/link';
 import { FileQuestionIcon } from 'lucide-react';
 import type { DocumentsApi } from '@/lib/documents-api';
 import { LoadingState } from '@/components/states/page-states';
+import { ListFailure } from '@/components/states/list-failure';
 import { Button } from '@/components/ui/button';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
 import { documentHeaderContent } from './document-header';
@@ -77,6 +79,8 @@ export const DocumentPage: FC<{
   focusEditId?: string;
   loadDocument?: (src: string) => Promise<PdfDocumentHandle>;
   initialPage?: number;
+  /** Inspects an immutable older version instead of the current one. */
+  versionNumber?: number;
   citationAnchor?: {
     readonly page: number;
     readonly bbox: {
@@ -96,6 +100,7 @@ export const DocumentPage: FC<{
   focusEditId,
   loadDocument = loadPdfDocument,
   initialPage,
+  versionNumber,
   citationAnchor,
 }) => {
   const detail = useQuery({
@@ -135,8 +140,22 @@ export const DocumentPage: FC<{
     [client, projectId, documentId],
   );
 
+  const [processingRetryError, setProcessingRetryError] = useState(false);
+
+  const versions = useQuery({
+    queryKey: ['documents', projectId, documentId, 'versions'],
+    queryFn: () => client.versions(projectId, documentId),
+    enabled: detail.isSuccess && versionNumber !== undefined,
+    retry: false,
+  });
   const document = detail.data;
   const current = document?.currentVersion ?? null;
+  const inspected =
+    versionNumber === undefined
+      ? current
+      : (versions.data?.items.find(
+          (version) => version.versionNumber === versionNumber,
+        ) ?? null);
   const access = matter?.access ?? 'viewer';
   const canMutate = access !== 'viewer';
 
@@ -177,26 +196,45 @@ export const DocumentPage: FC<{
   ]);
 
   if (detail.isError) {
+    const status =
+      typeof detail.error === 'object' &&
+      detail.error !== null &&
+      'status' in detail.error &&
+      typeof detail.error.status === 'number'
+        ? detail.error.status
+        : undefined;
+    if (status === 403 || status === 404)
+      return (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+          <span className="bg-muted text-muted-foreground flex size-14 items-center justify-center rounded-[14px]">
+            <FileQuestionIcon className="size-6" aria-hidden />
+          </span>
+          <h1 className="font-serif text-[32px] font-normal">
+            Document not found
+          </h1>
+          <p className="text-muted-foreground max-w-md text-[15px] leading-[1.55]">
+            This document was deleted, or you do not have access to it. Ask the
+            matter owner if you expected to see it.
+          </p>
+          <Button
+            size="lg"
+            className="mt-3"
+            nativeButton={false}
+            render={<Link href={`/matters/${projectId}`} />}
+          >
+            Back to the matter
+          </Button>
+        </div>
+      );
+    // A network or server failure is never evidence of absence: it stays a
+    // retryable load failure, per the honesty rule in PRODUCT.md.
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-        <span className="bg-muted text-muted-foreground flex size-14 items-center justify-center rounded-[14px]">
-          <FileQuestionIcon className="size-6" aria-hidden />
-        </span>
-        <h1 className="font-serif text-[32px] font-normal">
-          Document not found
-        </h1>
-        <p className="text-muted-foreground max-w-md text-[15px] leading-[1.55]">
-          This document was deleted, or you do not have access to it. Ask the
-          matter owner if you expected to see it.
-        </p>
-        <Button
-          size="lg"
-          className="mt-3"
-          nativeButton={false}
-          render={<Link href={`/matters/${projectId}`} />}
-        >
-          Back to the matter
-        </Button>
+      <div className="flex flex-1 items-center justify-center px-6 py-16">
+        <ListFailure
+          thing="the document"
+          onRetry={() => void detail.refetch()}
+          className="w-full max-w-xl"
+        />
       </div>
     );
   }
@@ -204,29 +242,44 @@ export const DocumentPage: FC<{
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {current !== null &&
-        current.status === 'ready' &&
+      {versionNumber !== undefined && versions.isError ? (
+        <div className="flex flex-1 items-center justify-center px-6 py-16">
+          <ListFailure
+            thing="the versions"
+            onRetry={() => void versions.refetch()}
+            className="w-full max-w-xl"
+          />
+        </div>
+      ) : null}
+      {versionNumber !== undefined && versions.data && inspected === null ? (
+        <p className="text-muted-foreground border-border bg-background m-4 rounded-[12px] border px-6 py-10 text-center text-sm">
+          Version {versionNumber} is not available.
+        </p>
+      ) : null}
+      {inspected !== null &&
+        inspected.status === 'ready' &&
         (() => {
-          const isPdf = current.mediaType === 'application/pdf';
+          const isPdf = inspected.mediaType === 'application/pdf';
           const isWord =
-            current.mediaType ===
+            inspected.mediaType ===
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
-            current.mediaType === 'application/msword';
+            inspected.mediaType === 'application/msword';
           const isImage =
-            current.mediaType === 'image/png' ||
-            current.mediaType === 'image/jpeg' ||
-            current.mediaType === 'image/tiff';
-          if (
-            current.mediaType ===
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-          ) {
+            inspected.mediaType === 'image/png' ||
+            inspected.mediaType === 'image/jpeg' ||
+            inspected.mediaType === 'image/tiff';
+          const canonicalDocxEditor =
+            inspected.mediaType ===
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document' &&
+            inspected.id === current?.id;
+          if (canonicalDocxEditor) {
             return (
               <DocxEditorShell
-                key={current.id}
+                key={inspected.id}
                 client={editorClient}
                 author={authorName ?? userId ?? 'Lexon user'}
                 userId={userId ?? ''}
-                initialVersionNumber={current.versionNumber}
+                initialVersionNumber={inspected.versionNumber}
                 {...(focusEditId ? { focusEditId } : {})}
                 onVersions={() =>
                   router.push(
@@ -238,13 +291,13 @@ export const DocumentPage: FC<{
               />
             );
           }
-          if (current.mediaType === 'application/msword') {
+          if (isWord) {
             const downloadUrl = client.downloadUrl(
               projectId,
               documentId,
-              current.versionNumber,
+              inspected.versionNumber,
             );
-            if (current.previewState === 'preparing')
+            if (inspected.previewState === 'preparing')
               return (
                 <PreviewPreparing
                   projectId={projectId}
@@ -252,7 +305,7 @@ export const DocumentPage: FC<{
                   downloadUrl={downloadUrl}
                 />
               );
-            if (current.previewState === 'unavailable')
+            if (inspected.previewState === 'unavailable')
               return (
                 <PreviewUnavailable
                   projectId={projectId}
@@ -262,8 +315,13 @@ export const DocumentPage: FC<{
                     ? {
                         onRetry: () => {
                           void client
-                            .retryPreview(projectId, documentId, current.id)
-                            .then(() => detail.refetch());
+                            .retryPreview(projectId, documentId, inspected.id)
+                            .then(() => detail.refetch())
+                            .catch(() =>
+                              toast.error(
+                                'The preview could not be restarted. Please try again.',
+                              ),
+                            );
                         },
                       }
                     : {})}
@@ -275,34 +333,62 @@ export const DocumentPage: FC<{
           // and image content views through the server-resolved rendition;
           // plain PDFs open the original. Downloads never use this lane —
           // they are always the original.
-          const source = current.ocrArtifactAvailable
+          const source = inspected.ocrArtifactAvailable
             ? ('ocr' as const)
             : isPdf
               ? undefined
               : ('rendition' as const);
-          if (!isPdf && !isWord && !isImage) return null;
+          if (!isPdf && !isWord && !isImage)
+            return (
+              <div className="border-border bg-background m-4 flex flex-col items-center gap-3 rounded-[12px] border px-6 py-10 text-center">
+                <p className="text-muted-foreground text-sm">
+                  A preview is not available for this file type. Download the
+                  original file to inspect it.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={client.downloadUrl(
+                        projectId,
+                        documentId,
+                        inspected.versionNumber,
+                      )}
+                    />
+                  }
+                >
+                  Download
+                </Button>
+              </div>
+            );
           // The r20 notices. running carries page progress; failed and
           // over-limit pages compose the not-read copy; low-confidence pages
           // name themselves. The legacy low-text notice only renders for
           // versions OCR has never reached (not_needed).
           const notices = [];
-          if (current.ocrState === 'running' && current.ocrPagesTotal !== null)
+          if (
+            inspected.ocrState === 'running' &&
+            inspected.ocrPagesTotal !== null
+          )
             notices.push({
               kind: 'running' as const,
-              done: current.ocrPagesDone ?? 0,
-              total: current.ocrPagesTotal,
+              done: inspected.ocrPagesDone ?? 0,
+              total: inspected.ocrPagesTotal,
             });
-          const overLimit = current.ocrPageLimitTotal ?? 0;
+          const overLimit = inspected.ocrPageLimitTotal ?? 0;
           const failedPages =
-            current.ocrState === 'failed'
+            inspected.ocrState === 'failed'
               ? Math.max(
                   0,
-                  (current.ocrPagesTotal ?? 0) - (current.ocrPagesDone ?? 0),
+                  (inspected.ocrPagesTotal ?? 0) -
+                    (inspected.ocrPagesDone ?? 0),
                 )
               : 0;
           if (
-            (current.ocrState === 'failed' ||
-              current.ocrState === 'done_partial') &&
+            (inspected.ocrState === 'failed' ||
+              inspected.ocrState === 'done_partial') &&
             failedPages + overLimit > 0
           )
             notices.push({
@@ -311,34 +397,41 @@ export const DocumentPage: FC<{
               overLimitPages: overLimit,
             });
           if (
-            (current.ocrState === 'done' ||
-              current.ocrState === 'done_partial') &&
-            current.ocrLowConfidencePages.length > 0
+            (inspected.ocrState === 'done' ||
+              inspected.ocrState === 'done_partial') &&
+            inspected.ocrLowConfidencePages.length > 0
           )
             notices.push({
               kind: 'lowconf' as const,
-              pages: current.ocrLowConfidencePages,
+              pages: inspected.ocrLowConfidencePages,
             });
           return (
             <PdfViewerLoader
               src={client.contentUrl(
                 projectId,
                 documentId,
-                current.versionNumber,
+                inspected.versionNumber,
                 source,
               )}
               lowTextPages={
-                current.ocrState === 'not_needed' ? current.lowTextPages : []
+                inspected.ocrState === 'not_needed'
+                  ? inspected.lowTextPages
+                  : []
               }
               ocrNotice={notices}
               renditionNotice={source === 'rendition'}
-              singleImage={isImage && (current.pageCount ?? 1) === 1}
-              {...(canMutate && current.ocrState === 'failed'
+              singleImage={isImage && (inspected.pageCount ?? 1) === 1}
+              {...(canMutate && inspected.ocrState === 'failed'
                 ? {
                     onRetryOcr: () => {
                       void client
-                        .retryOcr(projectId, documentId, current.id)
-                        .then(() => detail.refetch());
+                        .retryOcr(projectId, documentId, inspected.id)
+                        .then(() => detail.refetch())
+                        .catch(() =>
+                          toast.error(
+                            'OCR could not be restarted. Please try again.',
+                          ),
+                        );
                     },
                   }
                 : {})}
@@ -348,12 +441,45 @@ export const DocumentPage: FC<{
             />
           );
         })()}
-      {current !== null && current.status !== 'ready' && (
-        <p className="text-muted-foreground border-border bg-background rounded-[12px] border px-6 py-10 text-center text-sm">
-          {current.status === 'blocked'
-            ? 'This file was blocked by the malware scan and cannot be viewed.'
-            : 'This version is still processing — the preview appears when it is ready.'}
-        </p>
+      {inspected !== null && inspected.status !== 'ready' && (
+        <div className="text-muted-foreground border-border bg-background m-4 rounded-[12px] border px-6 py-10 text-center text-sm">
+          {inspected.status === 'blocked' ? (
+            'This file was blocked by the malware scan and cannot be viewed.'
+          ) : inspected.status === 'failed' ? (
+            <div className="flex flex-col items-center gap-3">
+              <p>
+                This version could not be processed
+                {inspected.reasonCode
+                  ? ` — ${inspected.reasonCode.replaceAll('_', ' ')}`
+                  : ''}
+                . The original file is unchanged.
+              </p>
+              {canMutate ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setProcessingRetryError(false);
+                    void client
+                      .retry(projectId, documentId, {})
+                      .then(() => detail.refetch())
+                      .catch(() => setProcessingRetryError(true));
+                  }}
+                >
+                  Retry
+                </Button>
+              ) : null}
+              {processingRetryError ? (
+                <p role="alert" className="text-destructive text-xs">
+                  Processing could not be restarted. Please try again.
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            'This version is still processing — the preview appears when it is ready.'
+          )}
+        </div>
       )}
       {actionDialogs.dialogs}
     </div>
@@ -393,9 +519,12 @@ const PdfViewerLoader: FC<{
 }) => {
   const [handle, setHandle] = useState<PdfDocumentHandle | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     let loaded: PdfDocumentHandle | null = null;
+    setFailed(false);
+    setHandle(null);
     void (async () => {
       try {
         loaded = await loadDocument(src);
@@ -412,12 +541,20 @@ const PdfViewerLoader: FC<{
       cancelled = true;
       if (loaded) void loaded.destroy();
     };
-  }, [src, loadDocument]);
+  }, [src, loadDocument, attempt]);
   if (failed)
     return (
-      <p className="text-muted-foreground border-border bg-background rounded-[12px] border px-6 py-10 text-center text-sm">
-        The preview could not be loaded — download the file instead.
-      </p>
+      <div className="text-muted-foreground border-border bg-background m-4 flex flex-col items-center gap-3 rounded-[12px] border px-6 py-10 text-center text-sm">
+        <p>The preview could not be loaded. You can try again.</p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setAttempt((count) => count + 1)}
+        >
+          Try again
+        </Button>
+      </div>
     );
   if (!handle) return <LoadingState message="Preparing the preview…" />;
   return (

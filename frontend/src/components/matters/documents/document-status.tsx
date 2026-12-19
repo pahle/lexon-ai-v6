@@ -4,6 +4,7 @@
 // failed rows name the reason with an inline Retry; blocked rows show the
 // shield with "Malware detected". Structure per r19 `.docst`/`.docsub`.
 import type { FC, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   CheckIcon,
   CircleAlertIcon,
@@ -56,6 +57,24 @@ const cell =
   'inline-flex flex-wrap items-center gap-1.5 text-[13px] leading-[1.3]';
 const sub = 'text-muted-foreground basis-full text-xs';
 
+const InlineActionButton: FC<{
+  onClick: () => void;
+  children: ReactNode;
+}> = ({ onClick, children }) => (
+  <Button
+    type="button"
+    variant="link"
+    size="sm"
+    className="h-auto min-h-5 px-0 text-xs font-medium"
+    onClick={(event) => {
+      event.stopPropagation();
+      onClick();
+    }}
+  >
+    {children}
+  </Button>
+);
+
 export const DocumentStatus: FC<{
   status: DocumentVersionStatus;
   stage: DocumentStage | null;
@@ -67,7 +86,7 @@ export const DocumentStatus: FC<{
 }> = ({ status, stage, reasonCode, note, onRetry }) => {
   if (status === 'ready')
     return (
-      <span className={`${cell} text-green-700 dark:text-green-500`}>
+      <span className={`${cell} text-lexon-success`}>
         <CheckIcon className="size-3.5" aria-hidden />
         Ready
         {note !== undefined && <span className={sub}>{note}</span>}
@@ -91,16 +110,7 @@ export const DocumentStatus: FC<{
           {onRetry !== undefined && (
             <>
               {' · '}
-              <button
-                type="button"
-                className="text-foreground underline underline-offset-2"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onRetry();
-                }}
-              >
-                Retry
-              </button>
+              <InlineActionButton onClick={onRetry}>Retry</InlineActionButton>
             </>
           )}
         </span>
@@ -191,16 +201,9 @@ export function enrichmentStatus({
         {canMutate && onRetryOcr ? (
           <>
             {' · '}
-            <button
-              type="button"
-              className="text-foreground underline underline-offset-2"
-              onClick={(event) => {
-                event.stopPropagation();
-                onRetryOcr();
-              }}
-            >
+            <InlineActionButton onClick={onRetryOcr}>
               Retry OCR
-            </button>
+            </InlineActionButton>
           </>
         ) : null}
       </>,
@@ -239,16 +242,9 @@ export function enrichmentStatus({
         {canMutate && onRetryPreview ? (
           <>
             {' · '}
-            <button
-              type="button"
-              className="text-foreground underline underline-offset-2"
-              onClick={(event) => {
-                event.stopPropagation();
-                onRetryPreview();
-              }}
-            >
+            <InlineActionButton onClick={onRetryPreview}>
               Retry preview
-            </button>
+            </InlineActionButton>
           </>
         ) : null}
       </>,

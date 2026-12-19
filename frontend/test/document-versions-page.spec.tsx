@@ -142,25 +142,28 @@ it('renders the versions table as the main content with the current version tagg
     (view.container.textContent ?? '').includes('Uploaded by'),
   );
   // v2 is the current version — the tag sits on its row, never on v1.
-  expect(view.container.textContent).toContain('current');
+  expect(view.container.textContent).toContain('Current');
   const v2row = [...view.container.querySelectorAll('tr')].find((el) =>
     el.textContent?.includes('v2'),
   );
-  expect(v2row?.textContent).toContain('current');
+  expect(v2row?.textContent).toContain('Current');
   const v1row = [...view.container.querySelectorAll('tr')].find(
     (el) => el.textContent?.includes('v1') && !el.textContent?.includes('v2'),
   );
-  expect(v1row?.textContent ?? '').not.toContain('current');
+  expect(v1row?.textContent ?? '').not.toContain('Current');
   // The r19 count footer.
   expect(view.container.textContent).toContain('2 versions');
   await view.unmount();
 });
 
 it('deleted or inaccessible documents land on the not-found panel', async () => {
-  const client = clientWith(new Error('not found'), {
-    items: [],
-    pageInfo: { nextCursor: null },
-  });
+  const client = clientWith(
+    Object.assign(new Error('not found'), { status: 404 }),
+    {
+      items: [],
+      pageInfo: { nextCursor: null },
+    },
+  );
   const view = await render(
     tree(
       <DocumentVersionsPage
@@ -421,4 +424,164 @@ it('viewers cannot manage versions and the sole remaining version has no delete 
     'deletion never removes the last version',
   );
   await ownerView.unmount();
+});
+
+it('a versions-list failure renders a retryable load failure, never endless loading', async () => {
+  const v1 = version({});
+  const client = clientWith(detail(v1), {
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
+  vi.mocked(client.versions).mockRejectedValueOnce(new Error('offline'));
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'Matter', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    /could not load the versions/i.test(view.container.textContent ?? ''),
+  );
+  expect(view.container.textContent).not.toContain('Preparing the versions');
+  vi.mocked(client.versions).mockResolvedValue({
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
+  const retry = [...view.container.querySelectorAll('button')].find((el) =>
+    /try again/i.test(el.textContent ?? ''),
+  )!;
+  await act(async () => retry.click());
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await view.unmount();
+});
+
+it('a ready prior version carries an Open action before any destructive action', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  });
+  const v2 = version({
+    versionNumber: 2,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  });
+  const client = clientWith(detail(v2), {
+    items: [v2, v1],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'Matter', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await openVersionRowMenu(view, 1);
+  expect(menuItem('Open')).toBeTruthy();
+  await view.unmount();
+});
+
+it('version rows include time, use sentence capitalization, and clarify immutable original filenames', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    createdAt: '2026-12-01T09:24:00.000Z',
+    originalFileName: 'contract-v1.pdf',
+  });
+  const v2 = version({
+    versionNumber: 2,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    createdAt: '2026-12-01T15:05:00.000Z',
+  });
+  const client = clientWith(detail(v2), {
+    items: [v2, v1],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'PT Sinar Abadi', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  const row = [...view.container.querySelectorAll('tr')].find((el) =>
+    el.textContent?.includes('v1'),
+  )!;
+  expect(row.textContent).toMatch(/\d{1,2}:\d{2}/);
+  expect(view.container.textContent).toContain('Current');
+  expect(view.container.textContent).not.toContain('current');
+  await openVersionRowMenu(view, 1);
+  await act(async () => menuItem('Rename').click());
+  await settleUntil(
+    () => document.body.textContent?.includes('Rename version 1') === true,
+  );
+  expect(document.body.textContent).toContain(
+    'This changes the original file name recorded for this version',
+  );
+  await view.unmount();
+});
+
+it('blank version names disable the rename submit action', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    originalFileName: 'contract-v1.pdf',
+  });
+  const client = clientWith(detail(v1), {
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'PT Sinar Abadi', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await openVersionRowMenu(view, 1);
+  await act(async () => menuItem('Rename').click());
+  await settleUntil(
+    () => document.body.textContent?.includes('Rename version 1') === true,
+  );
+  const input = document.body.querySelector<HTMLInputElement>(
+    '#version-rename-input',
+  )!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, '   ');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const submit = button('Rename version') as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  expect(client.renameEditorVersion).not.toHaveBeenCalled();
+  await view.unmount();
 });

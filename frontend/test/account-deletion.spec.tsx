@@ -66,7 +66,8 @@ test('account deletion requires typing DELETE and posts the irreversible confirm
     '[data-slot="alert-dialog-action"]',
   ) as HTMLButtonElement;
   expect(confirm.disabled).toBe(true);
-  const input = dialog.querySelector('input')!;
+  const input = dialog.querySelector('input[data-slot="input"]')!;
+  expect(input.className).toContain('h-8');
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,

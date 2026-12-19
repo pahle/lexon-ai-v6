@@ -55,8 +55,8 @@ it('opens the citation page and paints the r22 flash highlight from the anchor b
   expect(highlight.style.left).toBe('100px');
   expect(highlight.style.width).toBe('220px');
   expect(highlight.style.height).toBe('24px');
-  expect(highlight.className).toContain('animate-');
-  expect(highlight.className).toContain('shadow');
+  expect(highlight.className).toContain('lexon-citeflash');
+  expect(highlight.className).toContain('motion-reduce:animate-none');
   await view.unmount();
 });
 
@@ -79,9 +79,12 @@ it('keeps the cited passage legible while flashing only the prototype ring', asy
   ) as HTMLElement;
 
   // The canvas is a bitmap, so the highlight remains an overlay. Multiply
-  // makes the constant tint act like a transparent highlighter on the white
-  // paper: white becomes the pink tint while black glyphs stay black.
-  expect(highlight.className).toContain('bg-[#F7E6E8]');
+  // makes the tokenized constant tint act like a transparent highlighter on
+  // the white paper: white becomes the pink tint while black glyphs stay
+  // black. The primary token is stable across themes because the paper is
+  // white in both themes.
+  expect(highlight.className).toContain('bg-primary/10');
+  expect(highlight.className).not.toContain('#F7E6E8');
   expect(highlight.className).toContain('mix-blend-multiply');
 
   const keyframes = bracedBlock(
@@ -89,19 +92,20 @@ it('keeps the cited passage legible while flashing only the prototype ring', asy
     /@keyframes\s+lexon-citeflash\s*\{/,
   );
   expect(keyframes).not.toMatch(/\bopacity\s*:/);
+  expect(keyframes).not.toContain('rgba(179');
   expect(keyframes).toMatch(
-    /0%,\s*55%\s*\{[^}]*box-shadow:\s*0 0 0 3\.5px rgba\(\s*179\s*,\s*32\s*,\s*42\s*,\s*0?\.8\s*\)/,
+    /0%,\s*55%\s*\{[^}]*box-shadow:\s*0 0 0 3\.5px color-mix\(in srgb, var\(--primary\) 80%, transparent\)/,
   );
   expect(keyframes).toMatch(
-    /100%\s*\{[^}]*box-shadow:\s*0 0 0 1\.5px rgba\(\s*179\s*,\s*32\s*,\s*42\s*,\s*0?\.45\s*\)/,
+    /100%\s*\{[^}]*box-shadow:\s*0 0 0 1\.5px color-mix\(in srgb, var\(--primary\) 45%, transparent\)/,
   );
 
   // After the animation finishes with the default fill mode, the element
   // returns to this same settled ring rather than fading or disappearing.
-  expect(highlight.className).toContain(
-    'shadow-[0_0_0_1.5px_rgba(179,32,42,.45)]',
-  );
   const flashRule = bracedBlock(globalsCss, /\.lexon-citeflash\s*\{/);
+  expect(flashRule).toContain(
+    'box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent);',
+  );
   expect(flashRule).toContain('animation: lexon-citeflash 1.2s ease-out 3;');
   await view.unmount();
 });

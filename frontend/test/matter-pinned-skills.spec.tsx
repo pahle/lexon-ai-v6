@@ -128,7 +128,7 @@ it('renders approved pinned-skills copy, count, names and scopes, and unpins a r
     ),
   );
   await settleUntil(() =>
-    view.container.textContent!.includes('uu-pdp-compliance'),
+    view.container.textContent!.includes('Uu pdp compliance'),
   );
   const heading = Array.from(view.container.querySelectorAll('h2')).find(
     (node) => node.textContent?.includes('Pinned skills'),
@@ -141,7 +141,7 @@ it('renders approved pinned-skills copy, count, names and scopes, and unpins a r
   expect(view.container.textContent).toContain('1 / 8');
   expect(view.container.textContent).toContain('Built-in');
   await click(
-    view.container.querySelector('[aria-label="Unpin uu-pdp-compliance"]')!,
+    view.container.querySelector('[aria-label="Unpin Uu pdp compliance"]')!,
   );
   await settleUntil(() => vi.mocked(client.unpin).mock.calls.length === 1);
   expect(client.unpin).toHaveBeenCalledWith(projectId, pdp.key);
@@ -166,7 +166,7 @@ it('pins an accessible enabled skill and hides mutation controls for viewers', a
     'lease',
   );
   await settleUntil(() =>
-    view.container.textContent!.includes('lease-termination-firm'),
+    view.container.textContent!.includes('Lease termination firm'),
   );
   await click(view.container.querySelector('[data-pin-option]')!);
   await click(
@@ -188,13 +188,13 @@ it('pins an accessible enabled skill and hides mutation controls for viewers', a
     ),
   );
   await settleUntil(() =>
-    readonly.container.textContent!.includes('uu-pdp-compliance'),
+    readonly.container.textContent!.includes('Uu pdp compliance'),
   );
   expect(
     readonly.container.querySelector('input[aria-label="Pin a skill"]'),
   ).toBeNull();
   expect(
-    readonly.container.querySelector('[aria-label="Unpin uu-pdp-compliance"]'),
+    readonly.container.querySelector('[aria-label="Unpin Uu pdp compliance"]'),
   ).toBeNull();
   await readonly.unmount();
 });

@@ -110,13 +110,20 @@ test('F18 organization deletion requires exact typed confirmation and starts asy
     .click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText('Backup residue becomes unreadable');
+  await expect(confirm).toContainText(
+    'backup copies expire under the documented retention window',
+  );
   const action = confirm.getByRole('button', { name: 'Delete organization' });
   await expect(action).toBeDisabled();
-  await confirm.locator('input[type="checkbox"]').check();
-  await confirm.locator('input').first().fill(`wrong-${name}`);
+  await confirm
+    .getByRole('checkbox', { name: 'I understand this cannot be undone.' })
+    .click();
+  const confirmation = confirm.getByRole('textbox', {
+    name: `Type ${name} to confirm`,
+  });
+  await confirmation.fill(`wrong-${name}`);
   await expect(action).toBeDisabled();
-  await confirm.locator('input').first().fill(name);
+  await confirmation.fill(name);
   await expect(action).toBeEnabled();
   const requested = page.waitForResponse(
     (response) =>
@@ -126,7 +133,7 @@ test('F18 organization deletion requires exact typed confirmation and starts asy
   );
   await action.click();
   expect((await requested).status()).toBe(201);
-  await expect(confirm.getByText('Verifying crypto-shredding…')).toBeVisible();
+  await expect(confirm.getByText('Deleting organization data…')).toBeVisible();
 });
 
 test('F18 personal export completes asynchronously and downloads an authenticated ZIP', async ({

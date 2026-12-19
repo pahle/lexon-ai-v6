@@ -11,6 +11,7 @@ import { SessionBoundary } from '../auth/session-boundary';
 import { Button } from '../ui/button';
 import { ErrorState } from '../states/page-states';
 import { ListFailure } from '../states/list-failure';
+import { authLinkClass } from '../auth/auth-parts';
 export const identityApi = createIdentityClient({ baseUrl: '/api' });
 export function identityMessage(error: unknown): string {
   return error instanceof IdentityClientError && error.code === 'ORG_SLUG_TAKEN'
@@ -43,11 +44,18 @@ export function QueryFailure({
           className="flex flex-wrap gap-2 px-6 pb-6"
           aria-label="Access options"
         >
-          <a href="/two-factor?returnTo=%2Fworkspace%3Fsettings%3Dsecurity">
+          <a
+            className={authLinkClass}
+            href="/two-factor?returnTo=%2Fworkspace%3Fsettings%3Dsecurity"
+          >
             Verify your sign-in
           </a>
-          <a href="/workspace?settings=security">Account security</a>
-          <a href="/workspace">Return to workspace</a>
+          <a className={authLinkClass} href="/workspace?settings=security">
+            Account security
+          </a>
+          <a className={authLinkClass} href="/workspace">
+            Return to workspace
+          </a>
         </nav>
       </>
     );
