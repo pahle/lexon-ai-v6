@@ -260,6 +260,25 @@ describe('extractDocxContent', () => {
     ]);
   });
 
+  it('walks block-level content controls in document order', () => {
+    const result = extractDocxContent(
+      docxWithBody(
+        paragraph('Before control') +
+          `<w:sdt><w:sdtContent>${paragraph('Controlled text')}${table([
+            ['Controlled', 'Table'],
+          ])}</w:sdtContent></w:sdt>` +
+          paragraph('After control'),
+      ),
+    );
+
+    expect(result.paragraphs.map((entry) => entry.text)).toEqual([
+      'Before control',
+      'Controlled text',
+      'Controlled\tTable',
+      'After control',
+    ]);
+  });
+
   it('does not expand internal XML entities in extracted text', () => {
     const result = extractDocxContent(
       docxWithBody(

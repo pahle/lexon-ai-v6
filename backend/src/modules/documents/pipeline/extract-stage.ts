@@ -420,6 +420,19 @@ function paragraphHints(element: OrderedXmlElement): {
   return hints;
 }
 
+const BLOCK_CONTAINERS = new Set(['sdt', 'sdtContent', 'customXml', 'ins']);
+
+function walkBlocks(
+  element: OrderedXmlElement,
+  visit: (tag: 'p' | 'tbl', block: OrderedXmlElement) => void,
+): void {
+  for (const child of orderedChildren(element)) {
+    const tag = orderedTag(child);
+    if (tag === 'p' || tag === 'tbl') visit(tag, child);
+    else if (tag && BLOCK_CONTAINERS.has(tag)) walkBlocks(child, visit);
+  }
+}
+
 function tableRows(element: OrderedXmlElement): string[] {
   const rows: string[] = [];
   for (const row of orderedChildren(element)) {
@@ -428,19 +441,18 @@ function tableRows(element: OrderedXmlElement): string[] {
     for (const cell of orderedChildren(row)) {
       if (orderedTag(cell) !== 'tc') continue;
       const parts: string[] = [];
-      for (const block of orderedChildren(cell)) {
-        const tag = orderedTag(block);
+      walkBlocks(cell, (tag, block) => {
         if (tag === 'p') {
           const text = inlineText(block);
           if (text.trim().length > 0) parts.push(text);
-        } else if (tag === 'tbl') {
+        } else {
           const nested = tableRows(block)
             .map((text) => text.replaceAll('\t', ' '))
             .filter((text) => text.trim().length > 0)
             .join(' ');
           if (nested.length > 0) parts.push(nested);
         }
-      }
+      });
       cells.push(parts.join(' '));
     }
     rows.push(cells.join('\t'));
@@ -492,13 +504,12 @@ export function extractDocxContent(bytes: Uint8Array): DocxExtraction {
     // that span paragraphs — chunk text joins with the same separator.
     offset += text.length + 1;
   };
-  for (const block of orderedChildren(body)) {
-    const tag = orderedTag(block);
+  walkBlocks(body, (tag, block) => {
     if (tag === 'p') pushUnit(inlineText(block), paragraphHints(block));
-    else if (tag === 'tbl') {
+    else {
       for (const row of tableRows(block)) pushUnit(row, { numbered: false });
     }
-  }
+  });
   return { paragraphs };
 }
 
