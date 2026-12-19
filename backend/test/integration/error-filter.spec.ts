@@ -129,7 +129,7 @@ test('a conditional chat 304 has no second framework or error-filter write', asy
 
     const projectCreated = await fetch(`${origin}/api/projects`, {
       method: 'POST',
-      headers,
+      headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({ name: 'headers-sent matter' }),
     });
     expect(projectCreated.status).toBe(201);
