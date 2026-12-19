@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useWorkspace } from '../shell/workspace-provider';
 import {
   Dialog,
@@ -33,7 +33,7 @@ import { createMemoryClient } from '@/lib/memory-api';
 import { createChatClient } from '@/lib/chat-client';
 import { MemorySettings } from './memory-settings';
 import { FeaturesSettings } from './features-settings';
-import { createFeaturesClient } from '@/lib/features-api';
+import { createFeaturesClient, type FeatureState } from '@/lib/features-api';
 import { UsageSettings } from './usage-settings';
 import { ActivitySettings, OrganizationAuditSettings } from './audit-settings';
 import { PersonalExportSettings } from './personal-export-settings';
@@ -113,19 +113,35 @@ export function SettingsDialog(): React.ReactElement | null {
     () => createFeaturesClient({ baseUrl: '/api' }),
     [],
   );
-  const webResearch = useQuery({
-    queryKey: [
-      'tenant',
-      identity?.organization.id,
-      'features',
-      'web-research',
-    ],
-    queryFn: () => featuresClient.webResearch(),
-    enabled: section !== null && canShowSection,
-    staleTime: 60_000,
-  });
-  const webResearchAvailable = webResearch.data?.available === true;
-  const webResearchUnavailable = webResearch.data?.available === false;
+  const [webResearchState, setWebResearchState] =
+    useState<FeatureState | null>(null);
+  const settingsOpen = section !== null;
+  useEffect(() => {
+    if (!settingsOpen || !canShowSection) {
+      setWebResearchState(null);
+      return;
+    }
+    let cancelled = false;
+    featuresClient
+      .webResearch()
+      .then((loaded) => {
+        if (!cancelled) setWebResearchState(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setWebResearchState(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    canShowSection,
+    featuresClient,
+    identity?.organization.id,
+    identity?.user.id,
+    settingsOpen,
+  ]);
+  const webResearchAvailable = webResearchState?.available === true;
+  const webResearchUnavailable = webResearchState?.available === false;
   const memoryClient = useMemo(
     () => createMemoryClient({ baseUrl: '/api' }),
     [],

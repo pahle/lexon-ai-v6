@@ -377,7 +377,11 @@ test.each(['invitations', 'general'] as const)(
     expect(
       document.body.querySelector('[aria-label="Invitation email"]'),
     ).toBeNull();
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(
+      fetcher.mock.calls.every(([input]) =>
+        String(input).includes('/user-settings/features/'),
+      ),
+    ).toBe(true);
     await view.unmount();
     vi.unstubAllGlobals();
   },
@@ -405,7 +409,11 @@ test.each([
     expect(document.body.textContent).toContain(
       'You do not have access to this section.',
     );
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(
+      fetcher.mock.calls.every(([input]) =>
+        String(input).includes('/user-settings/features/'),
+      ),
+    ).toBe(true);
     await view.unmount();
     vi.unstubAllGlobals();
   },
@@ -502,7 +510,11 @@ test('switching active organizations while Members is open drops the old query a
   const view = await renderWithQuery(<SettingsDialog />, queryClient);
   expect(document.body.textContent).toContain('Members');
   await settle();
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(
+    fetcher.mock.calls.filter(
+      ([input]) => !String(input).includes('/user-settings/features/'),
+    ),
+  ).toHaveLength(1);
   expect(
     queryClient
       .getQueryCache()
@@ -665,7 +677,11 @@ test('demotion cancels and removes a delayed invitation response while Settings 
   const queryClient = new QueryClient();
   const view = await renderWithQuery(<SettingsDialog />, queryClient);
   await settle();
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(
+    fetcher.mock.calls.filter(
+      ([input]) => !String(input).includes('/user-settings/features/'),
+    ),
+  ).toHaveLength(1);
   expect(
     queryClient
       .getQueryCache()

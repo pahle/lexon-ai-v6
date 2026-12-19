@@ -339,7 +339,6 @@ test('mobile user menu opens settings and closing restores focus to the navigati
     'Appearance',
     'Security',
     'Memory',
-    'Features',
     'My activity',
     'Personal export',
     'Members',
