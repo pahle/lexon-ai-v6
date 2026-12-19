@@ -9,6 +9,8 @@ import {
   type ErrorCategory,
   type ErrorRegistryEntry,
 } from '@lexon/contracts';
+import { reportUnexpectedFailure } from '../sentry-client';
+import { supportDestination } from '../support-config';
 
 export type ErrorContext = 'page' | 'list' | 'inline' | 'action' | 'route';
 export type ProductArea =
@@ -47,6 +49,8 @@ export interface PresentedSupport {
   readonly label: string;
   readonly reference: string;
   readonly href?: string | undefined;
+  readonly copyValue?: string | undefined;
+  readonly area?: ProductArea | undefined;
 }
 export interface PresentedError {
   readonly category: ErrorCategory;
@@ -251,6 +255,27 @@ function bodyFor(
   return base;
 }
 
+function supportFor(
+  input: PresentErrorInput,
+  failure: ApiFailure,
+  category: ErrorCategory,
+): PresentedSupport | undefined {
+  const repeated =
+    (category === 'unavailable' || category === 'unexpected') &&
+    (input.attempt ?? 1) >= 2;
+  const unexpectedAction =
+    category === 'unexpected' && input.context === 'action';
+  if ((!repeated && !unexpectedAction) || !failure.requestId) return undefined;
+  const destination = supportDestination();
+  return {
+    label: destination.label,
+    reference: failure.requestId.slice(0, 8).toUpperCase(),
+    copyValue: failure.requestId,
+    href: destination.href,
+    area: input.area,
+  };
+}
+
 export function presentError(input: PresentErrorInput): PresentedError {
   const failure = toApiFailure(input.error);
   const category = categoryOf(failure);
@@ -258,12 +283,22 @@ export function presentError(input: PresentErrorInput): PresentedError {
     ? undefined
     : registryEntry(failure.code);
   const actionKind = registered?.action ?? CATEGORY_DEFAULT_ACTION[category];
+  if (category === 'unexpected')
+    reportUnexpectedFailure({
+      error: input.error,
+      code: failure.code,
+      status: failure.status,
+      requestId: failure.requestId,
+      area: input.area,
+      operation: input.operation ?? input.context,
+    });
   return {
     category,
     code: failure.code,
     title: titles[category],
     body: bodyFor(input, category, failure),
     action: presentedAction(actionKind),
+    support: supportFor(input, failure, category),
     surface:
       input.context === 'route'
         ? 'route'
