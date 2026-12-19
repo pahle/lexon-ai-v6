@@ -43,6 +43,21 @@ describe('chunkUnits', () => {
     expect(chunks[0]?.text).toBe(big);
   });
 
+  it('keeps long table-row and PDF-line units indivisible', () => {
+    const row = `Party\t${'r'.repeat(CHUNK_TARGET_CHARS + 80)}`;
+    const line = `PDF line ${'l'.repeat(CHUNK_TARGET_CHARS + 90)}`;
+    const chunks = chunkUnits(
+      [unit(row, null, 4), unit(line, 2)],
+      VERSION,
+    );
+
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0]?.text).toBe(row);
+    expect(chunks[0]?.anchor.paragraphStart).toBe(4);
+    expect(chunks[1]?.text).toBe(line);
+    expect(chunks[1]?.anchor.pageStart).toBe(2);
+  });
+
   it('overlaps trailing units within the overlap budget', () => {
     // Chunks sized so the first fills the target; the second must re-include
     // trailing units worth at most CHUNK_OVERLAP_CHARS.
