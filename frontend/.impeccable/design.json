@@ -1,0 +1,856 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T04:35:13.275008Z",
+  "title": "Design System: Lexon",
+  "extensions": {
+    "colorMeta": {
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#1F1F1F",
+          "#383838",
+          "#545454",
+          "#737373",
+          "#949494",
+          "#B5B5B5",
+          "#D4D4D4",
+          "#F0F0F0"
+        ]
+      },
+      "ink-black": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1A1718",
+        "tonalRamp": [
+          "#201E1E",
+          "#3A3637",
+          "#585053",
+          "#796C71",
+          "#9A8E92",
+          "#B9B2B4",
+          "#D5D2D3",
+          "#F0EFF0"
+        ]
+      },
+      "surface-grey": {
+        "role": "neutral",
+        "displayName": "Surface Grey",
+        "canonical": "#F5F4F4",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#3A3636",
+          "#575151",
+          "#786E6E",
+          "#998F8F",
+          "#B8B2B2",
+          "#D5D2D2",
+          "#F0EFEF"
+        ]
+      },
+      "hover-grey": {
+        "role": "neutral",
+        "displayName": "Hover Grey",
+        "canonical": "#F2F1F1",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#393737",
+          "#575252",
+          "#776F6F",
+          "#989090",
+          "#B7B3B3",
+          "#D5D3D3",
+          "#F0EFEF"
+        ]
+      },
+      "line-soft": {
+        "role": "neutral",
+        "displayName": "Line Soft",
+        "canonical": "#ECEAEA",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#3A3636",
+          "#575151",
+          "#786E6E",
+          "#998F8F",
+          "#B8B2B2",
+          "#D5D2D2",
+          "#F0EFEF"
+        ]
+      },
+      "sidebar-line": {
+        "role": "neutral",
+        "displayName": "Sidebar Line",
+        "canonical": "#E6E4E4",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#393737",
+          "#575252",
+          "#776F6F",
+          "#989090",
+          "#B7B3B3",
+          "#D5D3D3",
+          "#F0EFEF"
+        ]
+      },
+      "input-grey": {
+        "role": "neutral",
+        "displayName": "Input Grey",
+        "canonical": "#DDDADA",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#3A3737",
+          "#575151",
+          "#776E6E",
+          "#989090",
+          "#B7B3B3",
+          "#D5D2D2",
+          "#F0EFEF"
+        ]
+      },
+      "muted-grey": {
+        "role": "neutral",
+        "displayName": "Muted Grey",
+        "canonical": "#6B6567",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#393738",
+          "#565254",
+          "#767072",
+          "#979193",
+          "#B7B3B4",
+          "#D4D3D3",
+          "#F0EFF0"
+        ]
+      },
+      "seal-red": {
+        "role": "primary",
+        "displayName": "Merah Segel",
+        "canonical": "#B3202A",
+        "tonalRamp": [
+          "#291415",
+          "#502023",
+          "#80282E",
+          "#BB2B34",
+          "#DA4E57",
+          "#DD8D92",
+          "#E7C1C3",
+          "#F5EAEB"
+        ]
+      },
+      "seal-red-deep": {
+        "role": "primary",
+        "displayName": "Merah Segel Deep",
+        "canonical": "#8E1A22",
+        "tonalRamp": [
+          "#291416",
+          "#502023",
+          "#80282E",
+          "#BA2B35",
+          "#D94E58",
+          "#DD8D93",
+          "#E7C1C3",
+          "#F5EAEB"
+        ]
+      },
+      "seal-tint": {
+        "role": "primary",
+        "displayName": "Seal Tint",
+        "canonical": "#F7E6E8",
+        "tonalRamp": [
+          "#261719",
+          "#4A262A",
+          "#75333B",
+          "#A83D4A",
+          "#C8606C",
+          "#D3979E",
+          "#E2C6C9",
+          "#F4ECED"
+        ]
+      },
+      "seal-wash": {
+        "role": "primary",
+        "displayName": "Seal Wash",
+        "canonical": "#FBF1F2",
+        "tonalRamp": [
+          "#271618",
+          "#4B2529",
+          "#773138",
+          "#AC3945",
+          "#CC5C67",
+          "#D5959B",
+          "#E3C4C7",
+          "#F4EBEC"
+        ]
+      },
+      "deleted-grey": {
+        "role": "status",
+        "displayName": "Deleted Grey",
+        "canonical": "#9A9495",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#393737",
+          "#565253",
+          "#767071",
+          "#979192",
+          "#B7B3B4",
+          "#D4D3D3",
+          "#F0EFF0"
+        ]
+      },
+      "night-black": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#080606",
+        "tonalRamp": [
+          "#211C1C",
+          "#3D3333",
+          "#5D4B4B",
+          "#826464",
+          "#A28686",
+          "#BDADAD",
+          "#D8D0D0",
+          "#F1EFEF"
+        ]
+      },
+      "warning-ochre": {
+        "role": "status",
+        "displayName": "Warning Ochre",
+        "canonical": "#8A5300",
+        "tonalRamp": [
+          "#2E220F",
+          "#5B3F15",
+          "#946115",
+          "#DA880B",
+          "#F8A82F",
+          "#EFC17B",
+          "#EFD9B8",
+          "#F7F1E8"
+        ]
+      },
+      "success-green": {
+        "role": "status",
+        "displayName": "Success Green",
+        "canonical": "#2F6B3A",
+        "tonalRamp": [
+          "#19251B",
+          "#2B4630",
+          "#3B6D44",
+          "#4A9B59",
+          "#6DBB7B",
+          "#9FCCA7",
+          "#C9DECD",
+          "#EDF3EE"
+        ]
+      },
+      "dark-ground": {
+        "role": "neutral",
+        "displayName": "Dark Ground",
+        "canonical": "#121011",
+        "tonalRamp": [
+          "#1F1E1F",
+          "#3A3638",
+          "#585054",
+          "#796D73",
+          "#9A8E94",
+          "#B8B2B5",
+          "#D5D2D4",
+          "#F0EFF0"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark Surface",
+        "canonical": "#242021",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#3A3637",
+          "#585052",
+          "#796D70",
+          "#9A8E91",
+          "#B8B2B3",
+          "#D5D2D3",
+          "#F0EFEF"
+        ]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "Dark Line",
+        "canonical": "#2C2829",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#3A3637",
+          "#575153",
+          "#786E70",
+          "#998F92",
+          "#B8B2B4",
+          "#D5D2D3",
+          "#F0EFF0"
+        ]
+      },
+      "dark-input": {
+        "role": "neutral",
+        "displayName": "Dark Input",
+        "canonical": "#57504F",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#3A3736",
+          "#575251",
+          "#786F6E",
+          "#99908F",
+          "#B8B3B2",
+          "#D5D3D2",
+          "#F0EFEF"
+        ]
+      },
+      "pale-ink": {
+        "role": "neutral",
+        "displayName": "Pale Ink",
+        "canonical": "#F2F0F0",
+        "tonalRamp": [
+          "#201E1E",
+          "#3B3636",
+          "#595050",
+          "#7A6B6B",
+          "#9B8D8D",
+          "#B9B1B1",
+          "#D6D2D2",
+          "#F0EFEF"
+        ]
+      },
+      "pale-muted": {
+        "role": "neutral",
+        "displayName": "Pale Muted",
+        "canonical": "#A69FA1",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#393738",
+          "#575253",
+          "#776F71",
+          "#989092",
+          "#B7B3B4",
+          "#D5D3D3",
+          "#F0EFF0"
+        ]
+      },
+      "bright-seal": {
+        "role": "primary",
+        "displayName": "Bright Seal",
+        "canonical": "#F0646C",
+        "tonalRamp": [
+          "#2B1214",
+          "#551B1F",
+          "#882026",
+          "#C81E27",
+          "#E7414B",
+          "#E5868B",
+          "#EABDC0",
+          "#F6E9EA"
+        ]
+      },
+      "dark-sidebar": {
+        "role": "neutral",
+        "displayName": "Dark Sidebar",
+        "canonical": "#181516",
+        "tonalRamp": [
+          "#201E1E",
+          "#3A3637",
+          "#585053",
+          "#7A6C70",
+          "#9B8D92",
+          "#B9B1B4",
+          "#D5D2D3",
+          "#F0EFF0"
+        ]
+      },
+      "dark-hover": {
+        "role": "neutral",
+        "displayName": "Dark Hover",
+        "canonical": "#2A2627",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#3A3637",
+          "#575153",
+          "#786E70",
+          "#998F91",
+          "#B8B2B4",
+          "#D5D2D3",
+          "#F0EFF0"
+        ]
+      },
+      "dark-seal-tint": {
+        "role": "primary",
+        "displayName": "Dark Seal Tint",
+        "canonical": "#3A1A1E",
+        "tonalRamp": [
+          "#24191A",
+          "#452B2E",
+          "#6C3C42",
+          "#9A4B55",
+          "#BA6E77",
+          "#CB9FA5",
+          "#DEC9CC",
+          "#F3EDEE"
+        ]
+      },
+      "dark-seal-wash": {
+        "role": "primary",
+        "displayName": "Dark Seal Wash",
+        "canonical": "#2A1517",
+        "tonalRamp": [
+          "#241A1A",
+          "#442D2F",
+          "#693F43",
+          "#955057",
+          "#B57279",
+          "#C8A2A6",
+          "#DDCBCC",
+          "#F2EDEE"
+        ]
+      },
+      "dark-deleted": {
+        "role": "status",
+        "displayName": "Dark Deleted",
+        "canonical": "#7D7678",
+        "tonalRamp": [
+          "#1F1E1E",
+          "#393738",
+          "#565253",
+          "#767071",
+          "#979193",
+          "#B7B3B4",
+          "#D4D3D3",
+          "#F0EFF0"
+        ]
+      },
+      "warning-gold": {
+        "role": "status",
+        "displayName": "Warning Gold",
+        "canonical": "#E0A83A",
+        "tonalRamp": [
+          "#2A2214",
+          "#51401F",
+          "#826326",
+          "#BE8B27",
+          "#DDAC4B",
+          "#DFC38B",
+          "#E8DAC0",
+          "#F5F2EA"
+        ]
+      },
+      "success-mint": {
+        "role": "status",
+        "displayName": "Success Mint",
+        "canonical": "#7CC08A",
+        "tonalRamp": [
+          "#19241B",
+          "#2C4431",
+          "#3E6A47",
+          "#4E975D",
+          "#71B77F",
+          "#A1C9A9",
+          "#CADDCE",
+          "#EDF2EE"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "New-chat greeting only."
+      },
+      "auth-display": {
+        "displayName": "Auth display",
+        "purpose": "Authentication, onboarding, and account page titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page, platform, status, and empty-state headlines."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Settings section titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Assistant answers and user messages."
+      },
+      "interface": {
+        "displayName": "Interface",
+        "purpose": "Ordinary UI text, inputs, and controls."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Weight-500 control labels."
+      },
+      "hint": {
+        "displayName": "Hint",
+        "purpose": "Descriptions, hints, and errors."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Group labels, dates, disclaimers, badges, and metadata."
+      },
+      "document": {
+        "displayName": "Document",
+        "purpose": "Quoted legal text and document excerpts."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code, aligned clause numbers, and ids."
+      }
+    },
+    "shadows": [
+      {
+        "name": "inset-content-card",
+        "value": "0 1px 3px rgba(8,6,6,.04)",
+        "purpose": "Faint ambient separation for the shell content card, always with a 1px border ring."
+      },
+      {
+        "name": "header-action-pill",
+        "value": "0 4px 12px -6px rgba(8,6,6,.18)",
+        "purpose": "Small lift for the floating chat-header control pill."
+      },
+      {
+        "name": "composer",
+        "value": "0 10px 30px -14px rgba(8,6,6,.22), 0 2px 6px -2px rgba(8,6,6,.06)",
+        "purpose": "The signature elevation for the composer and docked question/approval panels."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Default state-transition easing inherited by the component layer."
+      },
+      {
+        "name": "duration-control",
+        "value": "150ms",
+        "purpose": "Button, field, and menu state transitions."
+      },
+      {
+        "name": "duration-floating-bar",
+        "value": "200ms",
+        "purpose": "Floating action-bar entrance; removed under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "768px",
+        "meaning": "Below this width layouts stack or become sheets."
+      }
+    ],
+    "themeRoles": {
+      "background": {
+        "light": "paper-white",
+        "dark": "dark-ground"
+      },
+      "card": {
+        "light": "paper-white",
+        "dark": "ink-black"
+      },
+      "popover": {
+        "light": "paper-white",
+        "dark": "ink-black"
+      },
+      "foreground": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "muted": {
+        "light": "surface-grey",
+        "dark": "dark-surface"
+      },
+      "secondary": {
+        "light": "surface-grey",
+        "dark": "dark-surface"
+      },
+      "accent": {
+        "light": "hover-grey",
+        "dark": "dark-surface"
+      },
+      "muted-foreground": {
+        "light": "muted-grey",
+        "dark": "pale-muted"
+      },
+      "border": {
+        "light": "line-soft",
+        "dark": "dark-line"
+      },
+      "input": {
+        "light": "input-grey",
+        "dark": "dark-input"
+      },
+      "primary": {
+        "light": "seal-red",
+        "dark": "seal-red"
+      },
+      "primary-foreground": {
+        "light": "paper-white",
+        "dark": "paper-white"
+      },
+      "secondary-foreground": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "accent-foreground": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "card-foreground": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "popover-foreground": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "destructive": {
+        "light": "seal-red-deep",
+        "dark": "bright-seal"
+      },
+      "destructive-fill": {
+        "light": "seal-red-deep",
+        "dark": "seal-red-deep"
+      },
+      "ring": {
+        "light": "seal-red",
+        "dark": "bright-seal"
+      },
+      "red-text": {
+        "light": "seal-red",
+        "dark": "bright-seal"
+      },
+      "tint": {
+        "light": "seal-tint",
+        "dark": "dark-seal-tint"
+      },
+      "flag": {
+        "light": "seal-wash",
+        "dark": "dark-seal-wash"
+      },
+      "deleted": {
+        "light": "deleted-grey",
+        "dark": "dark-deleted"
+      },
+      "user-bubble": {
+        "light": "surface-grey",
+        "dark": "dark-surface"
+      },
+      "night": {
+        "light": "night-black",
+        "dark": "night-black"
+      },
+      "warning": {
+        "light": "warning-ochre",
+        "dark": "warning-gold"
+      },
+      "success": {
+        "light": "success-green",
+        "dark": "success-mint"
+      },
+      "sidebar": {
+        "light": "surface-grey",
+        "dark": "dark-sidebar"
+      },
+      "sidebar-foreground": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "sidebar-primary": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "sidebar-primary-foreground": {
+        "light": "paper-white",
+        "dark": "dark-ground"
+      },
+      "sidebar-accent": {
+        "light": "line-soft",
+        "dark": "dark-hover"
+      },
+      "sidebar-accent-foreground": {
+        "light": "ink-black",
+        "dark": "pale-ink"
+      },
+      "sidebar-border": {
+        "light": "sidebar-line",
+        "dark": "dark-line"
+      },
+      "sidebar-ring": {
+        "light": "seal-red",
+        "dark": "bright-seal"
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action on a screen; use sparingly.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save changes</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1),color 150ms cubic-bezier(0.4,0,0.2,1),box-shadow 150ms cubic-bezier(0.4,0,0.2,1),translate 150ms cubic-bezier(0.4,0,0.2,1);background:var(--primary);color:var(--primary-foreground);}.ds-btn-primary:hover{background:color-mix(in srgb,var(--primary) 90%,var(--background));}.ds-btn-primary:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}.ds-btn-primary:active{transform:translateY(1px);}.ds-btn-primary:disabled{opacity:.5;cursor:not-allowed;}"
+    },
+    {
+      "name": "Destructive Confirm Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Solid Merah Segel Deep confirmation inside destructive dialogs only.",
+      "html": "<button class=\"ds-btn-destructive\" type=\"button\">Delete chat</button>",
+      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1),color 150ms cubic-bezier(0.4,0,0.2,1),box-shadow 150ms cubic-bezier(0.4,0,0.2,1),translate 150ms cubic-bezier(0.4,0,0.2,1);background:var(--lexon-destructive-fill);color:var(--primary-foreground);}.ds-btn-destructive:hover{filter:brightness(1.1);}.ds-btn-destructive:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}.ds-btn-destructive:active{transform:translateY(1px);}.ds-btn-destructive:disabled{opacity:.5;cursor:not-allowed;}"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Standard 36px text field with token border and visible focus ring.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Matter name</span><input class=\"ds-input\" type=\"text\" placeholder=\"Enter a matter name\" /></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:Inter,system-ui,sans-serif;}.ds-label{font-size:14px;font-weight:500;color:var(--foreground);}.ds-input{height:36px;width:100%;min-width:0;border:1px solid var(--input);border-radius:8px;background:transparent;color:var(--foreground);padding:0 12px;font-family:Inter,system-ui,sans-serif;font-size:14px;transition:border-color 150ms,box-shadow 150ms,background-color 150ms;}.ds-input::placeholder{color:var(--muted-foreground);}.ds-input:hover{border-color:color-mix(in srgb,var(--input) 78%,var(--foreground));}.ds-input:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}"
+    },
+    {
+      "name": "Dialog",
+      "kind": "custom",
+      "refersTo": "dialog-default",
+      "description": "The 440px confirmation and editing dialog pattern.",
+      "html": "<section class=\"ds-dialog\" role=\"dialog\" aria-labelledby=\"ds-dialog-title\"><button class=\"ds-dialog-close\" type=\"button\" aria-label=\"Close\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button><h2 class=\"ds-dialog-title\" id=\"ds-dialog-title\">Delete chat?</h2><p class=\"ds-dialog-copy\">This permanently deletes the chat and its messages. This cannot be undone.</p><div class=\"ds-dialog-actions\"><button class=\"ds-dialog-cancel\" type=\"button\">Cancel</button><button class=\"ds-dialog-confirm\" type=\"button\">Delete chat</button></div></section>",
+      "css": ".ds-dialog{position:relative;width:440px;max-width:calc(100vw - 32px);box-sizing:border-box;border:1px solid var(--border);border-radius:12px;background:var(--popover);color:var(--popover-foreground);padding:24px;font-family:Inter,system-ui,sans-serif;font-size:14px;box-shadow:0 16px 40px -12px rgba(8,6,6,.22);}.ds-dialog-title{margin:0 32px 0 0;font-size:18px;line-height:1.35;font-weight:600;}.ds-dialog-copy{margin:8px 0 0;color:var(--muted-foreground);line-height:1.5;}.ds-dialog-close{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground);cursor:pointer;}.ds-dialog-close svg{width:16px;height:16px;}.ds-dialog-close:hover{background:var(--muted);color:var(--foreground);}.ds-dialog-close:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}.ds-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}.ds-dialog-cancel{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1),color 150ms cubic-bezier(0.4,0,0.2,1),box-shadow 150ms cubic-bezier(0.4,0,0.2,1),translate 150ms cubic-bezier(0.4,0,0.2,1);background:transparent;color:var(--foreground);border-color:var(--input);}.ds-dialog-cancel:hover{background:var(--muted);}.ds-dialog-cancel:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}.ds-dialog-confirm{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1),color 150ms cubic-bezier(0.4,0,0.2,1),box-shadow 150ms cubic-bezier(0.4,0,0.2,1),translate 150ms cubic-bezier(0.4,0,0.2,1);background:var(--lexon-destructive-fill);color:var(--primary-foreground);}.ds-dialog-confirm:hover{filter:brightness(1.1);}.ds-dialog-confirm:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge-default",
+      "description": "Compact 20px status or metadata pill; meaning never depends on color alone.",
+      "html": "<span class=\"ds-badge\"><span class=\"ds-badge-dot\" aria-hidden=\"true\"></span>Active</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;background:var(--muted);color:var(--muted-foreground);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;}.ds-badge-dot{width:6px;height:6px;border-radius:999px;background:var(--lexon-success);}"
+    },
+    {
+      "name": "Platform Card",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "Flat 12px content card used on platform and settings surfaces.",
+      "html": "<section class=\"ds-card\"><div><h3 class=\"ds-card-title\">Organization details</h3><p class=\"ds-card-description\">Names and identifiers shown to members.</p></div><div class=\"ds-card-row\"><span>Organization name</span><strong>Northwind Legal</strong></div></section>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:16px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--card-foreground);padding:20px;font-family:Inter,system-ui,sans-serif;font-size:14px;}.ds-card-title{margin:0;font-size:16px;line-height:1.35;font-weight:600;}.ds-card-description{margin:4px 0 0;color:var(--muted-foreground);font-size:13px;line-height:1.45;}.ds-card-row{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding-top:16px;}.ds-card-row span{color:var(--muted-foreground);}.ds-card-row strong{font-weight:500;}"
+    },
+    {
+      "name": "Empty State",
+      "kind": "custom",
+      "refersTo": "empty-default",
+      "description": "The single empty pattern: icon tile, semibold title, one sentence, one action.",
+      "html": "<section class=\"ds-empty\"><div class=\"ds-empty-icon\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M22 12h-6l-2 3h-4l-2-3H2\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/></svg></div><h3 class=\"ds-empty-title\">Nothing here yet</h3><p class=\"ds-empty-copy\">Create the first record to start working.</p><button class=\"ds-empty-action\" type=\"button\">New record</button></section>",
+      "css": ".ds-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px 44px;text-align:center;font-family:Inter,system-ui,sans-serif;}.ds-empty-icon{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:var(--muted);color:var(--foreground);margin-bottom:4px;}.ds-empty-icon svg{width:20px;height:20px;}.ds-empty-title{margin:0;color:var(--foreground);font-size:16px;line-height:1.35;font-weight:600;}.ds-empty-copy{max-width:360px;margin:0;color:var(--muted-foreground);font-size:13px;line-height:1.45;}.ds-empty-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1),color 150ms cubic-bezier(0.4,0,0.2,1),box-shadow 150ms cubic-bezier(0.4,0,0.2,1),translate 150ms cubic-bezier(0.4,0,0.2,1);margin-top:10px;background:transparent;color:var(--foreground);border-color:var(--input);}.ds-empty-action:hover{background:var(--muted);}.ds-empty-action:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}"
+    },
+    {
+      "name": "Error Row",
+      "kind": "custom",
+      "refersTo": "error-row-default",
+      "description": "The single load-failure pattern: explicit copy and an outline retry action.",
+      "html": "<div class=\"ds-error-row\" role=\"alert\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/></svg><span>We could not load documents.</span><button class=\"ds-error-retry\" type=\"button\">Try again</button></div>",
+      "css": ".ds-error-row{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:12px;background:var(--muted);color:var(--foreground);padding:10px 10px 10px 14px;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5;}.ds-error-row>svg{width:18px;height:18px;flex:none;color:var(--muted-foreground);}.ds-error-row>span{flex:1;}.ds-error-retry{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1),color 150ms cubic-bezier(0.4,0,0.2,1),box-shadow 150ms cubic-bezier(0.4,0,0.2,1),translate 150ms cubic-bezier(0.4,0,0.2,1);flex:none;background:transparent;color:var(--foreground);border-color:var(--input);}.ds-error-retry:hover{background:var(--background);}.ds-error-retry:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast-default",
+      "description": "Top-right 320px confirmation toast; never over the composer.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg><span>Changes saved.</span></div>",
+      "css": ".ds-toast{display:flex;align-items:center;gap:8px;width:320px;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;background:var(--popover);color:var(--popover-foreground);padding:12px 16px;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.4;box-shadow:0 10px 28px -16px rgba(8,6,6,.28);}.ds-toast svg{width:16px;height:16px;flex:none;color:var(--foreground);}"
+    },
+    {
+      "name": "Chat Composer",
+      "kind": "custom",
+      "refersTo": "composer-default",
+      "description": "The signature elevated 20px composer with Deep thinking and round send control.",
+      "html": "<div class=\"ds-composer-wrap\"><div class=\"ds-composer\"><div class=\"ds-composer-text\">Ask about this matter…</div><div class=\"ds-composer-toolbar\"><button class=\"ds-thinking\" type=\"button\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v3\"/><path d=\"M12 18v3\"/><path d=\"M3 12h3\"/><path d=\"M18 12h3\"/><path d=\"m5.6 5.6 2.1 2.1\"/><path d=\"m16.3 16.3 2.1 2.1\"/><path d=\"m18.4 5.6-2.1 2.1\"/><path d=\"m7.7 16.3-2.1 2.1\"/></svg>Deep thinking</button><button class=\"ds-send\" type=\"button\" aria-label=\"Send\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button></div></div><div class=\"ds-composer-note\">Lexon can make mistakes. Verify important legal information.</div></div>",
+      "css": ".ds-composer-wrap{width:min(880px,100%);box-sizing:border-box;padding:0 24px 14px;font-family:Inter,system-ui,sans-serif;}.ds-composer{display:flex;flex-direction:column;gap:10px;border:1px solid var(--border);border-radius:20px;background:var(--background);color:var(--foreground);padding:16px 14px 12px 16px;box-shadow:0 10px 30px -14px rgba(8,6,6,.22),0 2px 6px -2px rgba(8,6,6,.06);transition:border-color 150ms;}.ds-composer:focus-within{border-color:var(--input);}.ds-composer-text{min-height:56px;padding:4px;color:var(--muted-foreground);font-size:16px;line-height:1.5;}.ds-composer-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;}.ds-thinking{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted-foreground);font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:500;cursor:pointer;}.ds-thinking svg{width:16px;height:16px;}.ds-thinking:hover{background:var(--muted);}.ds-thinking:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}.ds-send{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:999px;background:var(--primary);color:var(--primary-foreground);cursor:pointer;}.ds-send svg{width:18px;height:18px;}.ds-send:hover{background:color-mix(in srgb,var(--primary) 90%,var(--background));}.ds-send:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 50%,transparent);}.ds-composer-note{margin-top:8px;text-align:center;color:var(--muted-foreground);font-size:12px;line-height:1.35;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Seal",
+    "overview": "Lexon is a quiet, precise work tool for legal professionals. The interface is built from white and muted work surfaces, ink text, thin lines, compact controls, and one reserved red: Merah Segel, the seal that marks the primary action or an item requiring legal attention. It does not perform for the user. It gives the work a stable desk, keeps dense evidence legible, and reserves emphasis for decisions that matter.\n\nThe system is deliberately restrained. There are no decorative gradients, marketing illustrations, playful shapes, or ornamental color families. Depth comes mostly from boundaries and tonal layering; the composer is the one consistently elevated object because it is the user's active instrument. Light and dark are each composed themes, not mechanical inversions, and every component consumes the same CSS-variable tokens in both.\n\nLexon is desktop- and tablet-first because legal comparison, review, and document work need room. Dense data views remain calm: one primary action, clear typographic hierarchy, explicit state text, visible keyboard focus, and reduced-motion alternatives. Internal machinery is never part of the product voice.",
+    "keyCharacteristics": [
+      "White, ink, muted grey, and one reserved seal red.",
+      "EB Garamond for legal gravity at page scale; Inter for the working interface; TeX Gyre Bonum only for quoted legal documents.",
+      "Compact 32px controls, 36px fields, 12px cards, and an 880px reading column for chat and platform work.",
+      "Tonal layering first; shadows are sparse, soft, and structural.",
+      "State is always explicit in words and icons, never color alone."
+    ],
+    "rules": [
+      {
+        "name": "The Reserved Seal Rule",
+        "body": "Merah Segel is only for the primary action on a screen, active switches and pressed toggles, focus rings, and items Lexon flags for checking. It is never decoration, never a generic danger color, and never a second accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Status Rule",
+        "body": "Warning and success colors are informational tokens, not decoration. Every status color appears with a label or icon, and no state is conveyed by color alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Token Set Rule",
+        "body": "Components consume `background`, `foreground`, `muted`, `border`, `input`, `primary`, `ring`, the `sidebar-*` family, and the `lexon-*` tokens. They do not branch on `.dark`; the token value changes, the component does not.",
+        "section": "colors"
+      },
+      {
+        "name": "The Serif Reserve Rule",
+        "body": "EB Garamond is for greetings, page titles, auth headings and statements, empty-state headlines, Settings section titles, and tabular review titles. It is never used for buttons, labels, body copy, or dense data.",
+        "section": "typography"
+      },
+      {
+        "name": "The Document Voice Rule",
+        "body": "TeX Gyre Bonum is reserved for quoted legal text and document excerpts. Using it for navigation, controls, or ordinary product copy confuses the product voice with the evidence being quoted.",
+        "section": "typography"
+      },
+      {
+        "name": "The Working Text Rule",
+        "body": "Inter carries the interface at 12–16px. Text below 12px is not part of the system; dense does not mean tiny.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "A surface is flat unless it is floating, active, or overlaying other work. Do not add shadows to ordinary cards, rows, or empty states.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Composer Lift Rule",
+        "body": "The composer is the only persistently elevated work object. Its shadow signals that it is the user's instrument; copying that shadow onto decorative cards dilutes the signal.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Measured Radius Rule",
+        "body": "Use the radius assigned to the component pattern. Do not choose `rounded-lg`, `rounded-xl`, or an arbitrary pixel value because it merely looks close; in this theme those utilities do not always mean their default Tailwind measurements.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Straight-Edge Rule",
+        "body": "In dense working surfaces, align the visible glyph or text edge to the row grid. Extra nested rounded boxes are visual noise.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do use the design-system primitives—`Button`, `Input`, `Select`, `Textarea`, `Checkbox`, `Dialog`/`AlertDialog`, `Empty`/`DataStates`, and the shared `toast`—for standard controls and states instead of raw HTML elements or one-off implementations.",
+      "Do use one empty-state pattern: muted icon tile, semibold title, one sentence, optional action.",
+      "Do use one error pattern: the shared error row with explicit copy and Try again; failures are never disguised as empty states.",
+      "Do reserve Merah Segel for primary actions, focus, active/pressed states, and flagged items.",
+      "Do write destructive actions explicitly and use outline styling outside confirmation dialogs.",
+      "Do consume CSS-variable color roles so light and dark themes stay composed without component-level theme branches.",
+      "Do keep status accessible with text or an icon in addition to color.",
+      "Do keep keyboard focus visible and honor reduced motion.",
+      "Do use EB Garamond only for approved headline roles and Inter for working UI.",
+      "Do write user-facing copy as outcomes and next actions."
+    ],
+    "donts": [
+      "Don't use raw `<button>`, `<input>`, `<select>`, `<textarea>`, ad-hoc dialogs, or ad-hoc toast markup in feature code when a design-system primitive exists.",
+      "Don't invent parallel empty-state or error-state patterns; consolidate the existing pattern instead.",
+      "Don't expose internal plumbing in the UI—APIs, backend behavior, OpenRouter, generation metadata, queries, mutations, status codes, stack traces, or implementation object names.",
+      "Don't use red decoratively or introduce a second danger hue.",
+      "Don't hard-code hex values, hard-code light/dark variants in components, or bypass the token variables.",
+      "Don't add gradients, decorative illustration, marketing flourish, or extra shadows to work surfaces.",
+      "Don't use EB Garamond for controls, labels, dense data, or body copy; don't use TeX Gyre Bonum outside quoted legal text.",
+      "Don't rely on color alone for severity, state, selection, verification, or destructive meaning.",
+      "Don't choose arbitrary radii or spacing because a utility is visually close; use the measured component pattern."
+    ]
+  }
+}
