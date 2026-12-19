@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { IdentitySummary } from '@lexon/contracts';
+import { ChatClientError } from '../src/lib/chat-errors';
 import { render, settle, settleUntil } from './render';
 
 const workspace = vi.hoisted(() => ({
@@ -108,7 +109,9 @@ it('the document route waits for matter metadata instead of silently downgrading
 
 it('the document route makes matter metadata failure retryable', async () => {
   workspace.identity = identity;
-  matterDetail.mockRejectedValue(new Error('offline'));
+  matterDetail.mockRejectedValue(
+    new ChatClientError('AI_PROVIDER_UNAVAILABLE', 503),
+  );
   const view = await render(tree(<DocumentRoute />));
   await settleUntil(() =>
     (view.container.textContent ?? '').includes('We could not load the matter'),
@@ -120,7 +123,9 @@ it('the document route makes matter metadata failure retryable', async () => {
 
 it('the versions route applies the same explicit matter loading and failure model', async () => {
   workspace.identity = identity;
-  matterDetail.mockRejectedValue(new Error('offline'));
+  matterDetail.mockRejectedValue(
+    new ChatClientError('AI_PROVIDER_UNAVAILABLE', 503),
+  );
   const view = await render(tree(<DocumentVersionsRoute />));
   await settleUntil(() =>
     (view.container.textContent ?? '').includes('We could not load the matter'),

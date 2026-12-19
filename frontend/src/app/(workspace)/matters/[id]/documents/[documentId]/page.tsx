@@ -8,6 +8,7 @@ import { LoadingState } from '@/components/states/page-states';
 import { ListFailure } from '@/components/states/list-failure';
 import { DocumentPage } from '@/components/matters/documents/document-page';
 import { createDocumentsClient } from '@/lib/documents-api';
+import { errorStatus } from '@/lib/error-status';
 import { createMattersClient } from '@/lib/matters-api';
 
 function numeric(value: unknown) {
@@ -69,16 +70,20 @@ export default function DocumentRoute() {
   // unresolved, and never render the document as if a metadata failure were
   // absence of access.
   if (matter.isPending) return <LoadingState message="Preparing the matter…" />;
-  if (matter.isError)
-    return (
-      <div className="flex flex-1 items-center justify-center px-6 py-16">
-        <ListFailure
-          thing="the matter"
-          onRetry={() => void matter.refetch()}
-          className="w-full max-w-xl"
-        />
-      </div>
-    );
+  if (matter.isError) {
+    const status = errorStatus(matter.error);
+    const hiddenMatter = status === 403 || status === 404;
+    if (!hiddenMatter)
+      return (
+        <div className="flex flex-1 items-center justify-center px-6 py-16">
+          <ListFailure
+            thing="the matter"
+            onRetry={() => void matter.refetch()}
+            className="w-full max-w-xl"
+          />
+        </div>
+      );
+  }
   return (
     <DocumentPage
       client={client}
