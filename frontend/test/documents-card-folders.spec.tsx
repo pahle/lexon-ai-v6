@@ -5,6 +5,10 @@ import { DocumentsCard } from '../src/components/matters/documents/documents-car
 import type { DocumentsApi } from '../src/lib/documents-api';
 import { render, settle, settleUntil } from './render';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
 const projectId = '11111111-1111-4111-8111-111111111111';
 const userId = '55555555-5555-4555-8555-555555555555';
 const folderId = '33333333-3333-4333-8333-333333333333';
@@ -211,5 +215,59 @@ it('folder deletion in a matter uses fresh exact counts and conflict-safe confir
     { folderCount: 2, documentCount: 7 },
     expect.anything(),
   );
+  await view.unmount();
+});
+
+
+it('bulk moves include selected folders in the move manifest', async () => {
+  const api = client();
+  const view = await show(api);
+  const folderBox = view.container.querySelector(
+    `[aria-label="Select folder Pleadings"]`,
+  );
+  const documentBox = view.container.querySelector(
+    `[aria-label="Select Root.pdf"]`,
+  );
+  await click(folderBox);
+  await click(documentBox);
+  await settleUntil(
+    () => document.body.textContent?.includes('2 selected') === true,
+  );
+  await click(buttonText(document.body, 'Move to…'));
+  await settleUntil(
+    () => document.body.textContent?.includes('Move 2 items to…') === true,
+  );
+  await view.unmount();
+});
+
+it('drag-and-drop move refusals and request failures are announced', async () => {
+  const { toast } = await import('sonner');
+  const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '');
+  const api = client({
+    moveDocuments: vi.fn(async () => ({
+      succeeded: [],
+      refused: [{ id: docId, reason: 'not_found' as const }],
+    })),
+  });
+  const view = await show(api);
+  const source = view.container.querySelector(
+    `[data-row-id="document-${docId}"]`,
+  );
+  const target = view.container.querySelector(
+    `[data-row-id="folder-${folderId}"]`,
+  );
+  const data = { effectAllowed: '', dropEffect: '', setData: vi.fn() };
+  const event = (type: string) => {
+    const next = new MouseEvent(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(next, 'dataTransfer', { value: data });
+    return next;
+  };
+  await act(async () => {
+    source?.dispatchEvent(event('dragstart'));
+    target?.dispatchEvent(event('drop'));
+  });
+  await settleUntil(() => errorSpy.mock.calls.length > 0);
+  expect(errorSpy.mock.calls[0]?.[0]).toContain('could not be moved');
+  errorSpy.mockRestore();
   await view.unmount();
 });
