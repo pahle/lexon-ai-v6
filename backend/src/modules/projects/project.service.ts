@@ -291,9 +291,11 @@ export class ProjectService {
 
   async updateSettings(
     ctx: TenantRequestContext,
+    identity: VerifiedIdentity,
     projectId: string,
     input: unknown,
   ): Promise<ProjectSummary & { instructions: string | null }> {
+    const directory = await this.directory(identity, ctx.orgId);
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
@@ -325,7 +327,10 @@ export class ProjectService {
           actorUserId: ctx.userId,
           metadata: { projectId, fields },
         });
-        return { ...summary(updated), instructions: view.instructions };
+        return {
+          ...summary(updated, directory.get(updated.ownerUserId)),
+          instructions: view.instructions,
+        };
       },
     );
   }
