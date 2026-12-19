@@ -7,7 +7,13 @@ import {
   formatPlatformDateTime,
 } from '../../src/components/platform/platform-format';
 import { render, settle, settleUntil } from '../render';
-import { byLabel, byText, click, typeInto } from '../data-views/helpers';
+import {
+  byLabel,
+  byText,
+  click,
+  expectMobileRowPresentation,
+  typeInto,
+} from '../data-views/helpers';
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), search: '' }));
 const toastSuccess = vi.hoisted(() => vi.fn());
@@ -801,10 +807,16 @@ test('mobile account rows end with the relative last active', async () => {
     const rows = Array.from(
       view.container.querySelectorAll('[data-slot="data-mobile-row"]'),
     );
-    expect(rows.map((r) => r.textContent)).toEqual([
+    const expected = [
       'PAPerson ayuayu@x.idActiveTwo-step on · 0 teams · Today',
       'PRPerson rizkyrizky@x.idActiveTwo-step on · 0 teams · Yesterday',
-    ]);
+    ];
+    expect(rows).toHaveLength(expected.length);
+    rows.forEach((row, index) =>
+      expectMobileRowPresentation(row, expected[index]!, {
+        autoOpenCell: true,
+      }),
+    );
     // Prototype `.dv-av` lead (32px; LEX-DS-001 §5.7 mobile rows).
     for (const r of rows) {
       const lead = new Set(
@@ -858,12 +870,18 @@ test('mobile invitation rows: person, status, "Sent … · Expires …", row men
       view.container.querySelectorAll('[data-slot="data-mobile-row"]'),
     );
     const d = formatPlatformDate;
-    expect(rows.map((r) => r.textContent)).toEqual([
+    const expected = [
       `Rina Kusumarina@kusumalaw.co.idPendingSent ${d('2026-11-19T03:00:00.000Z')} · Expires ${d('2026-11-26T03:00:00.000Z')}`,
       `joko@gmail.comExpiredSent ${d('2026-11-02T03:00:00.000Z')} · Expires ${d('2026-11-09T03:00:00.000Z')}`,
-    ]);
+    ];
+    expect(rows).toHaveLength(expected.length);
+    const presentations = rows.map((row, index) =>
+      expectMobileRowPresentation(row, expected[index]!),
+    );
     expect(
-      rows[1]!.querySelector('[aria-label="Actions for joko@gmail.com"]'),
+      presentations[1]!.querySelector(
+        '[aria-label="Actions for joko@gmail.com"]',
+      ),
     ).not.toBeNull();
     // Prototype `.dv-av` lead (32px; LEX-DS-001 §5.7 mobile rows).
     for (const r of rows) {

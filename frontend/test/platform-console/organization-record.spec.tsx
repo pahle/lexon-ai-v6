@@ -4,7 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OrganizationRecord } from '../../src/components/platform-console/organization-record';
 import { organizationKey } from '../../src/components/platform-console/provisioning-actions';
 import { render, settle, settleUntil } from '../render';
-import { byLabel, byText, click, typeInto } from '../data-views/helpers';
+import {
+  byLabel,
+  byText,
+  click,
+  expectMobileRowPresentation,
+  typeInto,
+} from '../data-views/helpers';
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 const toastSuccess = vi.hoisted(() => vi.fn());
@@ -238,10 +244,11 @@ test('members on a narrow card: the prototype mobile rows, no menu', async () =>
   const rows = Array.from(
     v.container.querySelectorAll('[data-slot="data-mobile-row"]'),
   );
-  expect(rows[0]!.textContent).toBe(
+  const presentation = expectMobileRowPresentation(
+    rows[0]!,
     'AWAyu Wardaniayu@hukum-nusantara.co.idOwnerJoined 3 Sep 2026',
   );
-  expect(rows[0]!.querySelector('a')).toBeNull();
+  expect(presentation.querySelector('a')).toBeNull();
   // Prototype `.dv-av` lead (32px, round).
   const lead = new Set(
     rows[0]!

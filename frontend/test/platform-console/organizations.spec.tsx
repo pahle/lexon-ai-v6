@@ -3,7 +3,13 @@ import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OrganizationsPage } from '../../src/components/platform-console/organizations-page';
 import { render, settle, settleUntil } from '../render';
-import { byLabel, byText, click, typeInto } from '../data-views/helpers';
+import {
+  byLabel,
+  byText,
+  click,
+  expectMobileRowPresentation,
+  typeInto,
+} from '../data-views/helpers';
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), search: '' }));
 const toastSuccess = vi.hoisted(() => vi.fn());
@@ -102,18 +108,17 @@ test('lists organizations with the prototype columns', async () => {
     'Every team organization on Lexon. Personal workspaces are not listed.',
   );
   expect(byText(v.container, 'button', 'Provision organization')).toBeDefined();
-  expect(
-    Array.from(v.container.querySelectorAll('thead th')).map((th) =>
-      th.textContent!.trim(),
-    ),
-  ).toEqual([
+  const headers = Array.from(v.container.querySelectorAll('thead th'));
+  expect(headers.map((th) => th.textContent!.trim())).toEqual([
     'Organization',
     'State',
     'Members',
     'Owner',
     'Created',
     'Actions',
+    'Open',
   ]);
+  expect(headers.at(-1)!.querySelector('.sr-only')!.textContent).toBe('Open');
   const active = cellsOf(v.container, 'Hukum Nusantara');
   expect(active.slice(0, 5)).toEqual([
     'HNHukum Nusantarahukum-nusantara',
@@ -171,10 +176,16 @@ test('list columns on a narrow card: the prototype mobile rows', async () => {
   const rows = Array.from(
     v.container.querySelectorAll('[data-slot="data-mobile-row"]'),
   );
-  expect(rows.map((r) => r.textContent)).toEqual([
+  const expected = [
     'HNHukum Nusantarahukum-nusantaraActive3 members · ayu@hukum-nusantara.co.id',
     'HLHarbor Legal Partnersharbor-legal-partnersProvisioningOwner invited · owner@harborlegal.co.id',
-  ]);
+  ];
+  expect(rows).toHaveLength(expected.length);
+  rows.forEach((row, index) =>
+    expectMobileRowPresentation(row, expected[index]!, {
+      autoOpenCell: true,
+    }),
+  );
   // Prototype `.dv-av` lead (32px; LEX-DS-001 §5.7 mobile rows).
   for (const r of rows) {
     const lead = new Set(
