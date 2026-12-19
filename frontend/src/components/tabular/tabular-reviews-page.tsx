@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -21,50 +22,42 @@ import {
   DataTableCard,
   DataToolbar,
   FacetFilter,
-  PagedFooter,
   useDataViewParams,
   type DataColumn,
   type MobileRow,
+  StatusBadge as DataStatusBadge,
 } from '../data-views';
-import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { formatActivityDate } from '@/lib/date-time';
+import { dateTimeFormatter, formatActivityDate } from '@/lib/date-time';
 
 const STATUS_META: Record<
   TabularReviewStatus,
   {
     label: string;
     icon: typeof CheckCircle2Icon;
-    tone: 'warn' | 'muted' | 'plain';
+    tone: 'warning' | 'inactive' | 'neutral';
   }
 > = {
-  draft: { label: 'Draft', icon: CircleDashedIcon, tone: 'muted' },
-  running: { label: 'Running', icon: CircleDashedIcon, tone: 'plain' },
+  draft: { label: 'Draft', icon: CircleDashedIcon, tone: 'inactive' },
+  running: { label: 'Running', icon: CircleDashedIcon, tone: 'neutral' },
   rerun_needed: {
     label: 'Re-run needed',
     icon: AlertTriangleIcon,
-    tone: 'warn',
+    tone: 'warning',
   },
-  complete: { label: 'Complete', icon: CheckCircle2Icon, tone: 'plain' },
+  complete: { label: 'Complete', icon: CheckCircle2Icon, tone: 'neutral' },
 };
 
 function StatusBadge({ status }: { status: TabularReviewStatus }) {
   const meta = STATUS_META[status];
   const Icon = meta.icon;
   return (
-    <Badge
-      variant="outline"
-      className={
-        meta.tone === 'warn'
-          ? 'whitespace-nowrap border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-          : meta.tone === 'muted'
-            ? 'text-muted-foreground whitespace-nowrap'
-            : 'whitespace-nowrap'
-      }
-    >
-      <Icon className="size-3" aria-hidden="true" />
-      {meta.label}
-    </Badge>
+    <DataStatusBadge tone={meta.tone}>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <Icon className="size-3" aria-hidden="true" />
+        {meta.label}
+      </span>
+    </DataStatusBadge>
   );
 }
 
@@ -76,6 +69,24 @@ const ROLE_LABEL = {
 
 function scopeLabel(review: TabularReviewSummary) {
   return review.matterId ? 'Matter review' : 'Standalone';
+}
+
+function matrixLabel(review: TabularReviewSummary) {
+  return `${review.rowCount} ${review.rowCount === 1 ? 'document' : 'documents'} · ${review.columnCount} ${review.columnCount === 1 ? 'question' : 'questions'}`;
+}
+
+function updatedLabel(value: string) {
+  const date = new Date(value);
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  const short = formatActivityDate(value, { yesterday: true });
+  return {
+    short: sameDay && short !== 'Today' ? `Today ${short}` : short,
+    full: dateTimeFormatter.format(date),
+  };
 }
 
 export function TabularReviewsPage({ client }: { client: TabularApi }) {
@@ -114,22 +125,51 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
     retry: false,
   });
 
+  const {
+    fetchNextPage,
+    hasNextPage,
+    isPending: listIsPending,
+    isError: listIsError,
+    isFetchingNextPage,
+  } = list;
   const allRows = list.data?.pages.flatMap((page) => page.items) ?? [];
   const rows = allRows.filter((row) => {
     if (tab === 'shared' && row.role === 'owner') return false;
     if (statusFacet && row.status !== statusFacet) return false;
     return true;
   });
+  const clientSideFiltering = Boolean(statusFacet) || tab === 'shared';
+  const scanningFilteredPages =
+    clientSideFiltering && rows.length === 0 && Boolean(hasNextPage);
 
-  const state = list.isPending
+  useEffect(() => {
+    if (
+      !scanningFilteredPages ||
+      listIsPending ||
+      listIsError ||
+      isFetchingNextPage
+    )
+      return;
+    void fetchNextPage();
+  }, [
+    scanningFilteredPages,
+    listIsPending,
+    listIsError,
+    isFetchingNextPage,
+    fetchNextPage,
+  ]);
+
+  const state = listIsPending
     ? ('loading' as const)
-    : list.isError
+    : listIsError
       ? ('error' as const)
-      : rows.length
-        ? ('ready' as const)
-        : view.query || scopeFacet || statusFacet || tab !== 'all'
-          ? ('no-results' as const)
-          : ('empty' as const);
+      : scanningFilteredPages
+        ? ('loading' as const)
+        : rows.length
+          ? ('ready' as const)
+          : view.query || scopeFacet || statusFacet || tab !== 'all'
+            ? ('no-results' as const)
+            : ('empty' as const);
 
   const columns: DataColumn<TabularReviewSummary>[] = [
     {
@@ -162,7 +202,7 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
       width: '88px',
       numeric: true,
       muted: true,
-      cell: (row) => `${row.rowCount} × ${row.columnCount}`,
+      cell: (row) => matrixLabel(row),
     },
     {
       key: 'status',
@@ -176,7 +216,10 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
       header: 'Updated',
       width: '112px',
       muted: true,
-      cell: (row) => formatActivityDate(row.updatedAt, { yesterday: true }),
+      cell: (row) => {
+        const updated = updatedLabel(row.updatedAt);
+        return <span title={updated.full}>{updated.short}</span>;
+      },
     },
     {
       key: 'role',
@@ -195,13 +238,13 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
     title: row.name,
     sub: scopeLabel(row),
     badge: <StatusBadge status={row.status} />,
-    meta: `${row.rowCount} × ${row.columnCount} · updated ${formatActivityDate(row.updatedAt, { yesterday: true })} · ${ROLE_LABEL[row.role]}`,
+    meta: `${matrixLabel(row)} · updated ${updatedLabel(row.updatedAt).short} · ${ROLE_LABEL[row.role]}`,
   });
 
   return (
     <DataListPage
       title="Tabular reviews"
-      description="Compare indexed documents side by side across citation-backed extraction columns."
+      description="Compare indexed documents side by side across citation-backed extraction columns. Reviews belong to the current workspace; Shared with me separates reviews you can access but do not own."
       action={
         <Button type="button" onClick={() => router.push('/reviews/new')}>
           <PlusIcon aria-hidden="true" />
@@ -261,15 +304,24 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
         }
         footer={
           rows.length ? (
-            <PagedFooter
-              page={1}
-              pageSize={50}
-              total={rows.length}
-              onPage={() => undefined}
-              onPageSize={() => undefined}
-              noun="review"
-              range
-            />
+            <div className="border-border text-muted-foreground flex items-center gap-3 border-t py-2.5 pr-3 pl-4 text-[13px] md:pr-4 md:pl-5">
+              <span className="flex-1">
+                Showing {rows.length} loaded{' '}
+                {rows.length === 1 ? 'review' : 'reviews'}
+                {list.hasNextPage ? '' : ' · all loaded'}
+              </span>
+              {hasNextPage ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isFetchingNextPage}
+                  onClick={() => void fetchNextPage()}
+                >
+                  {isFetchingNextPage ? 'Loading…' : 'Load more reviews'}
+                </Button>
+              ) : null}
+            </div>
           ) : undefined
         }
       >
