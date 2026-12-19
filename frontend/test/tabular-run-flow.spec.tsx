@@ -98,10 +98,9 @@ it('rerun dialog counts stale and failed cells and defaults to keeping manual ed
   expect(text).toContain('164 cells are stale or failed');
   expect(text).toContain('Done cells are not repeated');
   expect(text).toContain('Keep 2 manual edits');
-  const checkbox = document.body.querySelector<HTMLInputElement>(
-    'input[type="checkbox"]',
-  );
-  expect(checkbox?.checked).toBe(true);
+  const checkbox =
+    document.body.querySelector<HTMLElement>('[role="checkbox"]');
+  expect(checkbox?.getAttribute('aria-checked')).toBe('true');
   expect(document.body.querySelector('[role="alertdialog"]')).toBeTruthy();
   await view.unmount();
 });
@@ -119,9 +118,8 @@ it('rerun confirmation carries the overwrite choice', async () => {
     />,
   );
   await settle();
-  const checkbox = document.body.querySelector<HTMLInputElement>(
-    'input[type="checkbox"]',
-  )!;
+  const checkbox =
+    document.body.querySelector<HTMLElement>('[role="checkbox"]')!;
   await act(async () => checkbox.click());
   await settle();
   const run = Array.from(document.body.querySelectorAll('button')).find(

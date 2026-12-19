@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { Button } from '../ui/button';
+import { Checkbox } from '../ui/checkbox';
 
 /**
  * Re-run confirmation for stale and failed cells per prototype r31: an
@@ -49,11 +50,11 @@ export function TabularRerunDialog({
         </DialogHeader>
         {manualCount > 0 ? (
           <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={keepManual}
-              onChange={(event) => setKeepManual(event.target.checked)}
-              className="border-input mt-0.5 size-4 shrink-0 accent-current"
+              onCheckedChange={(checked) => setKeepManual(checked === true)}
+              aria-label={`Keep ${manualCount} manual edits`}
+              className="mt-0.5"
             />
             <span>
               <b>Keep {manualCount} manual edits</b>

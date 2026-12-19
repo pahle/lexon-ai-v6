@@ -6,6 +6,7 @@ import { AuthenticationCodeForm } from './authentication-code-form';
 import { AuthCard } from './auth-card';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { AuthLink, authLinkClass } from './auth-parts';
+import { Button } from '../ui/button';
 export function TwoFactorChallenge({
   returnTo,
 }: {
@@ -37,14 +38,15 @@ export function TwoFactorChallenge({
         }}
       />
       <div className="flex flex-col items-center gap-0.5">
-        <button
+        <Button
           type="button"
+          variant="ghost"
           className={authLinkClass}
           onClick={() => setRecovery((value) => !value)}
         >
           <KeyRound aria-hidden="true" />
           {recovery ? 'Use an authenticator code' : 'Use a recovery code'}
-        </button>
+        </Button>
         <AuthLink href="/sign-in" icon={<ArrowLeft aria-hidden="true" />}>
           Back to sign in
         </AuthLink>

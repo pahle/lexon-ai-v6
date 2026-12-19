@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { useSubmissionLock } from '../forms/use-submission-lock';
 import { LoadingState } from '../states/page-states';
 import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 import { formatRelativeTime } from '../../lib/relative-time';
 import { Badge } from '../ui/badge';
 import {
@@ -334,8 +335,8 @@ export function AccountSecurity() {
           ) : (
             <label className="grid gap-2 text-sm font-medium">
               Type DELETE to confirm
-              <input
-                className="h-8 rounded-[8px] border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              <Input
+                className="h-8"
                 value={deleteConfirmation}
                 onChange={(event) => setDeleteConfirmation(event.target.value)}
                 autoComplete="off"
@@ -390,9 +391,12 @@ export function AccountSecurity() {
         </AlertDialogContent>
       </AlertDialog>
       {security.data.twoFactorEnabled && !security.data.mfaVerified ? (
-        <a href="/two-factor?returnTo=%2Fworkspace%3Fsettings%3Dsecurity">
-          Verify your sign-in
-        </a>
+        <SecurityRow
+          title="Sign-in verification required"
+          description="Verify the second factor before changing security settings."
+          action="Verify sign-in"
+          href="/two-factor?returnTo=%2Fworkspace%3Fsettings%3Dsecurity"
+        />
       ) : null}
     </div>
   );
@@ -403,11 +407,13 @@ function SecurityRow({
   description,
   action,
   onAction,
+  href,
 }: {
   title: string;
   description: string;
   action: string;
-  onAction: () => void;
+  onAction?: () => void;
+  href?: string;
 }) {
   return (
     <div
@@ -420,9 +426,19 @@ function SecurityRow({
           {description}
         </p>
       </div>
-      <Button variant="outline" onClick={onAction}>
-        {action}
-      </Button>
+      {href ? (
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<a href={href} />}
+        >
+          {action}
+        </Button>
+      ) : (
+        <Button variant="outline" onClick={onAction}>
+          {action}
+        </Button>
+      )}
     </div>
   );
 }

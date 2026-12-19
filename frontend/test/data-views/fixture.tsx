@@ -138,7 +138,6 @@ export const columns: DataColumn<Person>[] = [
     header: 'Date',
     width: '116px',
     muted: true,
-    sortable: true,
     cell: (p) => p.date,
   },
 ];

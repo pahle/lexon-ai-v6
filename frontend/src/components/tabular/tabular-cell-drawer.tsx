@@ -9,10 +9,19 @@ import {
   RotateCwIcon,
   XIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import type { TabularCell, TabularColumn, TabularRow } from '@lexon/contracts';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Sheet, SheetContent } from '../ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const STATUS_LABEL = {
   done: 'Done',
@@ -79,19 +88,26 @@ export function TabularCellDrawer({
   const [draftNote, setDraftNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setEditing(false);
     setSaving(false);
     setRetrying(false);
+    closeButtonRef.current?.focus();
   }, [cell.rowId, cell.columnId]);
   const verified = cell.citations.filter(
     (citation) => citation.verificationState === 'verified',
   ).length;
-  return (
-    <aside
-      aria-label="Cell detail"
-      className="border-border flex w-[380px] shrink-0 flex-col border-l"
-    >
+  const isMobile = useIsMobile();
+  const onDrawerKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (editing) setEditing(false);
+    else onClose();
+  };
+  const drawerBody = (
+    <>
       <div className="border-border flex items-start justify-between gap-2 border-b px-4 py-3">
         <div className="min-w-0">
           <h2 className="truncate text-base font-medium">{column.label}</h2>
@@ -102,14 +118,17 @@ export function TabularCellDrawer({
               : ''}
           </p>
         </div>
-        <button
+        <Button
+          ref={closeButtonRef}
           type="button"
+          variant="ghost"
+          size="icon-sm"
           aria-label="Close cell detail"
           onClick={onClose}
-          className="hover:bg-muted focus-visible:ring-ring/50 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-2"
+          className="shrink-0"
         >
           <XIcon className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
         <div className="flex flex-wrap gap-1.5">
@@ -144,12 +163,11 @@ export function TabularCellDrawer({
             >
               Cell value
             </label>
-            <textarea
+            <Textarea
               id="cell-edit-value"
               rows={2}
               value={draftValue}
               onChange={(event) => setDraftValue(event.target.value)}
-              className="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
             />
             <label
               className="text-muted-foreground text-xs"
@@ -157,13 +175,12 @@ export function TabularCellDrawer({
             >
               Reviewer note
             </label>
-            <input
+            <Input
               id="cell-edit-note"
               aria-label="Reviewer note"
               value={draftNote}
               onChange={(event) => setDraftNote(event.target.value)}
               placeholder="Why is this correction accurate?"
-              className="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
             />
             <div className="flex justify-end gap-2">
               <Button
@@ -225,7 +242,7 @@ export function TabularCellDrawer({
                     {citation.verificationState === 'verified' ? (
                       <>
                         <CheckCircle2Icon
-                          className="size-3 text-emerald-600 dark:text-emerald-400"
+                          className="size-3 text-lexon-success"
                           aria-hidden="true"
                         />
                         <span>Verified citation · exact anchor</span>
@@ -233,7 +250,7 @@ export function TabularCellDrawer({
                     ) : citation.verificationState === 'low_confidence' ? (
                       <>
                         <AlertTriangleIcon
-                          className="size-3 text-amber-600 dark:text-amber-400"
+                          className="size-3 text-lexon-warning"
                           aria-hidden="true"
                         />
                         <span>Verified · low-confidence OCR on page scan</span>
@@ -241,7 +258,7 @@ export function TabularCellDrawer({
                     ) : (
                       <>
                         <AlertTriangleIcon
-                          className="size-3 text-amber-600 dark:text-amber-400"
+                          className="size-3 text-lexon-warning"
                           aria-hidden="true"
                         />
                         <span>Citation not yet verified</span>
@@ -309,6 +326,37 @@ export function TabularCellDrawer({
           </Button>
         </div>
       </div>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <Sheet
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+      >
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          aria-label="Cell detail"
+          onKeyDown={onDrawerKeyDown}
+          className="!w-screen !max-w-none gap-0 border-l-0 bg-background p-0 text-foreground"
+        >
+          {drawerBody}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <aside
+      aria-label="Cell detail"
+      onKeyDown={onDrawerKeyDown}
+      className="border-border flex shrink-0 flex-col border-l w-[380px]"
+    >
+      {drawerBody}
     </aside>
   );
 }

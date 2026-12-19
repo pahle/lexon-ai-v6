@@ -45,6 +45,12 @@
   --color-lexon-night: var(--lexon-night);
   --color-lexon-warning: var(--lexon-warning);
   --color-lexon-success: var(--lexon-success);
+  --color-lexon-status-success: var(--lexon-status-success);
+  --color-lexon-status-warning: var(--lexon-status-warning);
+  --color-lexon-status-danger: var(--lexon-status-danger);
+  --color-lexon-verification-verified: var(--lexon-verification-verified);
+  --color-lexon-verification-review: var(--lexon-verification-review);
+  --color-lexon-verification-unverified: var(--lexon-verification-unverified);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -115,6 +121,12 @@
   --lexon-night: #080606;
   --lexon-warning: #8a5300;
   --lexon-success: #2f6b3a;
+  --lexon-status-success: var(--lexon-success);
+  --lexon-status-warning: var(--lexon-warning);
+  --lexon-status-danger: var(--lexon-red-text);
+  --lexon-verification-verified: var(--lexon-success);
+  --lexon-verification-review: var(--lexon-warning);
+  --lexon-verification-unverified: var(--lexon-red-text);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --sidebar-foreground: var(--foreground);
@@ -161,6 +173,12 @@
   --lexon-night: #080606;
   --lexon-warning: #e0a83a;
   --lexon-success: #7cc08a;
+  --lexon-status-success: var(--lexon-success);
+  --lexon-status-warning: var(--lexon-warning);
+  --lexon-status-danger: var(--lexon-red-text);
+  --lexon-verification-verified: var(--lexon-success);
+  --lexon-verification-review: var(--lexon-warning);
+  --lexon-verification-unverified: var(--lexon-red-text);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --sidebar-foreground: var(--foreground);
@@ -201,6 +219,12 @@
   --lexon-night: #080606;
   --lexon-warning: #8a5300;
   --lexon-success: #2f6b3a;
+  --lexon-status-success: var(--lexon-success);
+  --lexon-status-warning: var(--lexon-warning);
+  --lexon-status-danger: var(--lexon-red-text);
+  --lexon-verification-verified: var(--lexon-success);
+  --lexon-verification-review: var(--lexon-warning);
+  --lexon-verification-unverified: var(--lexon-red-text);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --sidebar-foreground: var(--foreground);
@@ -241,6 +265,12 @@
   --lexon-night: #080606;
   --lexon-warning: #e0a83a;
   --lexon-success: #7cc08a;
+  --lexon-status-success: var(--lexon-success);
+  --lexon-status-warning: var(--lexon-warning);
+  --lexon-status-danger: var(--lexon-red-text);
+  --lexon-verification-verified: var(--lexon-success);
+  --lexon-verification-review: var(--lexon-warning);
+  --lexon-verification-unverified: var(--lexon-red-text);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --sidebar-foreground: var(--foreground);
@@ -311,13 +341,14 @@
 @keyframes lexon-citeflash {
   0%,
   55% {
-    box-shadow: 0 0 0 3.5px rgba(179, 32, 42, 0.8);
+    box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--primary) 80%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 1.5px rgba(179, 32, 42, 0.45);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent);
   }
 }
 .lexon-citeflash {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent);
   animation: lexon-citeflash 1.2s ease-out 3;
 }
 @media (prefers-reduced-motion: reduce) {

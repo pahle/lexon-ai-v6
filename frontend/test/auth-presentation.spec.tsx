@@ -238,6 +238,9 @@ test('the onboarding page renders through the shared AuthFrame', () => {
   const onboarding = source('components/organizations/onboarding.tsx');
   expect(onboarding).not.toMatch(/<main\b/);
   expect(onboarding).toContain('presentation="page"');
+  expect(onboarding).toContain('<Empty');
+  expect(onboarding).toContain('Loading invitations');
+  expect(onboarding).toContain('No pending invitations');
 });
 
 test('onboarding shows three steps with 28x4px bars and "Step N of 3"', async () => {

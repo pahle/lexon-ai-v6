@@ -5,6 +5,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { toast } from 'sonner';
 import Link from 'next/link';
 import {
   DownloadIcon,
@@ -67,7 +68,12 @@ export function documentHeaderContent({
       label: 'Retry',
       icon: RotateCcwIcon,
       onSelect: () => {
-        void client.retry(projectId, documentId, {}).then(onRetried);
+        void client
+          .retry(projectId, documentId, {})
+          .then(onRetried)
+          .catch(() =>
+            toast.error('Processing could not be restarted. Please try again.'),
+          );
       },
     });
   if (canMutate)

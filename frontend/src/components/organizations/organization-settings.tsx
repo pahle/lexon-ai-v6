@@ -20,6 +20,7 @@ import {
 } from '../ui/field';
 import { Input } from '../ui/input';
 import { Switch } from '../ui/switch';
+import { Checkbox } from '../ui/checkbox';
 import { FormAlert } from '../forms/form-alert';
 import { PendingButton } from '../forms/pending-button';
 import { useSubmissionLock } from '../forms/use-submission-lock';
@@ -298,10 +299,20 @@ export function OrganizationSettings({
         <Alert role="alert" variant="destructive">
           <AlertTitle>Deletion failed</AlertTitle>
           <AlertDescription>
-            The deletion job stopped with error code {deletionJob.errorCode}.
-            Retry verification or contact support if it fails again.
+            Deletion stopped before completion. Retry deletion or contact
+            support if it fails again.
           </AlertDescription>
         </Alert>
+      ) : null}
+      {deletionJob?.status === 'failed' && deletionJob.errorCode ? (
+        <details className="text-[13px] text-muted-foreground">
+          <summary className="cursor-pointer font-medium text-foreground">
+            Technical details
+          </summary>
+          <code className="mt-1 block font-mono break-all">
+            {deletionJob.errorCode}
+          </code>
+        </details>
       ) : null}
       <SettingsField inline>
         <FieldContent className="gap-0">
@@ -309,8 +320,8 @@ export function OrganizationSettings({
             Delete organization
           </FieldTitle>
           <FieldDescription className={settingsDescriptionClass}>
-            Deletes organization data and destroys its encryption key. Owners
-            can request an export first.
+            Permanently deletes organization data. Owners can request an export
+            first.
           </FieldDescription>
         </FieldContent>
         <FieldContent className="flex-none">
@@ -339,16 +350,16 @@ export function OrganizationSettings({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteStarted
-                ? 'Deleting objects and database rows. Encryption key destruction is verified before completion; a failure leaves the job visible and retryable.'
+                ? 'Deleting organization data. The workspace is unavailable while deletion is in progress; if deletion stops, it can be retried.'
                 : deletionJob?.status === 'failed'
-                  ? 'Object and row deletion finished, but encryption-key destruction could not be verified. The organization remains unavailable and the deletion job stays operator-visible. Completion is impossible until crypto-shredding is confirmed.'
-                  : 'This permanently deletes organization rows, documents, chats, objects, streams, and cache, then destroys the organization encryption key. Backup residue becomes unreadable; complete backup expiry follows the documented backup window.'}
+                  ? 'Deletion stopped before completion. The organization remains unavailable. Retry deletion or contact support if it fails again.'
+                  : 'This permanently deletes documents, chats, workflows, settings, and stored files in this organization. The workspace becomes unavailable immediately, and backup copies expire under the documented retention window.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteStarted ? (
             <div className="flex items-center gap-2.5 text-sm">
               <Spinner aria-hidden="true" />
-              <span>Verifying crypto-shredding…</span>
+              <span>Deleting organization data…</span>
             </div>
           ) : deletionJob?.status === 'failed' ? null : (
             <div className="grid gap-3">
@@ -368,11 +379,10 @@ export function OrganizationSettings({
                 />
               </label>
               <label className="flex items-center gap-2 text-[13px]">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={deleteIrreversible}
-                  onChange={(event) =>
-                    setDeleteIrreversible(event.target.checked)
+                  onCheckedChange={(checked) =>
+                    setDeleteIrreversible(checked === true)
                   }
                 />
                 I understand this cannot be undone.

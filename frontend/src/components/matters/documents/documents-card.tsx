@@ -48,6 +48,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import {
   DataTable,
+  DataStates,
   FloatingActionBar,
   DataTableCard,
   RowMenu,
@@ -56,6 +57,7 @@ import {
 } from '@/components/data-views';
 import type { DocumentsApi } from '@/lib/documents-api';
 import { lifecycleApi } from '@/lib/lifecycle-api';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { DocumentStatus, enrichmentStatus } from './document-status';
 import {
@@ -158,6 +160,7 @@ export const DocumentsCard: FC<{
   const [renaming, setRenaming] = useState<DocumentSummary | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [renamePending, setRenamePending] = useState(false);
+  const [renameError, setRenameError] = useState('');
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -170,6 +173,7 @@ export const DocumentsCard: FC<{
   const [holdPending, setHoldPending] = useState(false);
   const [holdError, setHoldError] = useState('');
 
+  const router = useRouter();
   const canMutate = access !== 'viewer';
   const canManageDocumentHolds = access === 'owner' && orgId !== undefined;
   useEffect(() => {
@@ -216,17 +220,24 @@ export const DocumentsCard: FC<{
     })),
   ];
   const moveItems = (ids: readonly string[]): MoveItem[] =>
-    rows.flatMap((row) =>
-      row.type === 'document' && ids.includes(row.id)
-        ? [
-            {
-              type: 'document' as const,
-              id: row.document.id,
-              name: row.document.displayName,
-            },
-          ]
-        : [],
-    );
+    rows.flatMap<MoveItem>((row) => {
+      if (!ids.includes(row.id)) return [];
+      if (row.type === 'folder')
+        return [
+          {
+            type: 'folder' as const,
+            id: row.folder.id,
+            name: row.folder.name,
+          },
+        ];
+      return [
+        {
+          type: 'document' as const,
+          id: row.document.id,
+          name: row.document.displayName,
+        },
+      ];
+    });
   const dragItemRef = useRef<MoveItem | null>(null);
   const executeMove = async (
     targetFolderId: string | null,
@@ -260,6 +271,54 @@ export const DocumentsCard: FC<{
     return aggregate;
   };
 
+  const announceMoveOutcome = async (
+    move: Promise<MoveExecutionResult>,
+    moving: MoveItem[],
+  ) => {
+    try {
+      const result = await move;
+      if (result.refused.length > 0)
+        toast.error(
+          `${result.refused.length} ${result.refused.length === 1 ? 'item' : 'items'} could not be moved. ${moving.length === 1 ? 'Review the item and try again.' : 'Review the selected items and try again.'}`,
+        );
+    } catch {
+      toast.error('The move could not be completed. Please try again.');
+    }
+  };
+
+  const openDocument = (row: DocumentSummary) => {
+    router.push(`/matters/${projectId}/documents/${row.id}`);
+  };
+
+  const retryProcessing = (row: DocumentSummary) => {
+    void client
+      .retry(projectId, row.id, {})
+      .then(invalidate)
+      .catch(() =>
+        toast.error('Processing could not be retried. Please try again.'),
+      );
+  };
+
+  const retryEnrichment = (
+    row: DocumentSummary,
+    kind: 'ocr' | 'preview',
+  ) => {
+    if (!row.currentVersion) return;
+    const request =
+      kind === 'ocr'
+        ? client.retryOcr(projectId, row.id, row.currentVersion.id)
+        : client.retryPreview(projectId, row.id, row.currentVersion.id);
+    void request
+      .then(invalidate)
+      .catch(() =>
+        toast.error(
+          kind === 'ocr'
+            ? 'OCR could not be restarted. Please try again.'
+            : 'The preview could not be restarted. Please try again.',
+        ),
+      );
+  };
+
   const menuItems = (row: DocumentSummary): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
     const status = row.currentVersion?.status;
@@ -267,9 +326,7 @@ export const DocumentsCard: FC<{
       items.push({
         label: 'Open',
         icon: ExternalLinkIcon,
-        onSelect: () => {
-          window.location.href = `/matters/${projectId}/documents/${row.id}`;
-        },
+        onSelect: () => openDocument(row),
       });
       items.push({
         label: 'Download',
@@ -290,18 +347,18 @@ export const DocumentsCard: FC<{
       items.push({
         label: 'Retry',
         icon: RotateCcwIcon,
+        onSelect: () => retryProcessing(row),
+      });
+    if (canMutate)
+      items.push({
+        label: 'Rename',
+        icon: PenLineIcon,
         onSelect: () => {
-          void client.retry(projectId, row.id, {}).then(invalidate);
+          setRenameValue(row.displayName);
+          setRenameError('');
+          setRenaming(row);
         },
       });
-    items.push({
-      label: 'Rename',
-      icon: PenLineIcon,
-      onSelect: () => {
-        setRenameValue(row.displayName);
-        setRenaming(row);
-      },
-    });
     if (canManageDocumentHolds) {
       const directHold = documentHolds.get(row.id);
       if (directHold) {
@@ -415,7 +472,6 @@ export const DocumentsCard: FC<{
       key: 'uploaded',
       header: 'Uploaded',
       width: '104px',
-      sortable: true,
       cell: (row) =>
         row.type === 'document' && row.document.currentVersion
           ? formatUploaded(row.document.currentVersion.createdAt)
@@ -454,20 +510,8 @@ export const DocumentsCard: FC<{
             const enrichment = enrichmentStatus({
               version: document.currentVersion,
               canMutate,
-              onRetryOcr: () => {
-                void client
-                  .retryOcr(projectId, document.id, document.currentVersion!.id)
-                  .then(invalidate);
-              },
-              onRetryPreview: () => {
-                void client
-                  .retryPreview(
-                    projectId,
-                    document.id,
-                    document.currentVersion!.id,
-                  )
-                  .then(invalidate);
-              },
+              onRetryOcr: () => retryEnrichment(document, 'ocr'),
+              onRetryPreview: () => retryEnrichment(document, 'preview'),
             });
             if (enrichment !== null) return enrichment;
             return (
@@ -487,11 +531,7 @@ export const DocumentsCard: FC<{
                   : {})}
                 {...(document.currentVersion.status === 'failed' && canMutate
                   ? {
-                      onRetry: () => {
-                        void client
-                          .retry(projectId, document.id, {})
-                          .then(invalidate);
-                      },
+                      onRetry: () => retryProcessing(document),
                     }
                   : {})}
               />
@@ -502,34 +542,37 @@ export const DocumentsCard: FC<{
         );
       },
     },
-    ...(canMutate
-      ? [
-          {
-            key: 'menu',
-            header: 'Actions',
-            hideHeader: true,
-            cell: (row: CardRow) =>
-              row.type === 'folder' ? (
-                <RowMenu
-                  items={[
-                    {
-                      label: 'Delete folder',
-                      icon: TrashIcon,
-                      destructive: true,
-                      onSelect: () => setDeletingFolder(row.folder),
-                    },
-                  ]}
-                  label={`Actions for ${row.folder.name}`}
-                />
-              ) : (
-                <RowMenu
-                  items={menuItems(row.document)}
-                  label={`Actions for ${row.document.displayName}`}
-                />
-              ),
-          } satisfies DataColumn<CardRow>,
-        ]
-      : []),
+    {
+      key: 'menu',
+      header: 'Actions',
+      hideHeader: true,
+      width: '56px',
+      cell: (row: CardRow) => {
+        if (row.type === 'folder') {
+          if (!canMutate) return null;
+          return (
+            <RowMenu
+              items={[
+                {
+                  label: 'Delete folder',
+                  icon: TrashIcon,
+                  destructive: true,
+                  onSelect: () => setDeletingFolder(row.folder),
+                },
+              ]}
+              label={`Actions for ${row.folder.name}`}
+            />
+          );
+        }
+        const items = menuItems(row.document);
+        return items.length > 0 ? (
+          <RowMenu
+            items={items}
+            label={`Actions for ${row.document.displayName}`}
+          />
+        ) : null;
+      },
+    } satisfies DataColumn<CardRow>,
   ];
 
   const empty = !loading && rows.length === 0;
@@ -571,16 +614,18 @@ export const DocumentsCard: FC<{
           data-matter-folders
           className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-1 px-4 pb-1 text-[13px] md:px-5"
         >
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setCurrentFolderId(undefined);
               setSelectedIds(new Set());
             }}
-            className="hover:text-foreground focus-visible:ring-ring/50 rounded px-1 font-medium outline-none focus-visible:ring-3"
+            className="h-6 rounded px-1 text-[13px] font-medium"
           >
             Documents
-          </button>
+          </Button>
           {(tree.level?.breadcrumbs ?? []).map((crumb, index, all) => (
             <span key={crumb.id} className="flex min-w-0 items-center gap-1">
               <span aria-hidden="true">/</span>
@@ -592,13 +637,15 @@ export const DocumentsCard: FC<{
                   {crumb.name}
                 </span>
               ) : (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setCurrentFolderId(crumb.id)}
-                  className="hover:text-foreground focus-visible:ring-ring/50 truncate rounded px-1 outline-none focus-visible:ring-3"
+                  className="h-6 max-w-40 truncate rounded px-1 text-[13px] font-medium"
                 >
                   {crumb.name}
-                </button>
+                </Button>
               )}
             </span>
           ))}
@@ -613,27 +660,23 @@ export const DocumentsCard: FC<{
         </div>
       ) : null}
       {empty ? (
-        <div className="flex flex-col items-center gap-1.5 px-5 pt-10 pb-11 text-center">
-          <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-[10px]">
-            <FileIcon className="size-4" aria-hidden />
-          </span>
-          <p className="text-[15px] font-semibold">No documents yet</p>
-          <p className="text-muted-foreground max-w-[360px] text-[13px] leading-normal">
-            Upload PDF, DOCX, DOC, PNG, JPEG, or TIFF files — contracts,
-            evidence, reference — to keep them with this matter. Lexon scans
-            every file for malware before anyone can open it.
-          </p>
-          {canMutate && (
-            <Button
-              type="button"
-              className="mt-2"
-              onClick={() => setUploadOpen(true)}
-            >
-              <UploadIcon className="size-4" aria-hidden />
-              Upload documents
-            </Button>
-          )}
-        </div>
+        <DataStates
+          status="empty"
+          pageSize={5}
+          onRetry={() => undefined}
+          onReset={() => undefined}
+          emptyTitle="No documents yet"
+          emptyText="Upload PDF, DOCX, DOC, PNG, JPEG, or TIFF files — contracts, evidence, reference — to keep them with this matter. Lexon scans every file for malware before anyone can open it."
+          emptyIcon={FileIcon}
+          emptyAction={
+            canMutate ? (
+              <Button type="button" onClick={() => setUploadOpen(true)}>
+                <UploadIcon className="size-4" aria-hidden />
+                Upload documents
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <DataTable
           columns={columns}
@@ -643,11 +686,18 @@ export const DocumentsCard: FC<{
             if (row.type === 'folder') {
               setCurrentFolderId(row.folder.id);
               setSelectedIds(new Set());
+            } else {
+              openDocument(row.document);
             }
           }}
-          isOpenable={(row) => row.type === 'folder'}
+          isOpenable={(row) =>
+            row.type === 'folder' ||
+            row.document.currentVersion?.status === 'ready'
+          }
           openLabel={(row) =>
-            row.type === 'folder' ? `Open ${row.folder.name}` : 'Open row'
+            row.type === 'folder'
+              ? `Open ${row.folder.name}`
+              : `Open ${row.document.displayName}`
           }
           rowAttributes={(row) => ({ 'data-row-id': row.id })}
           rowClassName={(row) =>
@@ -694,7 +744,10 @@ export const DocumentsCard: FC<{
                     event.preventDefault();
                     dragItemRef.current = null;
                     setDropTarget(null);
-                    void executeMove(row.folder.id, [item]);
+                    void announceMoveOutcome(
+                      executeMove(row.folder.id, [item]),
+                      [item],
+                    );
                   },
                 }
               : {}),
@@ -760,16 +813,8 @@ export const DocumentsCard: FC<{
                     badge: enrichmentStatus({
                       version,
                       canMutate,
-                      onRetryOcr: () => {
-                        void client
-                          .retryOcr(projectId, document.id, version.id)
-                          .then(invalidate);
-                      },
-                      onRetryPreview: () => {
-                        void client
-                          .retryPreview(projectId, document.id, version.id)
-                          .then(invalidate);
-                      },
+                      onRetryOcr: () => retryEnrichment(document, 'ocr'),
+                      onRetryPreview: () => retryEnrichment(document, 'preview'),
                     }) ?? (
                       <DocumentStatus
                         status={version.status}
@@ -789,16 +834,19 @@ export const DocumentsCard: FC<{
                     ),
                   }
                 : {}),
-              ...(canMutate
-                ? {
-                    trailing: (
-                      <RowMenu
-                        items={menuItems(document)}
-                        label={`Actions for ${document.displayName}`}
-                      />
-                    ),
-                  }
-                : {}),
+              ...(() => {
+                const items = menuItems(document);
+                return items.length > 0
+                  ? {
+                      trailing: (
+                        <RowMenu
+                          items={items}
+                          label={`Actions for ${document.displayName}`}
+                        />
+                      ),
+                    }
+                  : {};
+              })(),
             };
           }}
         />
@@ -837,7 +885,10 @@ export const DocumentsCard: FC<{
       <Dialog
         open={renaming !== null}
         onOpenChange={(next) => {
-          if (!next) setRenaming(null);
+          if (!next) {
+            setRenaming(null);
+            setRenameError('');
+          }
         }}
       >
         <DialogContent>
@@ -849,6 +900,7 @@ export const DocumentsCard: FC<{
               event.preventDefault();
               if (!renaming || renameValue.trim() === '') return;
               setRenamePending(true);
+              setRenameError('');
               void client
                 .rename(projectId, renaming.id, {
                   displayName: renameValue.trim(),
@@ -857,6 +909,11 @@ export const DocumentsCard: FC<{
                   setRenaming(null);
                   invalidate();
                 })
+                .catch(() =>
+                  setRenameError(
+                    'The document could not be renamed. Please try again.',
+                  ),
+                )
                 .finally(() => setRenamePending(false));
             }}
           >
@@ -865,19 +922,34 @@ export const DocumentsCard: FC<{
               <Input
                 id="document-rename-input"
                 value={renameValue}
-                onChange={(event) => setRenameValue(event.target.value)}
+                onChange={(event) => {
+                  setRenameValue(event.target.value);
+                  setRenameError('');
+                }}
                 disabled={renamePending}
+                aria-invalid={renameError ? true : undefined}
               />
             </Field>
+            {renameError ? (
+              <p role="alert" className="text-destructive mt-3 text-sm">
+                {renameError}
+              </p>
+            ) : null}
             <DialogFooter className="mt-4">
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setRenaming(null)}
+                onClick={() => {
+                  setRenaming(null);
+                  setRenameError('');
+                }}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={renamePending}>
+              <Button
+                type="submit"
+                disabled={renamePending || renameValue.trim() === ''}
+              >
                 Rename
               </Button>
             </DialogFooter>

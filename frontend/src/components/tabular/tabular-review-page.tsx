@@ -12,6 +12,7 @@ import {
   PlayIcon,
   CheckCircle2Icon,
   PlusIcon,
+  EllipsisIcon,
 } from 'lucide-react';
 import type {
   TabularCell,
@@ -34,6 +35,12 @@ import { TabularChatPanel } from './tabular-chat-panel';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 
 type Selection = { rowId: string; columnId: string } | null;
 
@@ -71,7 +78,9 @@ function useTabularStream(
   onRunEvent?: (runId: string, status: string) => void,
 ) {
   const queryClient = useQueryClient();
+  const [disconnected, setDisconnected] = useState(false);
   useEffect(() => {
+    setDisconnected(false);
     const source = new EventSource(client.eventsUrl(reviewId));
     const onMessage = (raw: MessageEvent) => {
       try {
@@ -79,6 +88,7 @@ function useTabularStream(
           JSON.parse(raw.data as string),
         );
         if (!parsed.success) return;
+        setDisconnected(false);
         if (parsed.data.type === 'export_status') {
           onExportEvent?.(parsed.data.exportId, parsed.data.status);
           return;
@@ -104,17 +114,53 @@ function useTabularStream(
           (current) =>
             current ? applyStreamEvent(current, parsed.data) : current,
         );
+        if (
+          parsed.data.type === 'cell_status' &&
+          parsed.data.status === 'done'
+        ) {
+          const { rowId, columnId } = parsed.data;
+          void client
+            .cell?.(reviewId, rowId, columnId)
+            .then((cell) => {
+              queryClient.setQueryData<TabularReviewDetail>(
+                ['tabular-review', reviewId],
+                (current) =>
+                  current
+                    ? {
+                        ...current,
+                        cells: current.cells.map((entry) =>
+                          entry.rowId === rowId &&
+                          entry.columnId === columnId &&
+                          entry.version <= cell.version
+                            ? cell
+                            : entry,
+                        ),
+                      }
+                    : current,
+              );
+            })
+            .catch(() =>
+              queryClient.invalidateQueries({
+                queryKey: ['tabular-review', reviewId],
+              }),
+            );
+        }
       } catch {
         // A malformed event must never break the lane; the snapshot
         // invalidation path resyncs authoritative state.
       }
     };
+    const onError = () => setDisconnected(true);
+    const onOpen = () => setDisconnected(false);
     source.addEventListener('message', onMessage);
+    source.onerror = onError;
+    source.onopen = onOpen;
     return () => {
       source.removeEventListener('message', onMessage);
       source.close();
     };
   }, [client, reviewId, queryClient, onExportEvent, onRunEvent]);
+  return disconnected ? 'reconnecting' : 'connected';
 }
 
 function countByStatus(cells: TabularCell[]) {
@@ -184,10 +230,19 @@ export function TabularReviewPage({
     setExportState((current) =>
       current && current.id === exportId
         ? { ...current, status: status as typeof current.status }
-        : current,
+        : {
+            id: exportId,
+            status: status as
+              'queued' | 'running' | 'ready' | 'failed' | 'expired',
+          },
     );
   }, []);
-  useTabularStream(client, reviewId, handleExportEvent, handleRunEvent);
+  const streamState = useTabularStream(
+    client,
+    reviewId,
+    handleExportEvent,
+    handleRunEvent,
+  );
 
   const detail = detailQuery.data;
   const { identity } = useWorkspace();
@@ -231,6 +286,24 @@ export function TabularReviewPage({
       null,
     [detail, selected],
   );
+
+  const requestExport = async () => {
+    setActionError(null);
+    try {
+      const created = await client.requestExport(reviewId, {
+        includeInactiveColumns: false,
+      });
+      setExportState((current) =>
+        current &&
+        current.id === created.id &&
+        (current.status === 'ready' || current.status === 'failed')
+          ? current
+          : { id: created.id, status: created.status },
+      );
+    } catch {
+      setActionError('The export could not be started.');
+    }
+  };
 
   const openCostEstimate = async () => {
     setActionError(null);
@@ -313,12 +386,17 @@ export function TabularReviewPage({
   const complete = counts!.done;
   const percent = total === 0 ? 0 : Math.round((complete / total) * 100);
   const running = detail.status === 'running';
+  const settledWithoutAnswers =
+    total > 0 &&
+    counts!.done > 0 &&
+    counts!.running + counts!.pending === 0 &&
+    detail.cells.every((cell) => cell.status !== 'done' || cell.value === null);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3 md:px-6">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <h1 className="font-serif text-[24px] leading-[normal] font-normal tracking-[-0.005em]">
+          <h1 className="font-serif text-[26px] leading-[1.15] font-normal tracking-[-0.005em] md:text-[30px]">
             {detail.name}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
@@ -344,20 +422,7 @@ export function TabularReviewPage({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              void client
-                .requestExport(reviewId, { includeInactiveColumns: false })
-                .then((created) =>
-                  setExportState({ id: created.id, status: created.status }),
-                )
-                .catch((cause: unknown) =>
-                  setActionError(
-                    cause instanceof Error
-                      ? cause.message
-                      : 'The export could not be started.',
-                  ),
-                );
-            }}
+            onClick={() => void requestExport()}
           >
             <DownloadIcon aria-hidden="true" />
             Export XLSX
@@ -380,12 +445,8 @@ export function TabularReviewPage({
                 if (activeRunId === null) return;
                 void client
                   .cancelRun(reviewId, activeRunId)
-                  .catch((cause: unknown) =>
-                    setActionError(
-                      cause instanceof Error
-                        ? cause.message
-                        : 'The run could not be cancelled.',
-                    ),
+                  .catch(() =>
+                    setActionError('The run could not be cancelled.'),
                   );
               }}
             >
@@ -393,35 +454,38 @@ export function TabularReviewPage({
               Cancel run
             </Button>
           ) : null}
-          {detail.canRun && counts!.stale + counts!.error > 0 && !running ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setRerunOpen(true)}
-            >
-              <RefreshCwIcon aria-hidden="true" />
-              Re-run stale/failed
-            </Button>
-          ) : null}
-          {detail.canEdit ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setAddDocumentsOpen(true)}
-            >
-              <PlusIcon aria-hidden="true" />
-              Add documents
-            </Button>
-          ) : null}
-          {detail.canEdit ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setAddColumnOpen(true)}
-            >
-              <PlusIcon aria-hidden="true" />
-              Add column
-            </Button>
+          {detail.canEdit || detail.canRun ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="outline" size="sm" />}
+              >
+                <EllipsisIcon aria-hidden="true" />
+                Review actions
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {detail.canEdit ? (
+                  <DropdownMenuItem onClick={() => setAddDocumentsOpen(true)}>
+                    <PlusIcon aria-hidden="true" />
+                    Add documents
+                  </DropdownMenuItem>
+                ) : null}
+                {detail.canEdit ? (
+                  <DropdownMenuItem onClick={() => setAddColumnOpen(true)}>
+                    <PlusIcon aria-hidden="true" />
+                    Add column
+                  </DropdownMenuItem>
+                ) : null}
+                {detail.canRun ? (
+                  <DropdownMenuItem
+                    disabled={running || counts!.stale + counts!.error === 0}
+                    onClick={() => setRerunOpen(true)}
+                  >
+                    <RefreshCwIcon aria-hidden="true" />
+                    Re-run stale/failed
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
           {detail.canRun && !running ? (
             <Button size="sm" onClick={() => void openCostEstimate()}>
@@ -431,20 +495,36 @@ export function TabularReviewPage({
           ) : null}
         </div>
       </div>
+      {actionError ? (
+        <div className="border-border border-b px-4 py-2 md:px-6">
+          <p
+            role="alert"
+            data-slot="action-error"
+            className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-3 py-2 text-sm"
+          >
+            {actionError}
+          </p>
+        </div>
+      ) : null}
       <div
         role="status"
-        className="border-border flex items-center gap-3 border-b px-4 py-2 md:px-6"
+        className="border-border flex flex-wrap items-center gap-3 border-b px-4 py-2 md:px-6"
       >
         {running ? (
           <Spinner className="size-3.5" aria-hidden="true" />
+        ) : settledWithoutAnswers ? (
+          <RefreshCwIcon
+            className="text-lexon-warning size-3.5"
+            aria-hidden="true"
+          />
         ) : detail.status === 'complete' ? (
           <CheckCircle2Icon
-            className="size-3.5 text-emerald-600 dark:text-emerald-400"
+            className="size-3.5 text-lexon-success"
             aria-hidden="true"
           />
         ) : detail.status === 'rerun_needed' ? (
           <RefreshCwIcon
-            className="size-3.5 text-amber-600 dark:text-amber-400"
+            className="size-3.5 text-lexon-warning"
             aria-hidden="true"
           />
         ) : (
@@ -464,6 +544,12 @@ export function TabularReviewPage({
               {counts!.manual > 0
                 ? ` · ${counts!.manual} manual edits protected`
                 : ''}
+            </>
+          ) : settledWithoutAnswers ? (
+            <>
+              <b>Run finished with no extracted answers.</b> Check the source
+              documents or adjust the column questions, then run the review
+              again.
             </>
           ) : detail.status === 'rerun_needed' ? (
             <>
@@ -486,6 +572,11 @@ export function TabularReviewPage({
             </>
           )}
         </span>
+        {streamState === 'reconnecting' ? (
+          <span className="border-lexon-warning/40 bg-lexon-warning/10 text-lexon-warning rounded-full border px-2 py-0.5 text-xs whitespace-nowrap">
+            Live updates disconnected. Reconnecting…
+          </span>
+        ) : null}
         <span className="bg-muted relative h-1.5 w-32 overflow-hidden rounded-full">
           <span
             className="bg-primary absolute inset-y-0 left-0 rounded-full transition-[width]"
@@ -539,11 +630,7 @@ export function TabularReviewPage({
                       : current,
                 );
               } catch (error) {
-                setActionError(
-                  error instanceof Error
-                    ? error.message
-                    : 'The manual edit could not be saved.',
-                );
+                setActionError('The manual edit could not be saved.');
                 throw error;
               }
             }}
@@ -554,11 +641,7 @@ export function TabularReviewPage({
                   columnIds: [selectedCell.columnId],
                 });
               } catch (error) {
-                setActionError(
-                  error instanceof Error
-                    ? error.message
-                    : 'The cell could not be retried.',
-                );
+                setActionError('The cell could not be retried.');
                 throw error;
               }
             }}
@@ -582,7 +665,7 @@ export function TabularReviewPage({
               <>
                 <b>XLSX export ready</b>
                 <span className="text-muted-foreground block text-xs">
-                  vendor-agreement-risk-matrix.xlsx · Export download is
+                  The workbook for “{detail.name}” is ready. Export download is
                   audited.
                 </span>
               </>
@@ -603,21 +686,35 @@ export function TabularReviewPage({
             )}
           </span>
           {exportState.status === 'ready' ? (
-            <a
-              href={client.exportDownloadUrl(reviewId, exportState.id)}
-              className="border-input bg-background hover:bg-muted inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm"
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={
+                <a href={client.exportDownloadUrl(reviewId, exportState.id)} />
+              }
             >
-              <DownloadIcon className="size-3.5" aria-hidden="true" />
+              <DownloadIcon aria-hidden="true" />
               Download
-            </a>
+            </Button>
           ) : null}
-          <button
+          {exportState.status === 'failed' ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void requestExport()}
+            >
+              Retry export
+            </Button>
+          ) : null}
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setExportState(null)}
-            className="hover:bg-muted shrink-0 cursor-pointer rounded-md px-2 py-1 text-sm"
           >
             Dismiss
-          </button>
+          </Button>
         </div>
       ) : null}
       {editingColumnId !== null && detail
@@ -697,11 +794,6 @@ export function TabularReviewPage({
           members={shareMembers}
           onClose={() => setShareOpen(false)}
         />
-      ) : null}
-      {actionError ? (
-        <p role="alert" className="text-destructive px-4 py-1 text-xs">
-          {actionError}
-        </p>
       ) : null}
       {costEstimate || estimateState === 'estimating' ? (
         costEstimate ? (
