@@ -208,3 +208,35 @@ test('a stale query response never overwrites trailing keystrokes', async () => 
   );
   expect(input.value).toBe('abcd');
 });
+
+
+test('Reset clears even when the debounced parent query is still catching up', async () => {
+  vi.useRealTimers();
+  const onReset = vi.fn();
+  const view = await render(
+    <DataToolbar query="" onQuery={vi.fn()} onReset={onReset} />,
+  );
+  const input = view.container.querySelector('input')!;
+  await typeInto(input, 'abcd');
+  await view.rerender(
+    <DataToolbar query="abc" onQuery={vi.fn()} onReset={onReset} />,
+  );
+  expect(input.value).toBe('abcd');
+  await click(byText(view.container, 'button', 'Reset')!);
+  await view.rerender(
+    <DataToolbar query="" onQuery={vi.fn()} onReset={onReset} />,
+  );
+  expect(input.value).toBe('');
+});
+
+test('an external query change still reaches a clean input', async () => {
+  const view = await render(
+    <DataToolbar query="con" onQuery={vi.fn()} onReset={vi.fn()} />,
+  );
+  const input = () => view.container.querySelector('input') as HTMLInputElement;
+  expect(input().value).toBe('con');
+  await view.rerender(
+    <DataToolbar query="contract" onQuery={vi.fn()} onReset={vi.fn()} />,
+  );
+  expect(input().value).toBe('contract');
+});

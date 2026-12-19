@@ -1,7 +1,8 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import type { FC, KeyboardEvent, ReactNode } from 'react';
+import { useRef, type FC, type KeyboardEvent, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 
 export type DataTab = { value: string; label: string; count?: number };
 
@@ -17,43 +18,54 @@ export const DataTabs: FC<{
   value: string;
   onChange: (value: string) => void;
 }> = ({ tabs, value, onChange }) => {
-  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const delta =
-      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!delta) return;
-    event.preventDefault();
-    const next = tabs[(index + delta + tabs.length) % tabs.length]!;
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activate = (index: number) => {
+    const next = tabs[index];
+    if (!next) return;
     onChange(next.value);
-    (
-      event.currentTarget.parentElement?.children[tabs.indexOf(next)] as
-        HTMLElement | undefined
-    )?.focus();
+    refs.current[index]?.focus();
+  };
+  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const keyMap: Record<string, number | undefined> = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    const next = keyMap[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    activate(next);
   };
   return (
     <div role="tablist" className="border-border -mb-1 flex gap-1 border-b">
       {tabs.map((tab, index) => {
         const on = tab.value === value;
         return (
-          <button
+          <Button
             key={tab.value}
+            ref={(element) => {
+              refs.current[index] = element;
+            }}
             type="button"
             role="tab"
+            variant="ghost"
             aria-selected={on}
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(tab.value)}
             onKeyDown={(event) => move(event, index)}
             className={cn(
-              'focus-visible:ring-ring/50 -mb-px mr-4 inline-flex h-10 cursor-pointer items-center gap-2 border-b-2 px-1 text-sm font-medium outline-none focus-visible:ring-3',
+              '-mb-px mr-4 h-10 rounded-none border-transparent border-b-2 bg-transparent px-1 text-sm font-medium hover:bg-transparent',
               on
-                ? 'text-foreground border-foreground'
-                : 'text-muted-foreground border-transparent',
+                ? 'text-foreground border-b-foreground'
+                : 'text-muted-foreground border-b-transparent',
             )}
           >
             {tab.label}
             {tab.count !== undefined ? (
               <CountPill>{tab.count}</CountPill>
             ) : null}
-          </button>
+          </Button>
         );
       })}
     </div>

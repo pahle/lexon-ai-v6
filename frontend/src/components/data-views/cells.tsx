@@ -1,6 +1,7 @@
 import { ChevronRightIcon, MailIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { FC, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type Shape = 'person' | 'organization' | 'invitation';
@@ -117,7 +118,7 @@ export const OnOffDot: FC<{ on: boolean }> = ({ on }) => (
       aria-hidden="true"
       className={cn(
         'size-1.5 rounded-full',
-        on ? 'bg-[#2F8F5B]' : 'bg-muted-foreground',
+        on ? 'bg-lexon-success' : 'bg-muted-foreground',
       )}
     />
     {on ? 'On' : 'Off'}
@@ -148,21 +149,29 @@ export const OpenCell: FC<{
   onOpen?: () => void;
   href?: string;
 }> = ({ label, onOpen, href }) => {
-  const cls =
-    'text-muted-foreground hover:bg-muted focus-visible:ring-ring/50 inline-flex size-7 items-center justify-center rounded-md outline-none focus-visible:ring-3';
   const icon = <ChevronRightIcon className="size-4" aria-hidden="true" />;
-  return href ? (
-    <Link href={href} aria-label={`Open ${label}`} className={cls}>
-      {icon}
-    </Link>
-  ) : (
-    <button
+  if (href)
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Open ${label}`}
+        nativeButton={false}
+        render={<Link href={href} />}
+      >
+        {icon}
+      </Button>
+    );
+  return (
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-sm"
       aria-label={`Open ${label}`}
       onClick={onOpen}
-      className={cls}
     >
       {icon}
-    </button>
+    </Button>
   );
 };
