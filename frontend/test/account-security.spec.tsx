@@ -73,9 +73,40 @@ test('dismissed recovery codes leave no rendered copy or stored value', async ()
       <p>Saved</p>
     );
   }
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+  const print = vi.fn();
+  window.print = print;
   const view = await render(<Host />);
   expect(view.container.textContent).toContain('recovery-secret-sentinel');
-  await act(async () => view.container.querySelector('button')!.click());
+  const copy = [...view.container.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Copy codes',
+  ) as HTMLButtonElement;
+  const download = view.container.querySelector<HTMLAnchorElement>(
+    'a[download="lexon-recovery-codes.txt"]',
+  );
+  const printButton = [...view.container.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Print codes',
+  ) as HTMLButtonElement;
+  const confirm = [...view.container.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'I saved my recovery codes',
+  ) as HTMLButtonElement;
+  expect(copy).toBeDefined();
+  expect(download).not.toBeNull();
+  expect(printButton).toBeDefined();
+  expect(confirm.disabled).toBe(true);
+  await act(async () => copy.click());
+  expect(writeText).toHaveBeenCalledWith('recovery-secret-sentinel');
+  await act(async () => printButton.click());
+  expect(print).toHaveBeenCalledTimes(1);
+  await act(async () =>
+    view.container.querySelector<HTMLElement>('[role="checkbox"]')!.click(),
+  );
+  expect(confirm.disabled).toBe(false);
+  await act(async () => confirm.click());
   expect(view.container.textContent?.includes('recovery-secret-sentinel')).toBe(
     false,
   );
@@ -121,7 +152,9 @@ test('recovery codes use h1 in standalone enrollment and h2 within account secur
   });
   await settle();
   await act(async () =>
-    (standalone.container.querySelector('button') as HTMLButtonElement).click(),
+    [...standalone.container.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Complete enrollment')!
+      .click(),
   );
   expect(standalone.container.querySelectorAll('h1')).toHaveLength(1);
   expect(standalone.container.querySelectorAll('h2')).toHaveLength(0);
@@ -143,6 +176,53 @@ test('recovery codes use h1 in standalone enrollment and h2 within account secur
   await embedded.unmount();
   vi.unstubAllGlobals();
 });
+
+test('two-factor enrollment presents a scannable QR code with a collapsed manual setup key', async () => {
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+  const view = await render(
+    <TwoFactorEnrollment onComplete={async () => {}} />,
+  );
+  const password = view.container.querySelector(
+    'input[autocomplete="current-password"]',
+  ) as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(password, 'Strong-password-4!');
+    password.dispatchEvent(new Event('input', { bubbles: true }));
+    password.dispatchEvent(new Event('change', { bubbles: true }));
+    view.container
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await settle();
+  const qr = view.container.querySelector('[data-testid="authenticator-qr"]');
+  expect(qr).not.toBeNull();
+  expect(qr?.getAttribute('role')).toBe('img');
+  expect(qr?.getAttribute('aria-label')).toContain('authenticator');
+  expect(qr?.querySelectorAll('rect').length).toBeGreaterThan(100);
+  const manual = view.container.querySelector('details');
+  expect(manual?.hasAttribute('open')).toBe(false);
+  expect(manual?.textContent).toContain('setup key');
+  expect(view.container.textContent).toContain(
+    'Scan this code with your authenticator app',
+  );
+  await view.unmount();
+  vi.unstubAllGlobals();
+});
+
+test('the two-factor challenge authenticator/recovery toggle uses the button primitive', async () => {
+  const { TwoFactorChallenge } =
+    await import('../src/components/auth/two-factor-challenge');
+  const view = await render(<TwoFactorChallenge />);
+  const toggle = [...view.container.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes('Use a recovery code'),
+  );
+  expect(toggle?.getAttribute('data-slot')).toBe('button');
+  await view.unmount();
+});
+
 test('session list shows each device as the prototype draws it and signs out only by safe id', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-18T12:00:00.000Z'));
@@ -749,6 +829,44 @@ test('security page embeds session errors without a nested main', async () => {
   await factor.unmount();
   disableTwoFactor.mockClear();
   generateBackupCodes.mockClear();
+  vi.unstubAllGlobals();
+});
+
+test('unverified two-factor sign-in is a warning row with an explicit action', async () => {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/identity/security')
+      return Response.json({
+        version: 1,
+        twoFactorEnabled: true,
+        mfaVerified: false,
+        reauthenticationExpiresAt: null,
+        recoveryCodesRemaining: 8,
+        passwordChangedAt: null,
+      });
+    if (path === '/api/identity/sessions') return Response.json([]);
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  const view = await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AccountSecurity />
+    </QueryClientProvider>,
+  );
+  await settle();
+  const row = [
+    ...view.container.querySelectorAll('[data-slot="security-row"]'),
+  ].find((item) => item.textContent?.includes('Sign-in verification required'));
+  expect(row).toBeDefined();
+  expect(row?.textContent).toContain(
+    'Verify the second factor before changing security settings.',
+  );
+  const action = row?.querySelector(
+    'a[href="/two-factor?returnTo=%2Fworkspace%3Fsettings%3Dsecurity"]',
+  );
+  expect(action?.textContent).toBe('Verify sign-in');
+  expect(action?.className).toContain('inline-flex');
+  expect(view.container.querySelector('a:not([class])')).toBeNull();
+  await view.unmount();
   vi.unstubAllGlobals();
 });
 

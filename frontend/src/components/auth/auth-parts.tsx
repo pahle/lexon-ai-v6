@@ -83,7 +83,7 @@ export const authInputClass =
   'h-11 bg-background px-3.5 text-[15px] md:text-[15px] dark:bg-background disabled:opacity-60 disabled:bg-background dark:disabled:bg-background aria-invalid:border-lexon-red-text aria-invalid:ring-0 dark:aria-invalid:border-lexon-red-text dark:aria-invalid:ring-0';
 
 // Full-width primary button, 40px.
-export const authButtonClass = 'w-full disabled:opacity-100';
+export const authButtonClass = 'w-full';
 
 // Onboarding progress: 28x4px bars (done = foreground) and "Step N of 3".
 export function AuthSteps({
