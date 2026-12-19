@@ -37,16 +37,27 @@ import {
   type MoveResult,
 } from '@lexon/contracts';
 import { parseJsonResponse, requestJson } from './request-json';
+import type { ErrorCorrelation } from './request-json';
 
 export class LibraryClientError extends Error {
+  readonly requestId?: string;
+  readonly transport?: true;
+
   constructor(
     readonly code: string,
-    readonly status: number,
+    readonly status: number | null,
     message = 'The library request could not be completed.',
+    metadata: ErrorCorrelation = {},
   ) {
     super(message);
     this.name = 'LibraryClientError';
+    if (metadata.requestId !== undefined) this.requestId = metadata.requestId;
+    if (metadata.transport !== undefined) this.transport = metadata.transport;
   }
+}
+
+function correlation(requestId: string | null): ErrorCorrelation {
+  return requestId === null ? {} : { requestId };
 }
 
 export type LibraryTreeInput = {
@@ -136,15 +147,16 @@ export type LibraryApi = {
 
 const invalidResponse = () =>
   new LibraryClientError(
-    'INVALID_RESPONSE',
-    0,
+    'MALFORMED_RESPONSE',
+    null,
     'The server did not return a valid library response.',
   );
 const unavailable = () =>
   new LibraryClientError(
-    'NETWORK_UNAVAILABLE',
-    0,
+    'NETWORK_OFFLINE',
+    null,
     'The library is unavailable. Check your connection and try again.',
+    { transport: true },
   );
 
 function assertSameOrigin(baseUrl: string) {
@@ -155,16 +167,25 @@ function assertSameOrigin(baseUrl: string) {
 }
 
 async function errorFrom(response: Response) {
+  const headerRequestId = response.headers.get('x-request-id');
   try {
-    const parsed = ErrorResponseSchema.parse(await response.json());
-    return new LibraryClientError(
-      parsed.error.code,
-      response.status,
-      parsed.error.message,
-    );
+    const parsed = ErrorResponseSchema.safeParse(await response.json());
+    if (parsed.success)
+      return new LibraryClientError(
+        parsed.data.error.code,
+        response.status,
+        parsed.data.error.message,
+        correlation(parsed.data.requestId ?? headerRequestId),
+      );
   } catch {
-    return new LibraryClientError('REQUEST_FAILED', response.status);
+    // Use the fixed safe malformed-response fallback below.
   }
+  return new LibraryClientError(
+    'MALFORMED_RESPONSE',
+    response.status,
+    'The server did not return a valid library response.',
+    correlation(headerRequestId),
+  );
 }
 
 export function createLibraryClient({

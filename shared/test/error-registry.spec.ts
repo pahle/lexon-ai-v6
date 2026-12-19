@@ -20,9 +20,10 @@ describe('error registry', () => {
     const codes = [
       ...IdentityErrorCodeSchema.options,
       ...safeErrorCodes(),
-    ].filter((code) => !(GENERIC_ERROR_CODES as readonly string[]).includes(code));
-    for (const code of codes)
-      expect(ERROR_CODE_REGISTRY).toHaveProperty(code);
+    ].filter(
+      (code) => !(GENERIC_ERROR_CODES as readonly string[]).includes(code),
+    );
+    for (const code of codes) expect(ERROR_CODE_REGISTRY).toHaveProperty(code);
   });
 
   it('does not register generic status-derived codes', () => {
@@ -40,9 +41,12 @@ describe('error registry', () => {
     }
   });
 
-  it('provides a default action for every category', () => {
-    for (const category of ErrorCategorySchema.options)
-      expect(CATEGORY_DEFAULT_ACTION).toHaveProperty(category);
+  it('provides exactly one valid default action for every category', () => {
+    expect(Object.keys(CATEGORY_DEFAULT_ACTION).sort()).toEqual(
+      [...ErrorCategorySchema.options].sort(),
+    );
+    for (const action of Object.values(CATEGORY_DEFAULT_ACTION))
+      expect(ErrorActionSchema.safeParse(action).success).toBe(true);
   });
 
   it('registers every client-produced error code', () => {

@@ -420,7 +420,7 @@ test('Resend failure toasts the safe message', async () => {
   await click(button('Resend invitation')!);
   await settleUntil(() => toastError.mock.calls.length > 0);
   expect(toastError).toHaveBeenCalledWith(
-    'Unable to complete this action. Refresh and check your access.',
+    'The service is busy. Wait a moment, then try again.',
   );
   expect(toastSuccess).not.toHaveBeenCalled();
   await v.unmount();
@@ -501,7 +501,7 @@ test('Cancel provisioning: dismissing the dialog makes no request; a failure toa
   await click(button('Cancel provisioning', dialog)!);
   await settleUntil(() => toastError.mock.calls.length > 0);
   expect(toastError).toHaveBeenCalledWith(
-    'Unable to complete this action. Refresh and check your access.',
+    'You do not have access. Ask the owner or an admin for access.',
   );
   expect(nav.push).not.toHaveBeenCalled();
   await v.unmount();
@@ -583,7 +583,7 @@ test('Resend in flight locks Cancel and Replace; failure and success unlock them
   await act(async () => rejectResend(new TypeError('network failure')));
   await settleUntil(() => toastError.mock.calls.length > 0);
   expect(toastError).toHaveBeenCalledWith(
-    'Service temporarily unavailable. Please try again.',
+    'You are offline. Check your connection. Reconnect, then try again.',
   );
   await settle();
   expect(locked()).toEqual([false, false, false, false]);
@@ -620,7 +620,7 @@ test('Cancel provisioning failure never shows the server message', async () => {
   await click(button('Cancel provisioning', dialog)!);
   await settleUntil(() => toastError.mock.calls.length > 0);
   expect(toastError).toHaveBeenCalledWith(
-    'Unable to complete this action. Refresh and check your access.',
+    'You do not have access. Ask the owner or an admin for access.',
   );
   expect(JSON.stringify(toastError.mock.calls)).not.toContain(
     'Private failure',

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import * as contracts from '@lexon/contracts';
 import type { IdentityApi } from '@lexon/contracts';
 import { parseJsonResponse, requestJson } from './request-json';
+import type { ErrorCorrelation } from './request-json';
 export const IDENTITY_FALLBACK_HINT_EVENT =
   'lexon:identity-fallback-hint' as const;
 export type IdentityFallbackReason =
@@ -39,18 +40,30 @@ export function notifyIdentityFallbackHint(
 export const SLUG_TAKEN_MESSAGE =
   'That team slug is already taken. Choose another.';
 export class IdentityClientError extends Error {
+  readonly requestId?: string;
+  readonly transport?: true;
+
   constructor(
     readonly code: string,
-    readonly status: number,
+    readonly status: number | null,
+    metadata: ErrorCorrelation = {},
   ) {
     super(
-      status === 503
-        ? 'Service temporarily unavailable.'
-        : status === 401
-          ? 'Sign in to continue.'
-          : 'Unable to complete the request.',
+      code === 'NETWORK_OFFLINE'
+        ? 'You are offline. Check your connection and try again.'
+        : status === 503
+          ? 'Service temporarily unavailable.'
+          : status === 401
+            ? 'Sign in to continue.'
+            : 'Unable to complete the request.',
     );
+    if (metadata.requestId !== undefined) this.requestId = metadata.requestId;
+    if (metadata.transport !== undefined) this.transport = metadata.transport;
   }
+}
+
+function correlation(requestId: string | null): ErrorCorrelation {
+  return requestId === null ? {} : { requestId };
 }
 interface ClientOptions {
   baseUrl: string;
@@ -87,7 +100,8 @@ export function buildIdentityClient(
         body,
         headers: serverCookie ? { cookie: serverCookie } : {},
       },
-      () => new IdentityClientError('AUTH_UNAVAILABLE', 503),
+      () =>
+        new IdentityClientError('NETWORK_OFFLINE', null, { transport: true }),
     );
     if (
       path !== '/identity' &&
@@ -97,21 +111,34 @@ export function buildIdentityClient(
       notifyIdentityFallbackHint(response);
     }
     if (!response.ok) {
-      let code = 'AUTH_UNAVAILABLE';
+      const headerRequestId = response.headers.get('x-request-id');
+      let code = 'MALFORMED_RESPONSE';
+      let requestId = headerRequestId;
       try {
         const data = (await response.json()) as unknown;
         const parsed = contracts.IdentityErrorResponseSchema.safeParse(data);
-        if (parsed.success) code = parsed.data.error.code;
-        else if (response.status === 401) code = 'AUTH_REQUIRED';
+        if (parsed.success) {
+          code = parsed.data.error.code;
+          requestId = parsed.data.requestId ?? headerRequestId;
+        }
       } catch {
-        /* Use the fixed safe fallback for malformed error responses. */
+        /* Use the fixed safe malformed-response fallback. */
       }
-      throw new IdentityClientError(code, response.status);
+      throw new IdentityClientError(
+        code,
+        response.status,
+        correlation(requestId),
+      );
     }
     return parseJsonResponse(
       response,
       schema,
-      () => new IdentityClientError('AUTH_UNAVAILABLE', 503),
+      () =>
+        new IdentityClientError(
+          'MALFORMED_RESPONSE',
+          response.status,
+          correlation(response.headers.get('x-request-id')),
+        ),
     );
   }
   const withPage = (path: string, input: unknown) => {

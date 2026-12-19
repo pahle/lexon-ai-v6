@@ -33,8 +33,16 @@ test.each([
   'reports %s as Setup unavailable',
   async (_case, value, respond) => {
     vi.stubGlobal('fetch', vi.fn<typeof globalThis.fetch>(respond));
-    await expect(setupCommand('complete', value)).rejects.toThrow(
-      new Error('Setup unavailable'),
+    const failure = await setupCommand('complete', value).catch(
+      (error: unknown) => error,
     );
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe('Setup unavailable');
+    if (_case === 'a network failure')
+      expect(failure).toMatchObject({
+        code: 'NETWORK_OFFLINE',
+        status: null,
+        transport: true,
+      });
   },
 );

@@ -8,7 +8,10 @@ import {
   NoAccessState,
 } from '../src/components/states/page-states';
 import { PageHeader } from '../src/components/shell/page-header';
-import { QueryFailure } from '../src/components/organizations/page-state';
+import {
+  identityMessage,
+  QueryFailure,
+} from '../src/components/organizations/page-state';
 import { IdentityClientError } from '../src/lib/identity-client';
 
 test('shared states use status and alert semantics, with owned actions and safe copy', async () => {
@@ -77,12 +80,21 @@ test('query failures show safe copy and never render or log exception details', 
 
   expect(host.textContent).not.toContain(secret);
   expect(host.textContent).toContain(
-    'Unable to complete this action. Refresh and check your access.',
+    'You do not have access to organizations. Ask the owner or an admin for access.',
   );
   expect(logger).not.toHaveBeenCalledWith(expect.stringContaining(secret));
   logger.mockRestore();
   await act(async () => root.unmount());
   host.remove();
+});
+
+test('identity action failure copy does not claim a non-save action preserved a draft', () => {
+  expect(
+    identityMessage(new IdentityClientError('SERVICE_UNAVAILABLE', 503)),
+  ).toBe('Service temporarily unavailable. Please try again.');
+  expect(identityMessage(new IdentityClientError('INTERNAL_ERROR', 500))).toBe(
+    'We could not complete this. Try again.',
+  );
 });
 
 test('shared states use flex gaps on the design spacing grid', async () => {

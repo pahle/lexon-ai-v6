@@ -1,53 +1,80 @@
-import {
-  ErrorResponseSchema,
-  SafeErrorCodeSchema,
-  SafeErrorMessages,
-  type SafeErrorCode,
-} from '@lexon/contracts';
+import { ErrorResponseSchema, SafeErrorMessages } from '@lexon/contracts';
+import type { ErrorCorrelation } from './request-json';
 
-const fallbackCode = 'AI_INTERNAL' satisfies SafeErrorCode;
+function safeMessage(code: string): string {
+  return Object.prototype.hasOwnProperty.call(SafeErrorMessages, code)
+    ? SafeErrorMessages[code as keyof typeof SafeErrorMessages]
+    : SafeErrorMessages.AI_INTERNAL;
+}
 
 export class QuotaExceededClientError extends Error {
   readonly code = 'org_quota_exceeded' as const;
-  constructor(readonly status: number) {
+  readonly requestId?: string;
+  readonly transport?: true;
+
+  constructor(
+    readonly status: number | null,
+    metadata: ErrorCorrelation = {},
+  ) {
     super('Organization monthly credit limit reached');
     this.name = 'QuotaExceededClientError';
+    if (metadata.requestId !== undefined) this.requestId = metadata.requestId;
+    if (metadata.transport !== undefined) this.transport = metadata.transport;
   }
 }
 
 export class ChatClientError extends Error {
+  readonly requestId?: string;
+  readonly transport?: true;
+
   constructor(
-    readonly code: SafeErrorCode,
-    readonly status: number,
+    readonly code: string,
+    readonly status: number | null,
+    metadata: ErrorCorrelation = {},
   ) {
-    super(SafeErrorMessages[code]);
+    super(
+      code === 'NETWORK_OFFLINE'
+        ? 'You are offline. Check your connection and try again.'
+        : code === 'MALFORMED_RESPONSE'
+          ? 'The server returned an invalid response.'
+          : safeMessage(code),
+    );
     this.name = 'ChatClientError';
+    if (metadata.requestId !== undefined) this.requestId = metadata.requestId;
+    if (metadata.transport !== undefined) this.transport = metadata.transport;
   }
+}
+
+function correlation(requestId: string | null): ErrorCorrelation {
+  return requestId === null ? {} : { requestId };
 }
 
 export async function chatClientError(
   response: Response,
 ): Promise<ChatClientError> {
+  const headerRequestId = response.headers.get('x-request-id');
   try {
     const parsed = ErrorResponseSchema.safeParse(await response.json());
     if (parsed.success) {
+      const metadata = correlation(parsed.data.requestId ?? headerRequestId);
       if (parsed.data.error.code === 'org_quota_exceeded')
-        return new QuotaExceededClientError(response.status) as never;
-      const code = SafeErrorCodeSchema.safeParse(parsed.data.error.code);
-      if (code.success) return new ChatClientError(code.data, response.status);
+        return new QuotaExceededClientError(response.status, metadata) as never;
+      return new ChatClientError(
+        parsed.data.error.code,
+        response.status,
+        metadata,
+      );
     }
   } catch {
-    // Use the fixed safe message below for malformed error responses.
+    // Use the fixed safe malformed-response fallback below.
   }
   return new ChatClientError(
-    response.status === 401 ? 'AI_ACCESS_REVOKED' : fallbackCode,
+    'MALFORMED_RESPONSE',
     response.status,
+    correlation(headerRequestId),
   );
 }
 
 export function safeChatError(code: string | null | undefined): string {
-  const parsed = SafeErrorCodeSchema.safeParse(code);
-  return parsed.success
-    ? SafeErrorMessages[parsed.data]
-    : SafeErrorMessages.AI_INTERNAL;
+  return code ? safeMessage(code) : SafeErrorMessages.AI_INTERNAL;
 }
