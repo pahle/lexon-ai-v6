@@ -3,12 +3,14 @@ import {
   AskUserToolInputSchema,
   DeadlineCalculatorToolInputSchema,
   RenameChatToolInputSchema,
-  DOCUMENT_READ_CONTINUATION_MAX_BYTES,
+  DOCUMENT_READ_TOOL_MAX_RESULT_BYTES,
   DocumentListToolInputSchema,
   DocumentToolListItemSchema,
   FindInDocumentToolInputSchema,
+  FindInDocumentToolResultSchema,
   ReadChunkToolInputSchema,
   ReadDocumentsToolInputSchema,
+  ReadDocumentsToolResultSchema,
   SearchDocumentsToolInputSchema,
   type ChatSearchQueryInterpretation,
 } from '@lexon/contracts';
@@ -235,23 +237,145 @@ function configuredDocumentVersionIds(resolvedConfig: unknown): string[] {
   return parsed.success ? [...parsed.data] : [];
 }
 
+const uploadReferenceShapeSchema = z.array(
+  z.looseObject({
+    uploadSessionId: z.uuid(),
+    fileId: z.uuid(),
+    documentVersionId: z.uuid().optional(),
+  }),
+);
+
+function configuredAttachmentInputs(resolvedConfig: unknown): {
+  readonly versionIds: string[];
+  readonly uploadReferences: readonly {
+    readonly uploadSessionId: string;
+    readonly fileId: string;
+    readonly documentVersionId?: string | undefined;
+  }[];
+} {
+  const uploads = uploadReferenceShapeSchema.safeParse(
+    record(resolvedConfig).documentUploads,
+  );
+  return {
+    versionIds: configuredDocumentVersionIds(resolvedConfig),
+    uploadReferences: uploads.success ? uploads.data : [],
+  };
+}
+
+async function resolveUploadReferenceVersionIds(
+  tenant: TenantSession,
+  references: readonly {
+    readonly uploadSessionId: string;
+    readonly fileId: string;
+    readonly documentVersionId?: string | undefined;
+  }[],
+): Promise<string[]> {
+  const missing = [
+    ...new Map(
+      references
+        .filter((reference) => reference.documentVersionId === undefined)
+        .map((reference) => [
+          `${reference.uploadSessionId}:${reference.fileId}`,
+          reference,
+        ]),
+    ).values(),
+  ];
+  if (missing.length === 0) return [];
+  const { client, ctx } = requireSession(tenant);
+  const values = missing
+    .map((_, index) => `($${index * 2 + 2}::uuid,$${index * 2 + 3}::uuid)`)
+    .join(',');
+  const result = await client.query<{ resulting_version_id: string | null }>(
+    `SELECT f.resulting_version_id
+     FROM app.document_upload_session_files f
+     JOIN (VALUES ${values}) AS refs(session_id,file_id)
+       ON refs.session_id=f.session_id AND refs.file_id=f.id
+     WHERE f.org_id=$1 AND f.resulting_version_id IS NOT NULL`,
+    [
+      ctx.orgId,
+      ...missing.flatMap((reference) => [
+        reference.uploadSessionId,
+        reference.fileId,
+      ]),
+    ],
+  );
+  return result.rows.flatMap((row) =>
+    row.resulting_version_id ? [row.resulting_version_id] : [],
+  );
+}
+
+async function documentIdsForVersions(
+  tenant: TenantSession,
+  versionIds: readonly string[],
+): Promise<string[]> {
+  if (versionIds.length === 0) return [];
+  const { client, ctx } = requireSession(tenant);
+  const result = await client.query<{ document_id: string }>(
+    `SELECT DISTINCT document_id FROM app.document_versions
+     WHERE org_id=$1 AND id=ANY($2::uuid[])`,
+    [ctx.orgId, versionIds],
+  );
+  return result.rows.map((row) => row.document_id);
+}
+
 async function documentToolScope(tenant: TenantSession, runId: string) {
   const run = await runs.find(tenant, runId);
   if (!run) return null;
   const chatId = runChatId(run.resolvedConfig);
+  const { client } = requireSession(tenant);
   let matterId: string | null = null;
+  const configs: unknown[] = [run.resolvedConfig];
   if (chatId) {
-    const { client } = requireSession(tenant);
     const chat = await client.query<{ project_id: string | null }>(
       'SELECT project_id FROM app.chats WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL',
       [run.orgId, chatId],
     );
     matterId = chat.rows[0]?.project_id ?? null;
+    const earlier = await client.query<{ resolved_config: unknown }>(
+      `SELECT r.resolved_config
+       FROM app.chat_runs cr
+       JOIN app.ai_runs r ON r.org_id=cr.org_id AND r.id=cr.run_id
+       WHERE cr.org_id=$1 AND cr.chat_id=$2 AND cr.run_id<>$3`,
+      [run.orgId, chatId, runId],
+    );
+    configs.push(...earlier.rows.map((row) => row.resolved_config));
+  }
+  const versionIds = new Set<string>();
+  const uploadReferences: Array<{
+    uploadSessionId: string;
+    fileId: string;
+    documentVersionId?: string | undefined;
+  }> = [];
+  for (const config of configs) {
+    const configured = configuredAttachmentInputs(config);
+    for (const id of configured.versionIds) versionIds.add(id);
+    uploadReferences.push(...configured.uploadReferences);
+    for (const reference of configured.uploadReferences)
+      if (reference.documentVersionId) versionIds.add(reference.documentVersionId);
+  }
+  for (const id of await resolveUploadReferenceVersionIds(tenant, uploadReferences))
+    versionIds.add(id);
+  const attachedVersionIds = [...versionIds];
+  const attachedDocumentIds = await documentIdsForVersions(
+    tenant,
+    attachedVersionIds,
+  );
+  let matterDocumentIds: string[] = [];
+  if (matterId) {
+    const matterDocuments = await client.query<{ id: string }>(
+      `SELECT id FROM app.documents
+       WHERE org_id=$1 AND project_id=$2 AND deleted_at IS NULL`,
+      [run.orgId, matterId],
+    );
+    matterDocumentIds = matterDocuments.rows.map((row) => row.id);
   }
   return {
     matterId,
-    attachedVersionIds: configuredDocumentVersionIds(run.resolvedConfig),
+    attachedVersionIds,
     documentIds: await subagentDocumentIds(tenant, runId),
+    runSearchDocumentIds: [
+      ...new Set([...matterDocumentIds, ...attachedDocumentIds]),
+    ],
   };
 }
 
@@ -316,19 +440,36 @@ interface ControlledReadChunk {
   readonly text: string;
   readonly anchor: unknown;
   readonly pageNo: number | null;
+  readonly logicalPage: number;
+  readonly logicalParagraph: number;
+  readonly logicalChar: number;
+  readonly nextLogicalPage: number | null;
+  readonly nextLogicalParagraph: number | null;
+  readonly nextLogicalChar: number | null;
+  readonly nextChunkIndex: number | null;
 }
 interface ControlledReadRow {
   readonly found: boolean;
   readonly current?: boolean;
   readonly documentId?: string;
-  readonly documentVersionId?: string;
+  readonly documentVersionId?: string | undefined;
   readonly versionNumber?: number;
   readonly displayName?: string;
   readonly mediaType?: string;
   readonly status?: string;
   readonly pageCount?: number | null;
-  readonly maxChunkIndex?: number | null;
   readonly chunks?: ControlledReadChunk[];
+}
+
+interface PreparedDocumentRead {
+  readonly item: {
+    readonly documentVersionId: string;
+    readonly continuationToken?: string | undefined;
+  };
+  readonly position: ReturnType<typeof decodeDocumentReadContinuation>;
+  readonly row: ControlledReadRow;
+  readonly chunks: readonly ControlledReadChunk[];
+  readonly positionKind: 'page' | 'chunk';
 }
 
 function positiveInteger(value: unknown): number | null {
@@ -365,9 +506,121 @@ function invalidContinuationResult() {
   };
 }
 
-// Read/find executors are implemented in the following C1 steps. Registering
-// their strict input contracts here keeps tool advertisement atomic with the
-// capability gate; until their controlled SQL lands they fail closed.
+async function freshReadVersionIds(
+  tenant: TenantSession,
+  runId: string,
+  excludeOperationId: string,
+): Promise<ReadonlySet<string>> {
+  const { client, ctx } = requireSession(tenant);
+  const result = await client.query<{ args: unknown; result: unknown }>(
+    `SELECT args,result FROM app.ai_operations
+     WHERE org_id=$1 AND run_id=$2 AND id<>$3 AND tool_name='read_documents'
+       AND status='succeeded'`,
+    [ctx.orgId, runId, excludeOperationId],
+  );
+  const read = new Set<string>();
+  for (const row of result.rows) {
+    const args = record(row.args).documents;
+    const documents = record(row.result).documents;
+    if (!Array.isArray(args) || !Array.isArray(documents)) continue;
+    const returned = new Set(
+      documents
+        .map((document) => record(document).documentVersionId)
+        .filter((id): id is string => typeof id === 'string'),
+    );
+    for (const item of args) {
+      const itemRecord = record(item);
+      const versionId = itemRecord.documentVersionId;
+      if (
+        typeof versionId === 'string' &&
+        itemRecord.continuationToken === undefined &&
+        returned.has(versionId)
+      )
+        read.add(versionId);
+    }
+  }
+  return read;
+}
+
+function continuationAt(
+  documentVersionId: string,
+  positionKind: 'page' | 'chunk',
+  keys: {
+    readonly pageKey: number;
+    readonly paragraphKey: number;
+    readonly charKey: number;
+    readonly chunkIndex: number;
+  },
+  byteOffset: number,
+) {
+  const page =
+    positionKind === 'page' && keys.pageKey < 2_147_483_647
+      ? keys.pageKey
+      : null;
+  return {
+    token: encodeDocumentReadContinuation({
+      documentVersionId,
+      pageKey: keys.pageKey,
+      paragraphKey: keys.paragraphKey,
+      charKey: keys.charKey,
+      chunkIndex: keys.chunkIndex,
+      positionKind,
+      byteOffset,
+    }),
+    label:
+      positionKind === 'page'
+        ? `page ${page ?? 1}`
+        : `chunk ${keys.chunkIndex + 1}`,
+    positionKind,
+    page,
+    chunkIndex: positionKind === 'chunk' ? keys.chunkIndex : null,
+  };
+}
+
+function keyOfChunk(chunk: ControlledReadChunk) {
+  return {
+    pageKey: chunk.logicalPage,
+    paragraphKey: chunk.logicalParagraph,
+    charKey: chunk.logicalChar,
+    chunkIndex: chunk.chunkIndex,
+  };
+}
+function keyAfterChunk(chunk: ControlledReadChunk) {
+  if (
+    chunk.nextLogicalPage === null ||
+    chunk.nextLogicalParagraph === null ||
+    chunk.nextLogicalChar === null ||
+    chunk.nextChunkIndex === null
+  )
+    return null;
+  return {
+    pageKey: chunk.nextLogicalPage,
+    paragraphKey: chunk.nextLogicalParagraph,
+    charKey: chunk.nextLogicalChar,
+    chunkIndex: chunk.nextChunkIndex,
+  };
+}
+
+function segmentFor(
+  documentVersionId: string,
+  chunk: ControlledReadChunk,
+  byteStart: number,
+  byteEnd: number,
+) {
+  const anchor = anchorAttributes(chunk.anchor);
+  return {
+    chunkRef: { documentVersionId, chunkIndex: chunk.chunkIndex },
+    pageStart: positiveInteger(anchor.pageStart) ?? positiveInteger(chunk.pageNo),
+    pageEnd:
+      positiveInteger(anchor.pageEnd) ??
+      positiveInteger(anchor.pageStart) ??
+      positiveInteger(chunk.pageNo),
+    paragraphStart: anchor.paragraphStart,
+    paragraphEnd: anchor.paragraphEnd,
+    text: utf8BytePrefix(chunk.text, byteStart, byteEnd),
+  };
+}
+
 const readDocumentsTool: ReadToolDefinition = {
   id: 'read_documents',
   version: 1,
@@ -375,9 +628,10 @@ const readDocumentsTool: ReadToolDefinition = {
   pauseKind: null,
   inputSchema: ReadDocumentsToolInputSchema,
   timeoutMs: 5_000,
-  maxResultBytes: 270_336,
+  maxResultBytes: DOCUMENT_READ_TOOL_MAX_RESULT_BYTES,
   capabilities: ['documents.retrieve'],
   async execute(input, context) {
+    const unavailableBase: Array<{ documentVersionId: string; reason: string }> = [];
     try {
       if (!context.tenant)
         return {
@@ -412,17 +666,29 @@ const readDocumentsTool: ReadToolDefinition = {
           error: { kind: 'unavailable', message: 'Document read unavailable' },
         };
       const { client } = requireSession(context.tenant);
-      const documents: unknown[] = [];
-      const unavailable: unknown[] = [];
-      const activityDocuments: unknown[] = [];
+      const alreadyRead = await freshReadVersionIds(
+        context.tenant,
+        context.runId,
+        context.operationId,
+      );
+      const prepared: PreparedDocumentRead[] = [];
       for (const [index, item] of args.documents.entries()) {
-        const position = positions[index];
-        const startChunk = position?.nextChunkIndex ?? 0;
+        const position = positions[index] ?? null;
+        if (!item.continuationToken && alreadyRead.has(item.documentVersionId)) {
+          unavailableBase.push({
+            documentVersionId: item.documentVersionId,
+            reason: 'already_read',
+          });
+          continue;
+        }
         const result = await client.query<{ result: ControlledReadRow }>(
-          'SELECT ops.document_tool_read($1,$2,$3,$4,$5) AS result',
+          'SELECT ops.document_tool_read($1,$2,$3,$4,$5,$6,$7,$8) AS result',
           [
             item.documentVersionId,
-            startChunk,
+            position?.pageKey ?? null,
+            position?.paragraphKey ?? null,
+            position?.charKey ?? null,
+            position?.chunkIndex ?? null,
             scope.matterId,
             scope.attachedVersionIds,
             scope.documentIds ?? null,
@@ -430,18 +696,18 @@ const readDocumentsTool: ReadToolDefinition = {
         );
         const row = result.rows[0]?.result;
         if (!row?.found) {
-          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'not_found' });
+          unavailableBase.push({ documentVersionId: item.documentVersionId, reason: 'not_found' });
           continue;
         }
         if (!row.current) {
-          unavailable.push({
+          unavailableBase.push({
             documentVersionId: item.documentVersionId,
             reason: 'not_current_version',
           });
           continue;
         }
         if (row.status !== 'ready') {
-          unavailable.push({
+          unavailableBase.push({
             documentVersionId: item.documentVersionId,
             reason: row.status === 'failed' || row.status === 'blocked' ? 'failed' : 'processing',
           });
@@ -449,132 +715,162 @@ const readDocumentsTool: ReadToolDefinition = {
         }
         const chunks = row.chunks ?? [];
         if (chunks.length === 0) {
-          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'empty' });
+          unavailableBase.push({ documentVersionId: item.documentVersionId, reason: 'empty' });
           continue;
         }
         const positionKind: 'page' | 'chunk' = row.pageCount ? 'page' : 'chunk';
         if (position && position.positionKind !== positionKind)
           return invalidContinuationResult();
-        const parts: string[] = [];
-        const consumed: ControlledReadChunk[] = [];
-        let used = 0;
-        let next: {
-          nextChunkIndex: number;
-          byteOffset: number;
-          page: number | null;
-        } | null = null;
-        let stoppedWithinSqlWindow = false;
-        for (const [chunkPosition, chunk] of chunks.entries()) {
-          const byteStart = chunkPosition === 0 ? (position?.byteOffset ?? 0) : 0;
-          const chunkBytes = Buffer.byteLength(chunk.text, 'utf8');
-          const separator = parts.length > 0 ? 2 : 0;
-          const remaining = DOCUMENT_READ_CONTINUATION_MAX_BYTES - used - separator;
-          if (remaining <= 0) {
-            stoppedWithinSqlWindow = true;
-            next = {
-              nextChunkIndex: chunk.chunkIndex,
-              byteOffset: 0,
-              page: anchorPage(chunk.anchor) ?? chunk.pageNo,
-            };
-            break;
-          }
-          const available = chunkBytes - byteStart;
-          const take = Math.min(available, remaining);
-          if (take > 0) {
-            if (separator) parts.push('\n\n');
-            parts.push(utf8BytePrefix(chunk.text, byteStart, byteStart + take));
-            used += separator + take;
-            consumed.push(chunk);
-          }
-          const finishedChunk = byteStart + take >= chunkBytes;
-          if (!finishedChunk) {
-            next = {
-              nextChunkIndex: chunk.chunkIndex,
-              byteOffset: byteStart + take,
-              page: anchorPage(chunk.anchor) ?? chunk.pageNo,
-            };
-            break;
-          }
-          if (take < available || used >= DOCUMENT_READ_CONTINUATION_MAX_BYTES) {
-            next = {
-              nextChunkIndex: chunk.chunkIndex + 1,
-              byteOffset: 0,
-              page: (anchorPage(chunk.anchor) ?? chunk.pageNo ?? 0) + 1 || null,
-            };
-            break;
-          }
-          if (chunkPosition === chunks.length - 1) {
-            const maxChunk = row.maxChunkIndex;
-            if (maxChunk !== null && maxChunk !== undefined && chunk.chunkIndex < maxChunk)
-              next = {
-                nextChunkIndex: chunk.chunkIndex + 1,
-                byteOffset: 0,
-                page: (anchorPage(chunk.anchor) ?? chunk.pageNo ?? 0) + 1 || null,
-              };
-          }
-        }
-        if (parts.length === 0) {
-          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'empty' });
-          continue;
-        }
-        if (stoppedWithinSqlWindow && consumed.length === chunks.length)
-          next = null;
-        const continuation = next
-          ? {
-              token: encodeDocumentReadContinuation({
-                documentVersionId: item.documentVersionId,
-                nextChunkIndex: next.nextChunkIndex,
-                positionKind,
-                byteOffset: next.byteOffset,
-              }),
-              label:
-                positionKind === 'page'
-                  ? `page ${next.page ?? 1}`
-                  : `chunk ${next.nextChunkIndex + 1}`,
-              positionKind,
-              page: positionKind === 'page' ? next.page : null,
-              chunkIndex: positionKind === 'chunk' ? next.nextChunkIndex : null,
-            }
-          : null;
-        const rangeLabel = readRangeLabel(positionKind, consumed);
-        documents.push({
-          documentId: row.documentId,
-          documentVersionId: row.documentVersionId,
-          versionNumber: row.versionNumber,
-          displayName: row.displayName,
-          text: parts.join(''),
-          positionKind,
-          rangeLabel,
-          continuation,
-        });
-        activityDocuments.push({
-          documentVersionId: item.documentVersionId,
-          displayName: row.displayName,
-          positionKind,
-          rangeLabel,
-          continued: item.continuationToken !== undefined,
-        });
+        if (
+          position &&
+          position.byteOffset >= Buffer.byteLength(chunks[0]!.text, 'utf8') &&
+          position.byteOffset !== 0
+        )
+          return invalidContinuationResult();
+        prepared.push({ item, position, row, chunks, positionKind });
       }
-      return {
-        status:
-          unavailable.length === 0
+
+      const buildCandidate = (textBudget: number) => {
+        const documents: unknown[] = [];
+        const unavailable = unavailableBase.map((entry) => ({ ...entry }));
+        const activityDocuments: unknown[] = [];
+        const perDocumentBudget = Math.floor(textBudget / Math.max(prepared.length, 1));
+        for (const read of prepared) {
+          const segments: unknown[] = [];
+          const consumed: ControlledReadChunk[] = [];
+          let used = 0;
+          let continuation: unknown = null;
+          for (const [chunkPosition, chunk] of read.chunks.entries()) {
+            const byteStart = chunkPosition === 0 ? (read.position?.byteOffset ?? 0) : 0;
+            const chunkBytes = Buffer.byteLength(chunk.text, 'utf8');
+            const remaining = perDocumentBudget - used;
+            if (remaining <= 0) {
+              continuation = continuationAt(
+                read.item.documentVersionId,
+                read.positionKind,
+                keyOfChunk(chunk),
+                0,
+              );
+              break;
+            }
+            const available = chunkBytes - byteStart;
+            const take = Math.min(available, remaining);
+            if (take > 0) {
+              segments.push(
+                segmentFor(
+                  read.item.documentVersionId,
+                  chunk,
+                  byteStart,
+                  byteStart + take,
+                ),
+              );
+              consumed.push(chunk);
+              used += take;
+            }
+            const end = byteStart + take;
+            if (end < chunkBytes) {
+              continuation = continuationAt(
+                read.item.documentVersionId,
+                read.positionKind,
+                keyOfChunk(chunk),
+                end,
+              );
+              break;
+            }
+            if (chunkPosition === read.chunks.length - 1) {
+              const nextKeys = keyAfterChunk(chunk);
+              if (nextKeys)
+                continuation = continuationAt(
+                  read.item.documentVersionId,
+                  read.positionKind,
+                  nextKeys,
+                  0,
+                );
+            }
+          }
+          if (segments.length === 0) {
+            unavailable.push({
+              documentVersionId: read.item.documentVersionId,
+              reason: 'budget_exhausted',
+            });
+            continue;
+          }
+          const rangeLabel = readRangeLabel(read.positionKind, consumed);
+          documents.push({
+            documentId: read.row.documentId,
+            documentVersionId: read.row.documentVersionId,
+            versionNumber: read.row.versionNumber,
+            displayName: read.row.displayName,
+            segments,
+            positionKind: read.positionKind,
+            rangeLabel,
+            continuation,
+          });
+          activityDocuments.push({
+            documentVersionId: read.item.documentVersionId,
+            displayName: read.row.displayName,
+            positionKind: read.positionKind,
+            rangeLabel,
+            continued: read.item.continuationToken !== undefined,
+          });
+        }
+        const status =
+          unavailable.length === 0 && documents.length > 0
             ? 'ok'
             : documents.length > 0
               ? 'partial'
-              : 'error',
-        documents,
-        unavailable,
-        activity: {
-          operationId: context.operationId,
-          state: unavailable.length === 0 ? 'done' : 'error',
-          documents: activityDocuments,
-        },
+              : 'error';
+        const contract = {
+          status,
+          documents,
+          unavailable,
+        };
+        return {
+          contract,
+          payload: {
+            ...contract,
+            activity: {
+              operationId: context.operationId,
+              state: unavailable.length === 0 ? 'done' : 'error',
+              documents: activityDocuments,
+            },
+          },
+        };
       };
+
+      // The run budget is denominated in tokens while tool results are byte
+      // capped. Four UTF-8 bytes per token is the conservative planning
+      // conversion used by the context providers; the hard 24 KiB tool cap
+      // still bounds the result independently of the remaining run budget.
+      const remainingTokenBytes = Math.max(
+        0,
+        (context.remainingBudgetTokens ?? DOCUMENT_READ_TOOL_MAX_RESULT_BYTES) * 4,
+      );
+      const outputBudget = Math.min(
+        DOCUMENT_READ_TOOL_MAX_RESULT_BYTES,
+        remainingTokenBytes,
+      );
+      let best = buildCandidate(0);
+      let low = 0;
+      let high = outputBudget;
+      while (low <= high) {
+        const middle = Math.floor((low + high) / 2);
+        const candidate = buildCandidate(middle);
+        const bytes = Buffer.byteLength(JSON.stringify(candidate.payload), 'utf8');
+        if (bytes <= outputBudget) {
+          best = candidate;
+          low = middle + 1;
+        } else {
+          high = middle - 1;
+        }
+      }
+      const contract = ReadDocumentsToolResultSchema.parse(best.contract);
+      return { ...contract, activity: best.payload.activity };
     } catch {
       return {
         status: 'error',
         documents: [],
-        unavailable: [],
+        unavailable: unavailableBase,
         error: { kind: 'unavailable', message: 'Document read unavailable' },
       };
     }
@@ -621,15 +917,15 @@ const findInDocumentTool: ReadToolDefinition = {
       ]);
       const row = result.rows[0]?.result;
       if (!row?.found)
-        return {
+        return FindInDocumentToolResultSchema.parse({
           status: 'error',
-          documentId: args.documentVersionId,
+          documentId: null,
           documentVersionId: args.documentVersionId,
-          displayName: 'document',
+          displayName: null,
           phrase: args.phrase,
           matches: [],
           error: { kind: 'not_found', message: 'Document not found' },
-        };
+        });
       if (!row.current)
         return {
           status: 'error',
@@ -640,13 +936,16 @@ const findInDocumentTool: ReadToolDefinition = {
           matches: [],
           error: { kind: 'not_current_version', message: 'Document version is not current' },
         };
-      return {
+      const contract = FindInDocumentToolResultSchema.parse({
         status: 'ok',
         documentId: row.documentId,
         documentVersionId: row.documentVersionId,
         displayName: row.displayName,
         phrase: args.phrase,
         matches: row.matches,
+      });
+      return {
+        ...contract,
         activity: {
           operationId: context.operationId,
           state: 'done',
@@ -657,17 +956,16 @@ const findInDocumentTool: ReadToolDefinition = {
         },
       };
     } catch {
-      const versionId =
-        args?.documentVersionId ?? '00000000-0000-4000-8000-000000000000';
-      return {
+      if (!args) throw new Error('Document find input invalid');
+      return FindInDocumentToolResultSchema.parse({
         status: 'error',
-        documentId: versionId,
-        documentVersionId: versionId,
-        displayName: 'document',
-        phrase: args?.phrase ?? 'x',
+        documentId: null,
+        documentVersionId: args.documentVersionId,
+        displayName: null,
+        phrase: args.phrase,
         matches: [],
         error: { kind: 'unavailable', message: 'Document find unavailable' },
-      };
+      });
     }
   },
 };
@@ -685,10 +983,11 @@ const searchDocumentsTool: ReadToolDefinition = {
     try {
       if (!context.tenant) return retrievalError('unavailable');
       const args = SearchDocumentsToolInputSchema.parse(input);
-      const documentIds = await subagentDocumentIds(
-        context.tenant,
-        context.runId,
-      );
+      const toolScope = await documentToolScope(context.tenant, context.runId);
+      const delegatedDocumentIds = toolScope?.documentIds;
+      const documentIds = args.scope
+        ? delegatedDocumentIds
+        : (delegatedDocumentIds ?? toolScope?.runSearchDocumentIds);
       const page = await documentRetrieval.search(context.tenant, {
         query: args.query,
         ...(documentIds ? { documentIds } : { documentIds: undefined }),
@@ -707,7 +1006,7 @@ const searchDocumentsTool: ReadToolDefinition = {
         expansionCount: page.expansionCount,
         truncatedExpansions: page.truncatedExpansions,
         activity: searchActivityShape({
-          scopeLabel: args.scope ?? 'all_accessible',
+          scopeLabel: args.scope ?? (toolScope?.matterId ? 'matter' : 'all_accessible'),
           matchCount: page.matches.length,
           coverage: page.coverage,
           armStats: retrievalArmStats(page.matches),

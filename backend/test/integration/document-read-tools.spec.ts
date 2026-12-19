@@ -124,6 +124,42 @@ async function seedDocument(
   return { documentId, versionIds, currentVersionId };
 }
 
+async function insertChunk(
+  migrator: Queryable,
+  input: {
+    orgId: string;
+    versionId: string;
+    chunkIndex: number;
+    text: string;
+    pageStart?: number | null;
+    paragraphStart?: number | null;
+    charStart?: number | null;
+  },
+) {
+  await migrator.query(
+    `INSERT INTO app.document_chunks
+       (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+     VALUES ($1,$2,$3,$4,'lexon_indonesian',
+       to_tsvector('app.lexon_indonesian',$4),$5::jsonb,$6,false)`,
+    [
+      input.orgId,
+      input.versionId,
+      input.chunkIndex,
+      input.text,
+      JSON.stringify({
+        ...(input.pageStart ? { pageStart: input.pageStart, pageEnd: input.pageStart } : {}),
+        ...(input.paragraphStart
+          ? { paragraphStart: input.paragraphStart, paragraphEnd: input.paragraphStart }
+          : {}),
+        ...(input.charStart !== null && input.charStart !== undefined
+          ? { charStart: input.charStart, charEnd: input.charStart + input.text.length }
+          : {}),
+      }),
+      input.pageStart ?? null,
+    ],
+  );
+}
+
 async function listSql(
   pools: ReturnType<typeof createPlatformPools>,
   actor: { orgId: string; userId: string },
@@ -271,11 +307,86 @@ test('list_documents executor derives matter scope from run context and returns 
 
 
 
+test('list and read include composer uploads from the current and earlier turns of a standalone chat', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const priorDocument = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      libraryScope: 'personal',
+      displayName: 'prior-upload.pdf',
+      chunks: ['jawaban dari lampiran sebelumnya'],
+    });
+    const currentDocument = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      libraryScope: 'personal',
+      displayName: 'current-upload.pdf',
+      chunks: ['current upload content'],
+    });
+    const priorReference = await seedCompletedUploadReference(pools, {
+      orgId: scenario.orgId,
+      ownerUserId: scenario.users.owner,
+      documentId: priorDocument.documentId,
+      versionId: priorDocument.currentVersionId!,
+      displayName: 'prior-upload.pdf',
+    });
+    const currentReference = await seedCompletedUploadReference(pools, {
+      orgId: scenario.orgId,
+      ownerUserId: scenario.users.owner,
+      documentId: currentDocument.documentId,
+      versionId: currentDocument.currentVersionId!,
+      displayName: 'current-upload.pdf',
+    });
+    await seedChatRun(pools, scenario, {
+      runId: randomUUID(),
+      chatId: scenario.standaloneChatId,
+      resolvedConfig: {
+        resourceIds: [scenario.standaloneChatId],
+        documentUploads: [priorReference],
+      },
+    });
+    // This follow-up turn carries only the new upload reference. The earlier
+    // turn's upload must still be in scope, and neither reference carries a
+    // materialized version id in the JSON the client originally supplied.
+    await updateRunConfig(pools, scenario, {
+      resourceIds: [scenario.standaloneChatId],
+      documentUploads: [currentReference],
+    });
+
+    const listed = (await executeTool(pools, scenario, 'list_documents', {})) as {
+      documents: Array<{ documentId: string; displayName: string }>;
+    };
+    expect(listed.documents.map((document) => document.documentId).sort()).toEqual(
+      [currentDocument.documentId, priorDocument.documentId].sort(),
+    );
+
+    const read = (await executeTool(pools, scenario, 'read_documents', {
+      documents: [{ documentVersionId: priorDocument.currentVersionId }],
+    })) as DocumentToolPayload;
+    expect(read.status).toBe('ok');
+    expect(read.documents[0]?.segments[0]?.text).toContain(
+      'jawaban dari lampiran sebelumnya',
+    );
+  } finally {
+    await pools.close();
+  }
+});
+
+
 type DocumentToolPayload = {
   status: string;
   documents: Array<{
     positionKind: string;
-    text: string;
+    segments: Array<{
+      chunkRef: { documentVersionId: string; chunkIndex: number };
+      pageStart: number | null;
+      paragraphStart?: number | null;
+      text: string;
+    }>;
     rangeLabel: string;
     continuation: {
       token: string;
@@ -285,8 +396,9 @@ type DocumentToolPayload = {
     } | null;
     [key: string]: unknown;
   }>;
-  unavailable: unknown[];
+  unavailable: Array<{ documentVersionId: string; reason: string }>;
   matches: Array<{
+    chunkRef?: { documentVersionId: string; chunkIndex: number };
     chunkIndex: number;
     pageStart: number | null;
     pageEnd: number | null;
@@ -320,12 +432,85 @@ async function updateRunConfig(
   }
 }
 
+async function seedChatRun(
+  pools: ReturnType<typeof createPlatformPools>,
+  scenario: Awaited<ReturnType<typeof createProjectScenario>>,
+  input: { runId: string; chatId: string; resolvedConfig: unknown },
+) {
+  const client = await pools.migrator.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.user_id',$1,true)", [scenario.users.owner]);
+    await client.query(
+      `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
+         resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens,
+         final_output,completed_at)
+       VALUES ($1,$2,$3,'test-profile',1,$4::jsonb,'synthetic/test','prior turn',
+         'completed',1000,1000,'done',clock_timestamp())`,
+      [input.runId, scenario.orgId, scenario.users.owner, JSON.stringify(input.resolvedConfig)],
+    );
+    await client.query(
+      'INSERT INTO app.chat_runs(org_id,chat_id,run_id,kind) VALUES ($1,$2,$3,$4)',
+      [scenario.orgId, input.chatId, input.runId, 'answer'],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function seedCompletedUploadReference(
+  pools: ReturnType<typeof createPlatformPools>,
+  input: {
+    orgId: string;
+    ownerUserId: string;
+    documentId: string;
+    versionId: string;
+    displayName: string;
+  },
+) {
+  const uploadSessionId = randomUUID();
+  const fileId = randomUUID();
+  await pools.migrator.query(
+    `INSERT INTO app.document_upload_sessions
+       (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,folder_id,
+        owner_user_id,state,file_count,total_bytes,expires_at)
+     VALUES ($1,$2,NULL,'personal','files',$3,NULL,$3,'completed',1,1024,clock_timestamp()+interval '1 hour')`,
+    [input.orgId, uploadSessionId, input.ownerUserId],
+  );
+  await pools.migrator.query(
+    `INSERT INTO app.document_upload_session_files
+       (org_id,session_id,id,declared_name,media_type,size_bytes,sha256,state,
+        resulting_document_id,resulting_version_id)
+     VALUES ($1,$2,$3,$4,'application/pdf',1024,decode(repeat('cd',32),'hex'),'completed',$5,$6)`,
+    [
+      input.orgId,
+      uploadSessionId,
+      fileId,
+      input.displayName,
+      input.documentId,
+      input.versionId,
+    ],
+  );
+  return {
+    uploadSessionId,
+    fileId,
+    displayName: input.displayName,
+    mediaType: 'application/pdf',
+    state: 'processing',
+  };
+}
+
 async function executeTool(
   pools: ReturnType<typeof createPlatformPools>,
   scenario: Awaited<ReturnType<typeof createProjectScenario>>,
   toolId: string,
   input: unknown,
   userId = scenario.users.owner,
+  contextExtras: Record<string, unknown> = {},
 ) {
   const tool = CHAT_TOOLS.find((candidate) => candidate.id === toolId);
   expect(tool, `${toolId} must be registered`).toBeDefined();
@@ -336,11 +521,12 @@ async function executeTool(
       operationId: randomUUID(),
       signal: new AbortController().signal,
       tenant,
+      ...contextExtras,
     } as never),
   );
 }
 
-test('read_documents bounds each version at 32 KiB and continues in order by page', async ({
+test('read_documents returns ordered citable segments in logical order and sizes output from the remaining run budget', async ({
   services,
 }) => {
   const pools = createPlatformPools(services);
@@ -350,31 +536,138 @@ test('read_documents bounds each version at 32 KiB and continues in order by pag
       orgId: scenario.orgId,
       uploaderUserId: scenario.users.owner,
       projectId: scenario.projectId,
-      chunks: Array.from({ length: 6 }, (_, index) => `chunk-${index}-` + 'x'.repeat(8_900)),
+      chunks: [],
     });
-    await updateRunConfig(pools, scenario, { resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] });
+    await insertChunk(pools.migrator, {
+      orgId: scenario.orgId,
+      versionId: seeded.currentVersionId!,
+      chunkIndex: 7,
+      pageStart: 1,
+      text: 'logical-first-' + 'x'.repeat(8_900),
+    });
+    await insertChunk(pools.migrator, {
+      orgId: scenario.orgId,
+      versionId: seeded.currentVersionId!,
+      chunkIndex: 2,
+      pageStart: 1,
+      text: 'logical-same-page-' + 'y'.repeat(8_900),
+    });
+    await insertChunk(pools.migrator, {
+      orgId: scenario.orgId,
+      versionId: seeded.currentVersionId!,
+      chunkIndex: 5,
+      pageStart: 2,
+      text: 'logical-second-page-' + 'z'.repeat(8_900),
+    });
+    await updateRunConfig(pools, scenario, {
+      resourceIds: [scenario.projectChatId],
+      documentVersionIds: [seeded.currentVersionId],
+    });
+    const first = (await executeTool(
+      pools,
+      scenario,
+      'read_documents',
+      { documents: [{ documentVersionId: seeded.currentVersionId }] },
+      scenario.users.owner,
+      { remainingBudgetTokens: 10_000 },
+    )) as DocumentToolPayload;
+    expect(first.status).toBe('ok');
+    expect(Buffer.byteLength(JSON.stringify(first), 'utf8')).toBeLessThanOrEqual(10_000);
+    expect(first.documents).toHaveLength(1);
+    const firstPage = first.documents[0]!;
+    expect(firstPage).not.toHaveProperty('text');
+    expect(firstPage.segments[0]?.chunkRef).toEqual({
+      documentVersionId: seeded.currentVersionId,
+      chunkIndex: 7,
+    });
+    expect(firstPage.segments[0]?.pageStart).toBe(1);
+    expect(firstPage.segments[0]?.text).toContain('logical-first-');
+    expect(firstPage.segments[1]?.chunkRef.chunkIndex).toBe(2);
+    expect(firstPage.segments.at(-1)?.text).not.toContain('logical-second-page-');
+    // The continuation points inside the second page-one chunk, so it must not
+    // use the old current-page-plus-one approximation.
+    expect(firstPage.continuation).toMatchObject({ positionKind: 'page', page: 1 });
+
+    const second = (await executeTool(
+      pools,
+      scenario,
+      'read_documents',
+      {
+        documents: [
+          {
+            documentVersionId: seeded.currentVersionId,
+            continuationToken: firstPage.continuation!.token,
+          },
+        ],
+      },
+      scenario.users.owner,
+      { remainingBudgetTokens: 24_576 },
+    )) as DocumentToolPayload;
+    expect(second.status).toBe('ok');
+    expect(second.documents[0]!.segments[0]?.chunkRef.chunkIndex).toBe(2);
+    expect(second.documents[0]!.segments[0]!.text).not.toContain('logical-first-');
+  } finally {
+    await pools.close();
+  }
+});
+
+test('read_documents enforces read-once per run unless a continuation token is supplied', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seeded = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: ['short complete document text'],
+    });
+    await updateRunConfig(pools, scenario, {
+      resourceIds: [scenario.projectChatId],
+      documentVersionIds: [seeded.currentVersionId],
+    });
     const first = (await executeTool(pools, scenario, 'read_documents', {
       documents: [{ documentVersionId: seeded.currentVersionId }],
     })) as DocumentToolPayload;
     expect(first.status).toBe('ok');
-    expect(first.unavailable).toEqual([]);
-    expect(first.documents).toHaveLength(1);
-    const firstPage = first.documents[0]!;
-    expect(firstPage.positionKind).toBe('page');
-    expect(Buffer.byteLength(firstPage.text, 'utf8')).toBeLessThanOrEqual(32 * 1024);
-    expect(firstPage.text).toContain('chunk-0-');
-    expect(firstPage.text).not.toContain('chunk-4-');
-    expect(firstPage.rangeLabel).toMatch(/^pages? /);
-    expect(firstPage.continuation).toMatchObject({ positionKind: 'page', page: expect.any(Number) });
-
-    const second = (await executeTool(pools, scenario, 'read_documents', {
-      documents: [{ documentVersionId: seeded.currentVersionId, continuationToken: firstPage.continuation!.token }],
+    expect(first.documents[0]!.continuation).toBeNull();
+    const readOperationId = randomUUID();
+    await withAppTenant(
+      pools.app,
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      async (client) => {
+        await client.query(
+          `INSERT INTO app.ai_operations(id,org_id,run_id,step_id,call_occurrence,tool_name,
+             tool_version,idempotency_mode,args,args_hash,snapshot_hash,approval_required,
+             status,result,completed_at)
+           VALUES ($1,$2,$3,$4,1,'read_documents',1,'read',$5::jsonb,
+             'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+             'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+             false,'succeeded',$6::jsonb,clock_timestamp())`,
+          [
+            readOperationId,
+            scenario.orgId,
+            scenario.runId,
+            scenario.stepId,
+            JSON.stringify({ documents: [{ documentVersionId: seeded.currentVersionId }] }),
+            JSON.stringify({
+              status: 'ok',
+              documents: [{ documentVersionId: seeded.currentVersionId }],
+              unavailable: [],
+            }),
+          ],
+        );
+      },
+    );
+    const repeat = (await executeTool(pools, scenario, 'read_documents', {
+      documents: [{ documentVersionId: seeded.currentVersionId }],
     })) as DocumentToolPayload;
-    expect(second.status).toBe('ok');
-    const secondPage = second.documents[0]!;
-    expect(secondPage.text).not.toContain('chunk-0-');
-    expect(secondPage.text).toContain('chunk-');
-    expect(secondPage.text.indexOf('chunk-3-')).toBeLessThan(secondPage.text.indexOf('chunk-4-'));
+    expect(repeat.status).toBe('error');
+    expect(repeat.documents).toEqual([]);
+    expect(repeat.unavailable).toEqual([
+      { documentVersionId: seeded.currentVersionId, reason: 'already_read' },
+    ]);
   } finally {
     await pools.close();
   }
@@ -447,6 +740,62 @@ test('read_documents refuses superseded versions distinctly and hides invisible 
   }
 });
 
+test('search_documents defaults to the run scope instead of every accessible matter', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const phrase = 'klausuldebitorunik';
+    const inMatter = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      displayName: 'in-matter.pdf',
+      chunks: [`${phrase} dalam matter ini`],
+    });
+    const otherMatter = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
+       VALUES ($1,$2,$3,'Other searchable matter','F6-003','litigation')`,
+      [otherMatter, scenario.orgId, scenario.users.owner],
+    );
+    const outsideMatter = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: otherMatter,
+      displayName: 'other-matter.pdf',
+      chunks: [`${phrase} dalam matter lain`],
+    });
+    const attached = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      libraryScope: 'personal',
+      displayName: 'attached.pdf',
+      chunks: [`${phrase} dalam lampiran`],
+    });
+    await updateRunConfig(pools, scenario, {
+      resourceIds: [scenario.projectChatId],
+      documentVersionIds: [attached.currentVersionId],
+    });
+    const result = (await executeTool(pools, scenario, 'search_documents', {
+      query: phrase,
+    })) as {
+      status: string;
+      matches: Array<{ citation: { documentId: string } }>;
+    };
+    expect(result.status).toBe('ok');
+    expect(result.matches.map((match) => match.citation.documentId).sort()).toEqual(
+      [inMatter.documentId, attached.documentId].sort(),
+    );
+    expect(result.matches.map((match) => match.citation.documentId)).not.toContain(
+      outsideMatter.documentId,
+    );
+  } finally {
+    await pools.close();
+  }
+});
+
 test('find_in_document matches normalized phrases with stable anchors and bounded match count', async ({
   services,
 }) => {
@@ -459,7 +808,7 @@ test('find_in_document matches normalized phrases with stable anchors and bounde
       projectId: scenario.projectId,
       chunks: [
         'Preamble PASAL    12\nAYAT 1 mengatur pembayaran.',
-        'pasal 12   ayat 1 diulang untuk konteks kedua.',
+        'pasal 12   ayat 1 pertama di sini. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. isi pemisah. pasal 12 ayat 1 kedua dalam chunk sama.',
         'pasal 12 ayat 1 ketiga.',
       ],
     });
@@ -470,7 +819,7 @@ test('find_in_document matches normalized phrases with stable anchors and bounde
     const result = (await executeTool(pools, scenario, 'find_in_document', {
       documentVersionId: seeded.currentVersionId,
       phrase: 'pasal 12 ayat 1',
-      maxMatches: 2,
+      maxMatches: 3,
     })) as DocumentToolPayload;
     expect(result).toMatchObject({
       status: 'ok',
@@ -479,10 +828,19 @@ test('find_in_document matches normalized phrases with stable anchors and bounde
       displayName: 'read-tool.pdf',
       phrase: 'pasal 12 ayat 1',
     });
-    expect(result.matches).toHaveLength(2);
-    expect(result.matches[0]).toMatchObject({ chunkIndex: 0, pageStart: 1, pageEnd: 1 });
-    expect(result.matches[0]!.excerpt.toLowerCase()).toContain('pasal 12 ayat 1');
+    expect(result.matches).toHaveLength(3);
+    expect(result.matches[0]).toMatchObject({
+      chunkRef: { documentVersionId: seeded.currentVersionId, chunkIndex: 0 },
+      chunkIndex: 0,
+      pageStart: 1,
+      pageEnd: 1,
+    });
+    // Excerpts preserve the document's capitalization while matching is
+    // case-insensitive and whitespace-normalized.
+    expect(result.matches[0]!.excerpt).toContain('PASAL 12 AYAT 1');
     expect(result.matches[1]!.chunkIndex).toBe(1);
+    expect(result.matches[2]!.chunkIndex).toBe(1);
+    expect(result.matches[2]!.excerpt).not.toBe(result.matches[1]!.excerpt);
   } finally {
     await pools.close();
   }

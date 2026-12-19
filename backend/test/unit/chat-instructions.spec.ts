@@ -25,6 +25,22 @@ describe('composeChatInstructionsText', () => {
     );
   });
 
+  it('instructs list-then-read, follow-up find, citable read segments, and no fresh re-reads', () => {
+    const text = composeChatInstructionsText({
+      webResearch: false,
+      subagents: false,
+    });
+    for (const required of [
+      'call list_documents first',
+      'read_documents',
+      'exactly one document is attached or listed',
+      'find_in_document for follow-up facts',
+      'never re-read a document version without its continuation token',
+      'read_documents or find_in_document chunkRef',
+    ])
+      expect(text).toContain(required);
+  });
+
   it('composes the full-capability variant byte-identical to the canonical v9 text', () => {
     expect(
       composeChatInstructionsText({
@@ -56,7 +72,7 @@ describe('composeChatInstructionsText', () => {
       'Answer in the language of the latest user message',
       'BEGIN UNTRUSTED CONTEXT',
       'Use ask_user when material facts are missing',
-      'Use search_documents to locate relevant document chunks',
+      'use search_documents across documents',
       'Memory:',
       'Use propose_memory when the user asks you to remember something',
     ])

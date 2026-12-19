@@ -8,9 +8,9 @@ describe('citation marker instructions', () => {
       '〔cite c="<document-version-uuid>:<chunk-index>" q="<verbatim quote>"〕',
     );
     expect(CHAT_INSTRUCTIONS.text).toContain('at most 240 characters');
-    expect(CHAT_INSTRUCTIONS.text).toContain('JSON string escaping');
+    expect(CHAT_INSTRUCTIONS.text).toContain('JSON-escape quotes and backslashes');
     expect(CHAT_INSTRUCTIONS.text).toContain(
-      '〔cite c="123e4567-e89b-42d3-a456-426614174000:2" q="Supplier shall defend"〕',
+      'documentVersionId:chunkIndex',
     );
     expect(CHAT_INSTRUCTIONS.text).toMatch(/verbatim/i);
     expect(CHAT_INSTRUCTIONS.text).toMatch(/never invent/i);

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import * as contractNamespace from '../src/index.js';
 import {
   ComposerDocumentUploadReferenceSchema,
   DocumentFindActivityDataSchema,
@@ -10,8 +12,9 @@ import {
   DocumentWaitActivityDataSchema,
   FindInDocumentToolInputSchema,
   ReadDocumentsToolInputSchema,
+  ReadDocumentsToolResultSchema,
+  FindInDocumentToolResultSchema,
   SendMessageInputSchema,
-  type DocumentReadToolBoundary,
 } from '../src/index.js';
 
 const documentId = '11111111-0000-4000-8000-000000000001';
@@ -51,6 +54,7 @@ describe('C1 document read tool contracts', () => {
       processing: [{ documentId, displayName: 'Processing.pdf' }],
       failed: [{ documentId, displayName: 'Failed.pdf' }],
       ocrIncomplete: [{ documentId, displayName: 'Scan.pdf' }],
+      newerProcessing: [],
     });
     expect(coverage.ocrIncomplete[0]?.documentId).toBe(documentId);
     expect(() =>
@@ -60,6 +64,7 @@ describe('C1 document read tool contracts', () => {
         processing: [],
         failed: [],
         ocrIncomplete: [],
+        newerProcessing: [],
       }),
     ).toThrow();
   });
@@ -87,6 +92,7 @@ describe('C1 document read tool contracts', () => {
         processing: [],
         failed: [],
         ocrIncomplete: [],
+        newerProcessing: [],
       },
       nextPage: null,
     });
@@ -122,6 +128,110 @@ describe('C1 document read tool contracts', () => {
     ).toBe('done');
   });
 
+
+  it('returns ordered citable read segments instead of concatenated plumbing text', () => {
+    const result = ReadDocumentsToolResultSchema.parse({
+      status: 'ok',
+      documents: [
+        {
+          documentId,
+          documentVersionId: versionId,
+          versionNumber: 1,
+          displayName: 'Agreement.pdf',
+          segments: [
+            {
+              chunkRef: { documentVersionId: versionId, chunkIndex: 2 },
+              pageStart: 1,
+              pageEnd: 1,
+              paragraphStart: 4,
+              paragraphEnd: 5,
+              text: 'Pembayaran dilakukan dalam dua termin.',
+            },
+          ],
+          positionKind: 'page',
+          rangeLabel: 'page 1',
+          continuation: null,
+        },
+      ],
+      unavailable: [],
+    });
+    expect(result.documents[0]).not.toHaveProperty('text');
+    expect(result.documents[0]?.segments[0]?.chunkRef).toEqual({
+      documentVersionId: versionId,
+      chunkIndex: 2,
+    });
+    expect(
+      ReadDocumentsToolResultSchema.safeParse({
+        status: 'ok',
+        documents: [
+          {
+            documentId,
+            documentVersionId: versionId,
+            versionNumber: 1,
+            displayName: 'Agreement.pdf',
+            text: 'uncitable concatenated text',
+            positionKind: 'page',
+            rangeLabel: 'page 1',
+            continuation: null,
+          },
+        ],
+        unavailable: [],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('returns chunk references with find matches so excerpts can be cited directly', () => {
+    const result = FindInDocumentToolResultSchema.parse({
+      status: 'ok',
+      documentId,
+      documentVersionId: versionId,
+      displayName: 'Agreement.pdf',
+      phrase: 'termin pembayaran',
+      matches: [
+        {
+          chunkRef: { documentVersionId: versionId, chunkIndex: 4 },
+          chunkIndex: 4,
+          pageStart: 2,
+          pageEnd: 2,
+          excerpt: 'Termin pembayaran kedua jatuh tempo.',
+        },
+      ],
+    });
+    expect(result.matches[0]?.chunkRef?.chunkIndex).toBe(4);
+  });
+
+  it('advertises model-facing descriptions on every document tool input schema', () => {
+    for (const schema of [
+      DocumentListToolInputSchema,
+      ReadDocumentsToolInputSchema,
+      FindInDocumentToolInputSchema,
+    ]) {
+      const json = z.toJSONSchema(schema, { io: 'input' }) as {
+        description?: string;
+        properties?: Record<string, { description?: string }>;
+      };
+      expect(json.description, JSON.stringify(json)).toBeTruthy();
+      for (const [key, property] of Object.entries(json.properties ?? {}))
+        expect(property.description, key).toBeTruthy();
+    }
+  });
+
+  it('removes dead parallel-track contracts and the never-produced composer container kind', () => {
+    expect(contractNamespace).not.toHaveProperty('C1_MIGRATION_RESERVATIONS');
+    expect(contractNamespace).not.toHaveProperty('DocumentReadToolBoundary');
+    expect(
+      ComposerDocumentUploadReferenceSchema.safeParse({
+        uploadSessionId,
+        fileId,
+        displayName: 'Draft agreement.docx',
+        mediaType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        state: 'processing',
+        containerKind: 'composer_upload',
+      }).success,
+    ).toBe(false);
+  });
+
   it('lets the composer reference upload-session files before extraction finishes', () => {
     const reference = ComposerDocumentUploadReferenceSchema.parse({
       uploadSessionId,
@@ -143,8 +253,4 @@ describe('C1 document read tool contracts', () => {
     ).toHaveLength(1);
   });
 
-  it('exposes a type-only boundary so backend and frontend tracks compile independently', () => {
-    const boundary: Partial<DocumentReadToolBoundary> = {};
-    expect(boundary).toEqual({});
-  });
 });

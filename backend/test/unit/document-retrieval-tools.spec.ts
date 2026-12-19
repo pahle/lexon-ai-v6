@@ -8,7 +8,10 @@ import { createProductionRunRegistry } from '../../src/modules/chat/run-registry
 import { permittedToolSchemas } from '../../src/modules/chat/step-executor.js';
 import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
 import { toolResultsAsMessages } from '../../src/modules/chat/tool-executor.js';
-import type { ReadToolDefinition } from '../../src/modules/chat/run-contracts.js';
+import {
+  RUN_REGISTRATION_LIMITS,
+  type ReadToolDefinition,
+} from '../../src/modules/chat/run-contracts.js';
 
 const orgId = '11111111-1111-4111-8111-111111111111';
 const userId = '22222222-2222-4222-8222-222222222222';
@@ -153,13 +156,17 @@ describe('document retrieval tool contracts', () => {
       const tool = readTool(id);
       expect(tool.timeoutMs).toBe(5_000);
       expect(tool.maxResultBytes).toBe(
-        id === 'read_documents' ? 270_336 : 16_384,
+        id === 'read_documents' ? 24_576 : 16_384,
       );
       expect(tool.capabilities).toEqual(['documents.retrieve']);
       expect(tool.pauseKind).toBeNull();
     }
   });
 
+
+  it('keeps the global tool result guard at 24,576 bytes', () => {
+    expect(RUN_REGISTRATION_LIMITS.maxResultBytes).toBe(24_576);
+  });
 
   it('registers C1 document read tools with server-derived scope and bounded outputs', () => {
     const list = readTool('list_documents');
@@ -232,6 +239,7 @@ describe('search_documents tool', () => {
         { documentId: versionId, displayName: 'ocr-one.pdf' },
         { documentId: operationId, displayName: 'ocr-two.pdf' },
       ],
+      newerProcessing: [],
     };
     const { tenant, queries } = searchTenant(coverage);
     const result = await readTool('search_documents').execute(
@@ -297,6 +305,7 @@ describe('search_documents tool', () => {
       processing: [],
       failed: [],
       ocrIncomplete: [],
+      newerProcessing: [],
     });
     const result = await readTool('search_documents').execute(
       { query: 'pasal 12', page: 'not-valid-cursor' },

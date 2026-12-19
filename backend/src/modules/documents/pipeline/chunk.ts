@@ -1,5 +1,6 @@
-/** Structure-aware chunking per spec section 7.4: chunks never split a
- * positioned unit, target 1,200 characters with 200-character overlap, and
+/** Structure-aware chunking per spec section 7.4: chunks split only at unit
+ * boundaries except for a unit that itself exceeds the target, target 1,200
+ * characters with 200-character overlap, and
  * every chunk carries citation anchors — version id, page/character offsets,
  * PDF bounding boxes where precisely locatable, or DOCX paragraph index and
  * offsets. Anchors never contain file names. Chunk text itself is stored in
@@ -11,6 +12,10 @@ export interface PositionedUnit {
   page: number | null;
   bbox: { x: number; y: number; width: number; height: number } | null;
   paragraphIndex: number | null;
+  /** Internal split marker: continuation pieces of one oversized extraction
+   * unit concatenate directly, unlike separate extraction units which the
+   * chunker joins with one synthetic space. */
+  readonly splitContinuation?: boolean;
 }
 
 export interface DocumentChunkInput {
@@ -50,11 +55,43 @@ const unionBox = (
   };
 };
 
+
+function splitOversizedUnit(unit: PositionedUnit): PositionedUnit[] {
+  if (unit.text.length <= CHUNK_TARGET_CHARS) return [unit];
+  const pieces: PositionedUnit[] = [];
+  let offset = 0;
+  while (offset < unit.text.length) {
+    const remaining = unit.text.length - offset;
+    if (remaining <= CHUNK_TARGET_CHARS) {
+      pieces.push({ ...unit, text: unit.text.slice(offset), splitContinuation: pieces.length > 0 });
+      break;
+    }
+    const hardEnd = offset + CHUNK_TARGET_CHARS;
+    const window = unit.text.slice(offset, hardEnd);
+    // Prefer sentence and clause whitespace in the second half of the
+    // window; use the hard target only when the source has no usable break.
+    let width = -1;
+    for (const pattern of ['. ', '; ', ', ', ' ']) {
+      const at = window.lastIndexOf(pattern);
+      if (at >= Math.floor(CHUNK_TARGET_CHARS / 2)) {
+        width = at + pattern.length;
+        break;
+      }
+    }
+    if (width < 0) width = CHUNK_TARGET_CHARS;
+    pieces.push({ ...unit, text: unit.text.slice(offset, offset + width), splitContinuation: pieces.length > 0 });
+    offset += width;
+  }
+  return pieces.filter((piece) => piece.text.length > 0);
+}
+
 export function chunkUnits(
   units: PositionedUnit[],
   versionId: string,
 ): DocumentChunkInput[] {
-  const nonempty = units.filter((unit) => unit.text.length > 0);
+  const nonempty = units
+    .filter((unit) => unit.text.length > 0)
+    .flatMap(splitOversizedUnit);
   if (nonempty.length === 0) return [];
   const chunks: DocumentChunkInput[] = [];
   let start = 0;
@@ -62,9 +99,13 @@ export function chunkUnits(
   // units, matching how extraction joins paragraphs/spans downstream.
   const offsets: number[] = [];
   let cursor = 0;
-  for (const unit of nonempty) {
+  for (const [index, unit] of nonempty.entries()) {
     offsets.push(cursor);
-    cursor += unit.text.length + 1;
+    const nextJoin =
+      index + 1 < nonempty.length && nonempty[index + 1]!.splitContinuation !== true
+        ? 1
+        : 0;
+    cursor += unit.text.length + nextJoin;
   }
 
   while (start < nonempty.length) {
@@ -75,13 +116,15 @@ export function chunkUnits(
       if (length > 0 && length + next > CHUNK_TARGET_CHARS) break;
       length += next;
       end += 1;
-      // A single unit larger than the target still forms its own chunk —
-      // splitting inside a unit would break the structure-aware rule.
       if (length >= CHUNK_TARGET_CHARS) break;
     }
     if (end === start) end = start + 1;
     const slice = nonempty.slice(start, end);
-    const text = slice.map((unit) => unit.text).join(' ');
+    const text = slice
+      .map((unit, index) =>
+        index > 0 && unit.splitContinuation === true ? unit.text : `${index > 0 ? ' ' : ''}${unit.text}`,
+      )
+      .join('');
     const pages = slice
       .map((unit) => unit.page)
       .filter((page): page is number => page !== null);

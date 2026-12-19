@@ -148,6 +148,7 @@ export interface DocumentRetrievalCoverage {
   readonly processing: readonly DocumentRetrievalCoverageDocument[];
   readonly failed: readonly DocumentRetrievalCoverageDocument[];
   readonly ocrIncomplete: readonly DocumentRetrievalCoverageDocument[];
+  readonly newerProcessing: readonly DocumentRetrievalCoverageDocument[];
 }
 
 export interface DocumentRetrievalMatch {
@@ -313,6 +314,7 @@ function emptyPage(
       processing: [],
       failed: [],
       ocrIncomplete: [],
+      newerProcessing: [],
     },
     nextCursor: null,
     expansionCount,

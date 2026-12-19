@@ -17,11 +17,7 @@ export const RUN_REGISTRATION_LIMITS = Object.freeze({
   // word_chat payload caps already enforce. The ceiling remains a
   // contract-mistake guard for every other tool.
   maxInputBytes: 65_536,
-  // C1 read_documents is contractually allowed to return eight bounded
-  // 32 KiB document windows in one call; the ceiling includes compact
-  // metadata/activity overhead. This is the widest sanctioned envelope and
-  // remains a contract-mistake guard for every other tool.
-  maxResultBytes: 270_336,
+  maxResultBytes: 24_576,
   maxTimeoutMs: 20_000,
 });
 
@@ -92,6 +88,10 @@ export interface ToolExecutionContext {
   readonly hierarchy?: RunHierarchy;
   /** Optional narrower web-research ceilings snapshot into a child run. */
   readonly webResearchBudget?: Readonly<{ searches: number; reads: number }>;
+  /** Remaining whole-run token budget at operation execution time. Read tools
+   * with variable-size payloads size those payloads from this authoritative
+   * budget rather than fixed per-document allowances. */
+  readonly remainingBudgetTokens?: number;
   /** Present when the executor invokes a tool inside its step transaction.
    * Read tools use it for tenant-scoped controlled reads; transactional write
    * tools require it structurally at their narrower call signature. */

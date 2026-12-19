@@ -11,12 +11,13 @@ WITH x AS (
 WITH scope_documents AS MATERIALIZED (
   SELECT d.org_id,d.id AS document_id,d.display_name,d.current_version_id,
     current_v.status AS current_status,current_v.ocr_state AS current_ocr_state,
-    latest.status AS latest_status
+    current_v.version_number AS current_version_number,
+    latest.status AS latest_status,latest.version_number AS latest_version_number
   FROM app.documents d
   LEFT JOIN app.document_versions current_v
     ON current_v.org_id=d.org_id AND current_v.id=d.current_version_id
   LEFT JOIN LATERAL (
-    SELECT v.status,v.ocr_state
+    SELECT v.status,v.ocr_state,v.version_number
     FROM app.document_versions v
     WHERE v.org_id=d.org_id AND v.document_id=d.id
     ORDER BY v.version_number DESC
@@ -34,9 +35,10 @@ WITH scope_documents AS MATERIALIZED (
   SELECT jsonb_build_object(
     'totalDocuments', count(*)::integer,
     'searchedDocuments', (count(*) FILTER (WHERE current_status='ready'))::integer,
-    'processing', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE latest_status IN ('uploaded','scanning','validating','converting','extracting','chunking')),'[]'::jsonb),
-    'failed', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE latest_status IN ('failed','blocked')),'[]'::jsonb),
-    'ocrIncomplete', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE current_status='ready' AND current_ocr_state IN ('queued','waiting_capacity','running','done_partial','failed')),'[]'::jsonb)
+    'processing', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE COALESCE(current_status,latest_status) IN ('uploaded','scanning','validating','converting','extracting','chunking')),'[]'::jsonb),
+    'failed', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE COALESCE(current_status,latest_status) IN ('failed','blocked')),'[]'::jsonb),
+    'ocrIncomplete', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE current_status='ready' AND current_ocr_state IN ('queued','waiting_capacity','running','done_partial','failed')),'[]'::jsonb),
+    'newerProcessing', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE current_version_id IS NOT NULL AND latest_version_number>current_version_number AND latest_status IN ('uploaded','scanning','validating','converting','extracting','chunking')),'[]'::jsonb)
   ) AS coverage
   FROM scope_documents
 ), query_input AS MATERIALIZED (
@@ -151,6 +153,8 @@ SELECT coverage.coverage,
 FROM coverage)
 SELECT jsonb_build_object('coverage',x.coverage,'matches',x.matches) FROM x
 $$;
+--> statement-breakpoint
+DROP FUNCTION IF EXISTS ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision);
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision,uuid[]) FROM PUBLIC,lexon_auth;
 GRANT EXECUTE ON FUNCTION ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision,uuid[]) TO lexon_app;

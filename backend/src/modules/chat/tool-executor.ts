@@ -1,5 +1,6 @@
 import type { JsonValue, ModelMessage } from '../../infrastructure/ai/index.js';
 import {
+  AiAttemptRepository,
   AiOperationRepository,
   AiRunRepository,
   AiStepRepository,
@@ -14,6 +15,7 @@ import {
   jsonbTextBytes,
 } from '../../infrastructure/db/index.js';
 import type { RunAuthorizationService } from '../identity-access/index.js';
+import { remainingBudgetTokens } from '../usage/index.js';
 import type { RunProfile } from './run-contracts.js';
 import type { RunRegistry } from './run-registry.js';
 import { fenceUntrusted } from './untrusted-context.js';
@@ -160,6 +162,11 @@ export class ToolExecutor {
     if (tool.pauseKind !== null && operation.decision !== 'approve')
       throw new ToolApprovalRequiredOutcome();
     const actorScope = this.authorization.workerActorScope(tx, actorFacts);
+    const attempts = await new AiAttemptRepository().list(tx, run.id);
+    const remainingTokens = remainingBudgetTokens(
+      run.inputBudgetTokens + run.outputBudgetTokens,
+      attempts,
+    );
     const rawResult = await actorScope.run((actor) => {
       const context = {
         actor,
@@ -167,6 +174,7 @@ export class ToolExecutor {
         operationId: operation.id,
         signal,
         tenant: tx,
+        remainingBudgetTokens: Math.max(0, remainingTokens),
         hierarchy: {
           parentRunId: run.parentRunId,
           rootRunId: run.rootRunId,

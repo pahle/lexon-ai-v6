@@ -89,6 +89,7 @@ import {
   type ComposerUploadWaitResult,
 } from '../documents/index.js';
 import { ToolExecutionRefusalError } from './tool-execution-refusal.js';
+import { sanitizeDocumentToolOutputForClient } from './document-tool-output.js';
 import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
   nextMessageCitationSeq,
@@ -1228,13 +1229,16 @@ export class StepExecutor {
       let uploadDocumentVersionIds: readonly string[] = Object.freeze([]);
       let composerUploadReadiness: ComposerUploadWaitResult | null = null;
       if (claim.sequence === 1 && composerUploads.length > 0) {
-        composerUploadReadiness = await this.options.database.withTenant(
-          { orgId: claim.orgId, userId: claim.userId },
-          (tx) =>
-            waitForComposerUploads(composerUploads, {
-              read: (uploadSessionId, fileId) =>
-                readComposerUploadRow(tx, uploadSessionId, fileId),
-            }),
+        composerUploadReadiness = await waitForComposerUploads(
+          composerUploads,
+          {
+            read: (uploadSessionId, fileId) =>
+              this.options.database.withTenant(
+                { orgId: claim.orgId, userId: claim.userId },
+                (tx) => readComposerUploadRow(tx, uploadSessionId, fileId),
+              ),
+            checkContinue: () => heartbeat.throwIfAborted(),
+          },
         );
         heartbeat.throwIfAborted();
         uploadDocumentVersionIds = Object.freeze(
@@ -2901,7 +2905,10 @@ export class StepExecutor {
           type: 'tool-output-available',
           toolCallId: operation.id,
           operationId: operation.id,
-          output: operation.result ?? null,
+          output: sanitizeDocumentToolOutputForClient(
+            operation.toolName,
+            operation.result ?? null,
+          ),
         });
       if (
         operation.status === 'rejected' ||

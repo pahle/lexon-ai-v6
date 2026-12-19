@@ -36,14 +36,23 @@ describe('chunkUnits', () => {
     expect(joined.length).toBeGreaterThanOrEqual(3000);
   });
 
-  it('never splits a unit even when one exceeds the target', () => {
+  it('splits an oversized unit without inventing characters and keeps contiguous offsets', () => {
     const big = 'y'.repeat(CHUNK_TARGET_CHARS * 2);
     const chunks = chunkUnits([unit(big, 1)], VERSION);
-    expect(chunks).toHaveLength(1);
-    expect(chunks[0]?.text).toBe(big);
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0]?.text).toBe(big.slice(0, CHUNK_TARGET_CHARS));
+    expect(chunks[1]?.text).toBe(big.slice(CHUNK_TARGET_CHARS));
+    expect(chunks[0]?.text.length).toBeLessThanOrEqual(CHUNK_TARGET_CHARS);
+    expect(chunks[1]?.text.length).toBeLessThanOrEqual(CHUNK_TARGET_CHARS);
+    expect(chunks[0]?.anchor.charStart).toBe(0);
+    expect(chunks[0]?.anchor.charEnd).toBe(CHUNK_TARGET_CHARS);
+    expect(chunks[1]?.anchor.charStart).toBe(CHUNK_TARGET_CHARS);
+    expect(chunks[1]?.anchor.charEnd).toBe(big.length);
+    expect(chunks[0]?.anchor.pageStart).toBe(1);
+    expect(chunks[1]?.anchor.pageStart).toBe(1);
   });
 
-  it('keeps long table-row and PDF-line units indivisible', () => {
+  it('splits long table-row and PDF-line units while preserving anchors', () => {
     const row = `Party\t${'r'.repeat(CHUNK_TARGET_CHARS + 80)}`;
     const line = `PDF line ${'l'.repeat(CHUNK_TARGET_CHARS + 90)}`;
     const chunks = chunkUnits(
@@ -51,11 +60,12 @@ describe('chunkUnits', () => {
       VERSION,
     );
 
-    expect(chunks).toHaveLength(2);
-    expect(chunks[0]?.text).toBe(row);
+    expect(chunks.length).toBeGreaterThanOrEqual(4);
+    for (const chunk of chunks)
+      expect(chunk.text.length).toBeLessThanOrEqual(CHUNK_TARGET_CHARS + 1);
     expect(chunks[0]?.anchor.paragraphStart).toBe(4);
-    expect(chunks[1]?.text).toBe(line);
-    expect(chunks[1]?.anchor.pageStart).toBe(2);
+    expect(chunks.at(-1)?.anchor.pageStart).toBe(2);
+    expect(JSON.stringify(chunks)).not.toContain('\u0000');
   });
 
   it('overlaps trailing units within the overlap budget', () => {

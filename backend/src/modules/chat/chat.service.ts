@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { sanitizeDocumentToolOutputForClient } from './document-tool-output.js';
 import { z } from 'zod';
 import type {
   ChatDetail,
@@ -752,7 +753,10 @@ export class ChatService {
           type: 'tool-output-available',
           toolCallId: settled.id,
           operationId: settled.id,
-          output: settled.result ?? null,
+          output: sanitizeDocumentToolOutputForClient(
+            settled.toolName,
+            settled.result ?? null,
+          ),
         });
       }
     }
@@ -880,7 +884,21 @@ export class ChatService {
                     .map(stripReaderPayloads)
                 : z
                     .array(ChatOperationSnapshotSchema)
-                    .parse(message.operations),
+                    .parse(
+                      (message.operations as Array<{ toolName?: string; output?: unknown }>).map(
+                        (operation) => ({
+                          ...operation,
+                          ...(operation.output !== undefined
+                            ? {
+                                output: sanitizeDocumentToolOutputForClient(
+                                  operation.toolName ?? '',
+                                  operation.output,
+                                ),
+                              }
+                            : {}),
+                        }),
+                      ),
+                    ),
               citations: z
                 .array(ChatCitationDataSchema)
                 .parse(message.citations ?? []),

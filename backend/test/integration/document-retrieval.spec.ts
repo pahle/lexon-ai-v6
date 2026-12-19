@@ -290,8 +290,58 @@ test('coverage counts exact version states in explicit matter scope even when th
         { documentId: failed.documentId, displayName: 'failed.pdf' },
       ],
       ocrIncomplete: [{ documentId: ocr.documentId, displayName: 'ocr.pdf' }],
+      newerProcessing: [],
     });
     expect(indexed.documentId).toBeTruthy();
+  } finally {
+    await pools.close();
+  }
+});
+
+test('coverage uses the current readable version and reports a newer processing version separately', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seeded = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      displayName: 'versioned-contract.pdf',
+      chunks: [{ text: 'current readable contract text' }],
+    });
+    const newerVersionId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions
+         (org_id,id,document_id,version_number,original_file_name,media_type,
+          size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+       VALUES ($1,$2,$3,2,'versioned-contract.pdf','application/pdf',1024,
+         decode(repeat('ab',32),'hex'),NULL,'extracting',$4,'ind','not_needed')`,
+      [scenario.orgId, newerVersionId, seeded.documentId, scenario.users.owner],
+    );
+    await pools.migrator.query(
+      'UPDATE app.documents SET version_count=2 WHERE org_id=$1 AND id=$2',
+      [scenario.orgId, seeded.documentId],
+    );
+    const page = await search(pools, scenario, scenario.users.viewer, {
+      query: 'no-such-retrieval-term',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(page.coverage).toEqual({
+      totalDocuments: 1,
+      searchedDocuments: 1,
+      processing: [],
+      failed: [],
+      ocrIncomplete: [],
+      newerProcessing: [
+        {
+          documentId: seeded.documentId,
+          displayName: 'versioned-contract.pdf',
+        },
+      ],
+    });
   } finally {
     await pools.close();
   }
