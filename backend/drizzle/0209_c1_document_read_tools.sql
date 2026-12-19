@@ -113,6 +113,76 @@ SELECT COALESCE((
   ) FROM target
 ),jsonb_build_object('found',false));
 $$;
+
+--> statement-breakpoint
+CREATE FUNCTION ops.document_tool_find(
+  p_document_version_id uuid,
+  p_phrase text,
+  p_max_matches integer,
+  p_matter_id uuid,
+  p_attached_version_ids uuid[],
+  p_document_ids uuid[]
+) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,app,ops,pg_temp AS $$
+WITH target AS (
+  SELECT d.id AS document_id,d.display_name,d.current_version_id,
+    v.id AS version_id,v.status
+  FROM app.document_versions v
+  JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
+  WHERE v.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+    AND v.id=p_document_version_id AND d.deleted_at IS NULL
+    AND (p_document_ids IS NULL OR d.id=ANY(p_document_ids))
+    AND ((d.project_id IS NOT NULL
+        AND ops.lexon_project_access(d.org_id,d.project_id,NULLIF(current_setting('app.user_id',true),'')::uuid)<>'none')
+      OR (d.library_kind IN ('files','templates')
+        AND ops.lexon_org_member(d.org_id,NULLIF(current_setting('app.user_id',true),'')::uuid)
+        AND ((d.library_scope='personal'
+            AND d.library_owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid)
+          OR (d.library_scope='firm' AND d.library_owner_user_id IS NULL))))
+    AND ((p_matter_id IS NOT NULL AND d.project_id=p_matter_id)
+      OR v.id=ANY(COALESCE(p_attached_version_ids,'{}'::uuid[])))
+), normalized AS (
+  SELECT c.chunk_index,c.anchor,
+    lower(regexp_replace(c.text,'\s+',' ','g')) AS normalized_text
+  FROM target t
+  JOIN app.document_chunks c
+    ON c.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+   AND c.document_version_id=t.version_id
+  WHERE t.version_id=t.current_version_id AND t.status='ready'
+), matches AS (
+  SELECT n.chunk_index,n.anchor,n.normalized_text,
+    strpos(n.normalized_text,lower(regexp_replace(p_phrase,'\s+',' ','g'))) AS position
+  FROM normalized n
+  WHERE strpos(n.normalized_text,lower(regexp_replace(p_phrase,'\s+',' ','g')))>0
+  ORDER BY n.chunk_index,position
+  LIMIT LEAST(GREATEST(COALESCE(p_max_matches,10),1),25)
+)
+SELECT COALESCE((
+  SELECT jsonb_build_object(
+    'found',true,
+    'current',target.version_id=target.current_version_id,
+    'documentId',target.document_id,
+    'documentVersionId',target.version_id,
+    'displayName',target.display_name,
+    'matches',COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'chunkIndex',matches.chunk_index,
+        'pageStart',NULLIF(matches.anchor->>'pageStart','')::integer,
+        'pageEnd',NULLIF(matches.anchor->>'pageEnd','')::integer,
+        'paragraphStart',NULLIF(matches.anchor->>'paragraphStart','')::integer,
+        'paragraphEnd',NULLIF(matches.anchor->>'paragraphEnd','')::integer,
+        'excerpt',substr(matches.normalized_text,GREATEST(matches.position-120,1),360)
+      ) ORDER BY matches.chunk_index,matches.position)
+      FROM matches
+    ),'[]'::jsonb)
+  ) FROM target
+),jsonb_build_object('found',false));
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION ops.document_tool_find(uuid,text,integer,uuid,uuid[],uuid[]) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.document_tool_find(uuid,text,integer,uuid,uuid[],uuid[]) TO lexon_app;
+
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION ops.document_tool_read(uuid,integer,uuid,uuid[],uuid[]) FROM PUBLIC,lexon_auth;
 GRANT EXECUTE ON FUNCTION ops.document_tool_read(uuid,integer,uuid,uuid[],uuid[]) TO lexon_app;

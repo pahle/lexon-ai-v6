@@ -584,16 +584,85 @@ const findInDocumentTool: ReadToolDefinition = {
   timeoutMs: 5_000,
   maxResultBytes: 16_384,
   capabilities: ['documents.retrieve'],
-  async execute() {
-    return {
-      status: 'error',
-      documentId: '00000000-0000-4000-8000-000000000000',
-      documentVersionId: '00000000-0000-4000-8000-000000000000',
-      displayName: 'document',
-      phrase: 'x',
-      matches: [],
-      error: { kind: 'unavailable', message: 'Document find unavailable' },
-    };
+  async execute(input, context) {
+    let args: ReturnType<typeof FindInDocumentToolInputSchema.parse> | null = null;
+    try {
+      args = FindInDocumentToolInputSchema.parse(input);
+      if (!context.tenant) throw new Error('tenant unavailable');
+      const scope = await documentToolScope(context.tenant, context.runId);
+      if (!scope) throw new Error('scope unavailable');
+      const { client } = requireSession(context.tenant);
+      const result = await client.query<{
+        result:
+          | {
+              found: false;
+            }
+          | {
+              found: true;
+              current: boolean;
+              documentId: string;
+              documentVersionId: string;
+              displayName: string;
+              matches: unknown[];
+            };
+      }>('SELECT ops.document_tool_find($1,$2,$3,$4,$5,$6) AS result', [
+        args.documentVersionId,
+        args.phrase,
+        args.maxMatches,
+        scope.matterId,
+        scope.attachedVersionIds,
+        scope.documentIds ?? null,
+      ]);
+      const row = result.rows[0]?.result;
+      if (!row?.found)
+        return {
+          status: 'error',
+          documentId: args.documentVersionId,
+          documentVersionId: args.documentVersionId,
+          displayName: 'document',
+          phrase: args.phrase,
+          matches: [],
+          error: { kind: 'not_found', message: 'Document not found' },
+        };
+      if (!row.current)
+        return {
+          status: 'error',
+          documentId: row.documentId,
+          documentVersionId: row.documentVersionId,
+          displayName: row.displayName,
+          phrase: args.phrase,
+          matches: [],
+          error: { kind: 'not_current_version', message: 'Document version is not current' },
+        };
+      return {
+        status: 'ok',
+        documentId: row.documentId,
+        documentVersionId: row.documentVersionId,
+        displayName: row.displayName,
+        phrase: args.phrase,
+        matches: row.matches,
+        activity: {
+          operationId: context.operationId,
+          state: 'done',
+          documentVersionId: row.documentVersionId,
+          displayName: row.displayName,
+          phrase: args.phrase,
+          matchCount: row.matches.length,
+        },
+      };
+    } catch {
+      const versionId =
+        args?.documentVersionId ?? '00000000-0000-4000-8000-000000000000';
+      return {
+        status: 'error',
+        documentId: versionId,
+        documentVersionId: versionId,
+        displayName: 'document',
+        phrase: args?.phrase ?? 'x',
+        matches: [],
+        error: { kind: 'unavailable', message: 'Document find unavailable' },
+      };
+    }
   },
 };
 
