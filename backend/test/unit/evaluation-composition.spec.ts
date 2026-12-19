@@ -25,6 +25,9 @@ it('keeps production engine registries limited to approved product profiles', ()
   expect(PRODUCTION_ENGINE_REGISTRATIONS.tools.map(({ id }) => id)).toEqual([
     'ask_user',
     'deadline_calculator',
+    'list_documents',
+    'read_documents',
+    'find_in_document',
     'search_documents',
     'read_chunk',
     'rename_chat',

@@ -3,7 +3,12 @@ import {
   AskUserToolInputSchema,
   DeadlineCalculatorToolInputSchema,
   RenameChatToolInputSchema,
+  DOCUMENT_READ_CONTINUATION_MAX_BYTES,
+  DocumentListToolInputSchema,
+  DocumentToolListItemSchema,
+  FindInDocumentToolInputSchema,
   ReadChunkToolInputSchema,
+  ReadDocumentsToolInputSchema,
   SearchDocumentsToolInputSchema,
   type ChatSearchQueryInterpretation,
 } from '@lexon/contracts';
@@ -22,6 +27,11 @@ import {
   type DocumentRetrievalMatch,
 } from '../documents/index.js';
 import { proposeMemoryTool } from '../memory/index.js';
+import {
+  decodeDocumentReadContinuation,
+  encodeDocumentReadContinuation,
+  utf8BytePrefix,
+} from '../documents/index.js';
 import type {
   PauseToolDefinition,
   ReadToolDefinition,
@@ -84,16 +94,22 @@ function snippet(text: string): string {
 
 function retrievalMatchResult(match: DocumentRetrievalMatch) {
   const anchor = anchorAttributes(match.anchor);
+  const pageStart = positiveInteger(anchor.pageStart) ?? positiveInteger(match.pageNo);
+  const pageEnd = positiveInteger(anchor.pageEnd) ?? pageStart;
+  const score = Number(match.rrfScore);
   return {
-    chunkRef: {
+    citation: {
+      documentId: match.documentId,
       documentVersionId: match.documentVersionId,
       chunkIndex: match.chunkIndex,
+      displayName: match.displayName,
+      pageStart,
+      pageEnd,
+      paragraphStart: anchor.paragraphStart,
+      paragraphEnd: anchor.paragraphEnd,
     },
-    documentId: match.documentId,
-    snippet: snippet(match.text),
-    pageNo: match.pageNo,
-    ...anchor,
-    ocrLowConfidence: match.ocrLowConfidence,
+    excerpt: snippet(match.text),
+    score: Number.isFinite(score) && score >= 0 ? score : 0,
   };
 }
 
@@ -209,6 +225,452 @@ function chunkFailure(error: unknown) {
     return readChunkError('invalid_input');
   return readChunkError('unavailable');
 }
+
+
+const documentVersionIdsSchema = z.array(z.uuid()).max(32);
+
+function configuredDocumentVersionIds(resolvedConfig: unknown): string[] {
+  const value = record(resolvedConfig).documentVersionIds;
+  const parsed = documentVersionIdsSchema.safeParse(value);
+  return parsed.success ? [...parsed.data] : [];
+}
+
+async function documentToolScope(tenant: TenantSession, runId: string) {
+  const run = await runs.find(tenant, runId);
+  if (!run) return null;
+  const chatId = runChatId(run.resolvedConfig);
+  let matterId: string | null = null;
+  if (chatId) {
+    const { client } = requireSession(tenant);
+    const chat = await client.query<{ project_id: string | null }>(
+      'SELECT project_id FROM app.chats WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL',
+      [run.orgId, chatId],
+    );
+    matterId = chat.rows[0]?.project_id ?? null;
+  }
+  return {
+    matterId,
+    attachedVersionIds: configuredDocumentVersionIds(run.resolvedConfig),
+    documentIds: await subagentDocumentIds(tenant, runId),
+  };
+}
+
+function documentListError(operationId: string) {
+  return {
+    status: 'error',
+    documents: [],
+    error: { kind: 'unavailable', message: 'Document list unavailable' },
+    activity: {
+      operationId,
+      state: 'error',
+      errorKind: 'unavailable',
+      documentCount: 0,
+      readyCount: 0,
+    },
+  };
+}
+
+const listDocumentsTool: ReadToolDefinition = {
+  id: 'list_documents',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: DocumentListToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 16_384,
+  capabilities: ['documents.retrieve'],
+  async execute(input, context) {
+    try {
+      if (!context.tenant) return documentListError(context.operationId);
+      DocumentListToolInputSchema.parse(input);
+      const scope = await documentToolScope(context.tenant, context.runId);
+      if (!scope) return documentListError(context.operationId);
+      const { client } = requireSession(context.tenant);
+      const result = await client.query<{ result: unknown }>(
+        'SELECT ops.document_tool_list($1,$2,$3) AS result',
+        [scope.matterId, scope.attachedVersionIds, scope.documentIds ?? null],
+      );
+      const documents = z
+        .array(DocumentToolListItemSchema)
+        .parse(result.rows[0]?.result ?? []);
+      return {
+        status: 'ok',
+        documents,
+        activity: {
+          operationId: context.operationId,
+          state: 'done',
+          documentCount: documents.length,
+          readyCount: documents.filter((document) => document.status === 'ready')
+            .length,
+        },
+      };
+    } catch {
+      return documentListError(context.operationId);
+    }
+  },
+};
+
+
+interface ControlledReadChunk {
+  readonly chunkIndex: number;
+  readonly text: string;
+  readonly anchor: unknown;
+  readonly pageNo: number | null;
+}
+interface ControlledReadRow {
+  readonly found: boolean;
+  readonly current?: boolean;
+  readonly documentId?: string;
+  readonly documentVersionId?: string;
+  readonly versionNumber?: number;
+  readonly displayName?: string;
+  readonly mediaType?: string;
+  readonly status?: string;
+  readonly pageCount?: number | null;
+  readonly maxChunkIndex?: number | null;
+  readonly chunks?: ControlledReadChunk[];
+}
+
+function positiveInteger(value: unknown): number | null {
+  return Number.isSafeInteger(value) && (value as number) > 0
+    ? (value as number)
+    : null;
+}
+function anchorPage(anchor: unknown): number | null {
+  if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor)) return null;
+  return positiveInteger((anchor as Record<string, unknown>).pageStart);
+}
+function readRangeLabel(
+  positionKind: 'page' | 'chunk',
+  chunks: readonly ControlledReadChunk[],
+): string {
+  if (positionKind === 'page') {
+    const first = anchorPage(chunks[0]?.anchor) ?? chunks[0]?.pageNo ?? 1;
+    const last =
+      anchorPage(chunks[chunks.length - 1]?.anchor) ??
+      chunks[chunks.length - 1]?.pageNo ??
+      first;
+    return first === last ? `page ${first}` : `pages ${first}-${last}`;
+  }
+  const first = (chunks[0]?.chunkIndex ?? 0) + 1;
+  const last = (chunks[chunks.length - 1]?.chunkIndex ?? 0) + 1;
+  return first === last ? `chunk ${first}` : `chunks ${first}-${last}`;
+}
+function invalidContinuationResult() {
+  return {
+    status: 'error',
+    documents: [],
+    unavailable: [],
+    error: { kind: 'invalid_continuation', message: 'Invalid continuation token' },
+  };
+}
+
+// Read/find executors are implemented in the following C1 steps. Registering
+// their strict input contracts here keeps tool advertisement atomic with the
+// capability gate; until their controlled SQL lands they fail closed.
+const readDocumentsTool: ReadToolDefinition = {
+  id: 'read_documents',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: ReadDocumentsToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 270_336,
+  capabilities: ['documents.retrieve'],
+  async execute(input, context) {
+    try {
+      if (!context.tenant)
+        return {
+          status: 'error',
+          documents: [],
+          unavailable: [],
+          error: { kind: 'unavailable', message: 'Document read unavailable' },
+        };
+      const args = ReadDocumentsToolInputSchema.parse(input);
+      const positions = args.documents.map((item) =>
+        item.continuationToken
+          ? decodeDocumentReadContinuation(
+              item.continuationToken,
+              item.documentVersionId,
+            )
+          : null,
+      );
+      if (
+        positions.some(
+          (position, index) =>
+            args.documents[index]!.continuationToken !== undefined &&
+            position === null,
+        )
+      )
+        return invalidContinuationResult();
+      const scope = await documentToolScope(context.tenant, context.runId);
+      if (!scope)
+        return {
+          status: 'error',
+          documents: [],
+          unavailable: [],
+          error: { kind: 'unavailable', message: 'Document read unavailable' },
+        };
+      const { client } = requireSession(context.tenant);
+      const documents: unknown[] = [];
+      const unavailable: unknown[] = [];
+      const activityDocuments: unknown[] = [];
+      for (const [index, item] of args.documents.entries()) {
+        const position = positions[index];
+        const startChunk = position?.nextChunkIndex ?? 0;
+        const result = await client.query<{ result: ControlledReadRow }>(
+          'SELECT ops.document_tool_read($1,$2,$3,$4,$5) AS result',
+          [
+            item.documentVersionId,
+            startChunk,
+            scope.matterId,
+            scope.attachedVersionIds,
+            scope.documentIds ?? null,
+          ],
+        );
+        const row = result.rows[0]?.result;
+        if (!row?.found) {
+          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'not_found' });
+          continue;
+        }
+        if (!row.current) {
+          unavailable.push({
+            documentVersionId: item.documentVersionId,
+            reason: 'not_current_version',
+          });
+          continue;
+        }
+        if (row.status !== 'ready') {
+          unavailable.push({
+            documentVersionId: item.documentVersionId,
+            reason: row.status === 'failed' || row.status === 'blocked' ? 'failed' : 'processing',
+          });
+          continue;
+        }
+        const chunks = row.chunks ?? [];
+        if (chunks.length === 0) {
+          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'empty' });
+          continue;
+        }
+        const positionKind: 'page' | 'chunk' = row.pageCount ? 'page' : 'chunk';
+        if (position && position.positionKind !== positionKind)
+          return invalidContinuationResult();
+        const parts: string[] = [];
+        const consumed: ControlledReadChunk[] = [];
+        let used = 0;
+        let next: {
+          nextChunkIndex: number;
+          byteOffset: number;
+          page: number | null;
+        } | null = null;
+        let stoppedWithinSqlWindow = false;
+        for (const [chunkPosition, chunk] of chunks.entries()) {
+          const byteStart = chunkPosition === 0 ? (position?.byteOffset ?? 0) : 0;
+          const chunkBytes = Buffer.byteLength(chunk.text, 'utf8');
+          const separator = parts.length > 0 ? 2 : 0;
+          const remaining = DOCUMENT_READ_CONTINUATION_MAX_BYTES - used - separator;
+          if (remaining <= 0) {
+            stoppedWithinSqlWindow = true;
+            next = {
+              nextChunkIndex: chunk.chunkIndex,
+              byteOffset: 0,
+              page: anchorPage(chunk.anchor) ?? chunk.pageNo,
+            };
+            break;
+          }
+          const available = chunkBytes - byteStart;
+          const take = Math.min(available, remaining);
+          if (take > 0) {
+            if (separator) parts.push('\n\n');
+            parts.push(utf8BytePrefix(chunk.text, byteStart, byteStart + take));
+            used += separator + take;
+            consumed.push(chunk);
+          }
+          const finishedChunk = byteStart + take >= chunkBytes;
+          if (!finishedChunk) {
+            next = {
+              nextChunkIndex: chunk.chunkIndex,
+              byteOffset: byteStart + take,
+              page: anchorPage(chunk.anchor) ?? chunk.pageNo,
+            };
+            break;
+          }
+          if (take < available || used >= DOCUMENT_READ_CONTINUATION_MAX_BYTES) {
+            next = {
+              nextChunkIndex: chunk.chunkIndex + 1,
+              byteOffset: 0,
+              page: (anchorPage(chunk.anchor) ?? chunk.pageNo ?? 0) + 1 || null,
+            };
+            break;
+          }
+          if (chunkPosition === chunks.length - 1) {
+            const maxChunk = row.maxChunkIndex;
+            if (maxChunk !== null && maxChunk !== undefined && chunk.chunkIndex < maxChunk)
+              next = {
+                nextChunkIndex: chunk.chunkIndex + 1,
+                byteOffset: 0,
+                page: (anchorPage(chunk.anchor) ?? chunk.pageNo ?? 0) + 1 || null,
+              };
+          }
+        }
+        if (parts.length === 0) {
+          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'empty' });
+          continue;
+        }
+        if (stoppedWithinSqlWindow && consumed.length === chunks.length)
+          next = null;
+        const continuation = next
+          ? {
+              token: encodeDocumentReadContinuation({
+                documentVersionId: item.documentVersionId,
+                nextChunkIndex: next.nextChunkIndex,
+                positionKind,
+                byteOffset: next.byteOffset,
+              }),
+              label:
+                positionKind === 'page'
+                  ? `page ${next.page ?? 1}`
+                  : `chunk ${next.nextChunkIndex + 1}`,
+              positionKind,
+              page: positionKind === 'page' ? next.page : null,
+              chunkIndex: positionKind === 'chunk' ? next.nextChunkIndex : null,
+            }
+          : null;
+        const rangeLabel = readRangeLabel(positionKind, consumed);
+        documents.push({
+          documentId: row.documentId,
+          documentVersionId: row.documentVersionId,
+          versionNumber: row.versionNumber,
+          displayName: row.displayName,
+          text: parts.join(''),
+          positionKind,
+          rangeLabel,
+          continuation,
+        });
+        activityDocuments.push({
+          documentVersionId: item.documentVersionId,
+          displayName: row.displayName,
+          positionKind,
+          rangeLabel,
+          continued: item.continuationToken !== undefined,
+        });
+      }
+      return {
+        status:
+          unavailable.length === 0
+            ? 'ok'
+            : documents.length > 0
+              ? 'partial'
+              : 'error',
+        documents,
+        unavailable,
+        activity: {
+          operationId: context.operationId,
+          state: unavailable.length === 0 ? 'done' : 'error',
+          documents: activityDocuments,
+        },
+      };
+    } catch {
+      return {
+        status: 'error',
+        documents: [],
+        unavailable: [],
+        error: { kind: 'unavailable', message: 'Document read unavailable' },
+      };
+    }
+  },
+};
+
+const findInDocumentTool: ReadToolDefinition = {
+  id: 'find_in_document',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: FindInDocumentToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 16_384,
+  capabilities: ['documents.retrieve'],
+  async execute(input, context) {
+    let args: ReturnType<typeof FindInDocumentToolInputSchema.parse> | null = null;
+    try {
+      args = FindInDocumentToolInputSchema.parse(input);
+      if (!context.tenant) throw new Error('tenant unavailable');
+      const scope = await documentToolScope(context.tenant, context.runId);
+      if (!scope) throw new Error('scope unavailable');
+      const { client } = requireSession(context.tenant);
+      const result = await client.query<{
+        result:
+          | {
+              found: false;
+            }
+          | {
+              found: true;
+              current: boolean;
+              documentId: string;
+              documentVersionId: string;
+              displayName: string;
+              matches: unknown[];
+            };
+      }>('SELECT ops.document_tool_find($1,$2,$3,$4,$5,$6) AS result', [
+        args.documentVersionId,
+        args.phrase,
+        args.maxMatches,
+        scope.matterId,
+        scope.attachedVersionIds,
+        scope.documentIds ?? null,
+      ]);
+      const row = result.rows[0]?.result;
+      if (!row?.found)
+        return {
+          status: 'error',
+          documentId: args.documentVersionId,
+          documentVersionId: args.documentVersionId,
+          displayName: 'document',
+          phrase: args.phrase,
+          matches: [],
+          error: { kind: 'not_found', message: 'Document not found' },
+        };
+      if (!row.current)
+        return {
+          status: 'error',
+          documentId: row.documentId,
+          documentVersionId: row.documentVersionId,
+          displayName: row.displayName,
+          phrase: args.phrase,
+          matches: [],
+          error: { kind: 'not_current_version', message: 'Document version is not current' },
+        };
+      return {
+        status: 'ok',
+        documentId: row.documentId,
+        documentVersionId: row.documentVersionId,
+        displayName: row.displayName,
+        phrase: args.phrase,
+        matches: row.matches,
+        activity: {
+          operationId: context.operationId,
+          state: 'done',
+          documentVersionId: row.documentVersionId,
+          displayName: row.displayName,
+          phrase: args.phrase,
+          matchCount: row.matches.length,
+        },
+      };
+    } catch {
+      const versionId =
+        args?.documentVersionId ?? '00000000-0000-4000-8000-000000000000';
+      return {
+        status: 'error',
+        documentId: versionId,
+        documentVersionId: versionId,
+        displayName: 'document',
+        phrase: args?.phrase ?? 'x',
+        matches: [],
+        error: { kind: 'unavailable', message: 'Document find unavailable' },
+      };
+    }
+  },
+};
 
 const searchDocumentsTool: ReadToolDefinition = {
   id: 'search_documents',
@@ -363,6 +825,9 @@ const renameChatTool: TransactionalWriteToolDefinition = {
 export const CHAT_TOOLS: readonly ToolDefinition[] = Object.freeze([
   askUserTool,
   deadlineCalculatorTool,
+  listDocumentsTool,
+  readDocumentsTool,
+  findInDocumentTool,
   searchDocumentsTool,
   readChunkTool,
   renameChatTool,

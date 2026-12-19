@@ -51,6 +51,24 @@ export interface RetrievalQualityStore {
       readonly trigramFloor: number;
     },
   ): Promise<readonly RetrievalQualityMatchRef[]>;
+  searchCompiledTsquery(
+    session: TenantSession,
+    input: {
+      readonly indonesian: {
+        readonly sql: string;
+        readonly params: readonly string[];
+      };
+      readonly english: {
+        readonly sql: string;
+        readonly params: readonly string[];
+      };
+      readonly query: string;
+      readonly matterId: string;
+      readonly limit: number;
+      readonly trigramActive: boolean;
+      readonly trigramFloor: number;
+    },
+  ): Promise<readonly RetrievalQualityMatchRef[]>;
   close(): Promise<void>;
 }
 
@@ -151,6 +169,10 @@ export async function openRetrievalQualityStore(options: {
             const config =
               chunk.language === 'ind' ? 'lexon_indonesian' : 'english';
             await client.query(
+              'UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2',
+              [scenario.orgId, documentId, versionId],
+            );
+            await client.query(
               `INSERT INTO app.document_chunks
                  (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no)
                VALUES ($1,$2,0,$3,$4,
@@ -203,7 +225,7 @@ export async function openRetrievalQualityStore(options: {
           `SELECT ops.document_retrieval_search(
              websearch_to_tsquery('pg_catalog.english',$6),
              websearch_to_tsquery('pg_catalog.english',$6),
-             $1,NULL,NULL,NULL,$2,$3,NULL,'matter',$4,$5
+             $1,NULL,NULL,NULL,$2,$3,NULL,'matter',$4,$5,NULL
            ) AS result`,
           [
             input.query,
@@ -212,6 +234,31 @@ export async function openRetrievalQualityStore(options: {
             input.trigramActive,
             input.trigramFloor,
             input.query,
+          ],
+        );
+        return (result.rows[0]?.result.matches ?? []).slice(0, input.limit);
+      },
+      async searchCompiledTsquery(session, input) {
+        const { client } = requireSession(session);
+        const rawIndex =
+          input.indonesian.params.length + input.english.params.length + 1;
+        const result = await client.query<{
+          result: { matches: RetrievalQualityMatchRef[] };
+        }>(
+          `SELECT ops.document_retrieval_search(
+             ${input.indonesian.sql},
+             ${input.english.sql},
+             $${rawIndex},NULL,NULL,NULL,$${rawIndex + 1},$${rawIndex + 2},
+             NULL,'matter',$${rawIndex + 3},$${rawIndex + 4},NULL
+           ) AS result`,
+          [
+            ...input.indonesian.params,
+            ...input.english.params,
+            input.query,
+            input.limit,
+            input.matterId,
+            input.trigramActive,
+            input.trigramFloor,
           ],
         );
         return (result.rows[0]?.result.matches ?? []).slice(0, input.limit);

@@ -42,7 +42,9 @@ export type {
   EvaluationSubagentScenario,
 } from './evaluation-contracts.js';
 export {
+  measureC1AnyTermRetrievalBenchmark,
   measureDocumentRetrievalQualityBenchmark,
+  type C1AnyTermBenchmarkMeasurement,
   type RetrievalQualityBenchmarkDataset,
   type RetrievalQualityBenchmarkMeasurement,
 } from './retrieval-quality.js';
