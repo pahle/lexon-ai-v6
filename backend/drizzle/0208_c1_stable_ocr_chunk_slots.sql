@@ -14,6 +14,9 @@
 -- renumbered. Extra ordinals can appear when OCR text extraction changes;
 -- once written, they join the same stable mapping on the next rerun.
 --
+-- The migration also replaces both context-read overloads because stable
+-- slots make chunk_index an identity rather than a logical ordering key.
+--
 -- The rest of the 0080 language-aware write-path contract is intentionally
 -- unchanged: machine-context fencing, terminal-ready fencing, page outcome
 -- upsert, per-page low-confidence stamping, input-language precedence, and
@@ -128,3 +131,136 @@ END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION ops.document_ocr_integrate(uuid,uuid,jsonb,jsonb,text,uuid) FROM PUBLIC,lexon_auth;
 GRANT EXECUTE ON FUNCTION ops.document_ocr_integrate(uuid,uuid,jsonb,jsonb,text,uuid) TO lexon_app;
+--> statement-breakpoint
+-- Logical read ordering. OCR slots are citation identity, not document
+-- position: incremental OCR can legitimately commit page 3 at a lower
+-- chunk_index than page 2. Both context-read overloads therefore compute
+-- explicit anchor keys (page first, then paragraph, then character offset,
+-- with chunk_index only as the deterministic tie-breaker) and use those keys
+-- for byte-capping as well as result aggregation. The authorization and
+-- bounded-read shapes are unchanged.
+CREATE OR REPLACE FUNCTION ops.document_context_read(p_document_version_id uuid,p_max_bytes integer)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,app,ops,pg_temp AS $$
+  WITH authorized AS (
+    SELECT v.org_id,v.id AS version_id
+    FROM app.document_versions v
+    JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
+    WHERE v.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+      AND v.id=p_document_version_id AND v.status='ready' AND d.deleted_at IS NULL
+      AND ((d.project_id IS NOT NULL AND ops.lexon_project_access(d.org_id,d.project_id,NULLIF(current_setting('app.user_id',true),'')::uuid)<>'none')
+        OR (d.library_kind IN ('files','templates') AND ops.lexon_org_member(d.org_id,NULLIF(current_setting('app.user_id',true),'')::uuid)
+          AND ((d.library_scope='personal' AND d.library_owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid)
+            OR (d.library_scope='firm' AND d.library_owner_user_id IS NULL))))
+  ), keyed AS (
+    SELECT c.chunk_index,c.text,c.anchor,c.page_no,c.ocr_low_confidence,c.search_config,
+      COALESCE((c.anchor->>'pageStart')::integer,c.page_no,2147483647) AS logical_page,
+      COALESCE((c.anchor->>'paragraphStart')::integer,2147483647) AS logical_paragraph,
+      COALESCE((c.anchor->>'charStart')::integer,2147483647) AS logical_char
+    FROM authorized a
+    JOIN app.document_chunks c
+      ON c.org_id=a.org_id AND c.document_version_id=a.version_id
+  ), ordered AS (
+    SELECT keyed.*,
+      octet_length(keyed.text)::integer AS byte_length,
+      (sum(octet_length(keyed.text)) OVER ())::integer AS total_bytes,
+      (count(*) OVER ())::integer AS total_chunks,
+      (sum(octet_length(keyed.text)) OVER (
+        ORDER BY keyed.logical_page,keyed.logical_paragraph,keyed.logical_char,keyed.chunk_index
+        ROWS UNBOUNDED PRECEDING))::integer AS cumulative_bytes
+    FROM keyed
+  ), totals AS (
+    SELECT coalesce(max(total_bytes),0)::integer AS total_bytes,
+      coalesce(max(total_chunks),0)::integer AS total_chunks
+    FROM ordered
+  ), selected AS (
+    SELECT * FROM ordered
+    WHERE cumulative_bytes <= least(greatest(coalesce(p_max_bytes,0),0),131072)
+  )
+  SELECT jsonb_build_object(
+    'totalBytes',totals.total_bytes,
+    'totalChunks',totals.total_chunks,
+    'returnedBytes',coalesce((SELECT sum(byte_length)::integer FROM selected),0),
+    'returnedChunks',coalesce((SELECT count(*)::integer FROM selected),0),
+    'chunks',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'documentVersionId',p_document_version_id,
+        'chunkIndex',selected.chunk_index,
+        'text',selected.text,
+        'anchor',selected.anchor,
+        'pageNo',selected.page_no,
+        'ocrLowConfidence',selected.ocr_low_confidence,
+        'searchConfig',selected.search_config
+      ) ORDER BY selected.logical_page,selected.logical_paragraph,selected.logical_char,selected.chunk_index)
+      FROM selected
+    ), '[]'::jsonb)
+  )
+  FROM totals;
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION ops.document_context_read(p_document_version_id uuid,p_max_bytes integer,p_document_ids uuid[])
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,app,ops,pg_temp AS $$
+  WITH authorized AS (
+    SELECT v.org_id,v.id AS version_id
+    FROM app.document_versions v
+    JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
+    WHERE v.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+      AND v.id=p_document_version_id AND v.status='ready' AND d.deleted_at IS NULL
+      AND (p_document_ids IS NULL OR d.id=ANY(p_document_ids))
+      AND ((d.project_id IS NOT NULL AND ops.lexon_project_access(d.org_id,d.project_id,NULLIF(current_setting('app.user_id',true),'')::uuid)<>'none')
+        OR (d.library_kind IN ('files','templates') AND ops.lexon_org_member(d.org_id,NULLIF(current_setting('app.user_id',true),'')::uuid)
+          AND ((d.library_scope='personal' AND d.library_owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid)
+            OR (d.library_scope='firm' AND d.library_owner_user_id IS NULL))))
+  ), keyed AS (
+    SELECT c.chunk_index,c.text,c.anchor,c.page_no,c.ocr_low_confidence,c.search_config,
+      COALESCE((c.anchor->>'pageStart')::integer,c.page_no,2147483647) AS logical_page,
+      COALESCE((c.anchor->>'paragraphStart')::integer,2147483647) AS logical_paragraph,
+      COALESCE((c.anchor->>'charStart')::integer,2147483647) AS logical_char
+    FROM authorized a
+    JOIN app.document_chunks c
+      ON c.org_id=a.org_id AND c.document_version_id=a.version_id
+  ), ordered AS (
+    SELECT keyed.*,
+      octet_length(keyed.text)::integer AS byte_length,
+      (sum(octet_length(keyed.text)) OVER ())::integer AS total_bytes,
+      (count(*) OVER ())::integer AS total_chunks,
+      (sum(octet_length(keyed.text)) OVER (
+        ORDER BY keyed.logical_page,keyed.logical_paragraph,keyed.logical_char,keyed.chunk_index
+        ROWS UNBOUNDED PRECEDING))::integer AS cumulative_bytes
+    FROM keyed
+  ), totals AS (
+    SELECT coalesce(max(total_bytes),0)::integer AS total_bytes,
+      coalesce(max(total_chunks),0)::integer AS total_chunks
+    FROM ordered
+  ), selected AS (
+    SELECT * FROM ordered
+    WHERE cumulative_bytes <= least(greatest(coalesce(p_max_bytes,0),0),131072)
+  )
+  SELECT jsonb_build_object(
+    'totalBytes',totals.total_bytes,
+    'totalChunks',totals.total_chunks,
+    'returnedBytes',coalesce((SELECT sum(byte_length)::integer FROM selected),0),
+    'returnedChunks',coalesce((SELECT count(*)::integer FROM selected),0),
+    'chunks',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'documentVersionId',p_document_version_id,
+        'chunkIndex',selected.chunk_index,
+        'text',selected.text,
+        'anchor',selected.anchor,
+        'pageNo',selected.page_no,
+        'ocrLowConfidence',selected.ocr_low_confidence,
+        'searchConfig',selected.search_config
+      ) ORDER BY selected.logical_page,selected.logical_paragraph,selected.logical_char,selected.chunk_index)
+      FROM selected
+    ), '[]'::jsonb)
+  )
+  FROM totals;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION ops.document_context_read(uuid,integer) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.document_context_read(uuid,integer) TO lexon_app;
+REVOKE ALL ON FUNCTION ops.document_context_read(uuid,integer,uuid[]) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.document_context_read(uuid,integer,uuid[]) TO lexon_app;

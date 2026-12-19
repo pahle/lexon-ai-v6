@@ -204,6 +204,64 @@ test('document_context_read is a controlled definer read with exact totals, logi
   }
 });
 
+test('document_context_read orders OCR slots by anchor geometry rather than insertion indexes', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seed = await seedReadyDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      texts: ['alpha', 'beta', 'gamma'],
+    });
+    // Incremental OCR can commit page 3 before page 2. Swap the durable slot
+    // indexes without swapping anchors: chunk_index is identity, not logical
+    // reading order.
+    await pools.migrator.query(
+      `UPDATE app.document_chunks SET chunk_index=-1
+         WHERE org_id=$1 AND document_version_id=$2 AND chunk_index=1`,
+      [scenario.orgId, seed.versionId],
+    );
+    await pools.migrator.query(
+      `UPDATE app.document_chunks SET chunk_index=1
+         WHERE org_id=$1 AND document_version_id=$2 AND chunk_index=2`,
+      [scenario.orgId, seed.versionId],
+    );
+    await pools.migrator.query(
+      `UPDATE app.document_chunks SET chunk_index=2
+         WHERE org_id=$1 AND document_version_id=$2 AND chunk_index=-1`,
+      [scenario.orgId, seed.versionId],
+    );
+
+    const actor = { orgId: scenario.orgId, userId: scenario.users.viewer };
+    const read = (await readContext(
+      pools,
+      actor,
+      seed.versionId,
+    )) as DocumentContextRead;
+    expect(read.chunks.map((chunk) => chunk.text)).toEqual([
+      'alpha',
+      'beta',
+      'gamma',
+    ]);
+    expect(read.chunks.map((chunk) => chunk.chunkIndex)).toEqual([0, 2, 1]);
+
+    await withAppTenant(pools.app, actor, async (client) => {
+      const scoped = await client.query<{ context: DocumentContextRead }>(
+        'SELECT ops.document_context_read($1,$2,$3) AS context',
+        [seed.versionId, 10_000, [seed.documentId]],
+      );
+      expect(scoped.rows[0]?.context.chunks.map((chunk) => chunk.text)).toEqual(
+        ['alpha', 'beta', 'gamma'],
+      );
+    });
+  } finally {
+    await pools.close();
+  }
+});
+
 function tenantDatabase(services: {
   appUrl: string;
   migratorUrl: string;
