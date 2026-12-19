@@ -27,11 +27,33 @@ running are finished and merged once, then retired.
 | V6 | Platform and governance: settings, organization, ethical walls per matter, departures, MFA enforcement and step-up, export breadth, audit detail | M2/M4 governance rows |
 | V7 | Playbooks (F15) | M3-063..083 |
 | V8 | Indonesian legal sources: statutes, regulations, court decisions as citable sources. Legislation and court decisions carry no copyright in Indonesia (UU 28/2014, art. 42), so official public sources are usable. Record terms of use per source | M2-129..134, M3-127..135 |
+| V9 | Production readiness and launch: F20 operations (deploy, backup and restore drill, monitoring, sandbox), full security review, performance with realistic data (hundreds of documents per matter, concurrent users), go-live checklist | not in matrix (non-visible) |
+| V10 | MCP connectors (former F16) | M4-043..046 |
+
+V1 = Chat, delivered as C1 + C2 + C2.1 (the C prefix predates the V naming).
+
+Coverage of the old roadmap (nothing dropped):
+
+| Old slice | New owner |
+|---|---|
+| F0, F2, F2.1, F4.1–F4.5 | F |
+| F1, F4.3 | V6 |
+| F3, F4, F5, F8, F11, F12 | V1 (C1, C2) |
+| F14 | V1 (artifacts) + V2 |
+| F6 | V2 (workspace) + V6 (ethical walls) |
+| F7, F7.1, F7.2 | V2 (+ C1 for upload and extraction) |
+| F13 | V3 |
+| F9, F10, F21 | V4 |
+| F19 | V5 |
+| F17, F18 | V6 |
+| F15 | V7 |
+| F20 | V9 |
+| F16 | V10 |
 
 Decisions taken by the brief generator under the delegation:
 - Model choice: an allowlist picker (LEX-ARC-001 allowlist). BYOK stays out
   of the MVP (spec).
-- MCP connectors (F16) come after V8.
+- MCP connectors (F16) are V10, after V9.
 - The UI stays in English (owner). Locale formatting for dates and numbers is
   covered in V6.
 
