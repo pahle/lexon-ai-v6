@@ -563,6 +563,12 @@ function QuestionDock({
     const next = new Map(answers);
     next.set(current.questionId, choice);
     setAnswers(next);
+    setDrafts((previous) => {
+      if (!(current.questionId in previous)) return previous;
+      const updated = { ...previous };
+      delete updated[current.questionId];
+      return updated;
+    });
     if (questions.every((q) => next.has(q.questionId))) {
       submitAnswers(next);
       return;

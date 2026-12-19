@@ -752,6 +752,72 @@ it('keeps free-text and checkbox drafts independent when paging between question
   }
 });
 
+
+it('clears an unsubmitted free-text draft when an option answer is recorded', async () => {
+  const op = questionOp({
+    input: {
+      questions: [
+        {
+          questionId: 'q1',
+          text: 'First?',
+          kind: 'single',
+          options: [{ label: 'A' }, { label: 'B' }],
+        },
+        {
+          questionId: 'q2',
+          text: 'Second?',
+          kind: 'single',
+          options: [{ label: 'C' }],
+        },
+      ],
+    },
+  });
+  const view = await mountPaused([op]);
+  try {
+    const dock = view.container.querySelector(
+      '[data-slot="operation-dock"]',
+    ) as HTMLElement;
+    const writeButton = [...dock.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Write another answer',
+    )!;
+    await act(async () => {
+      writeButton.click();
+    });
+    const input = dock.querySelector(
+      'input[aria-label="Write another answer"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, 'Unsubmitted draft');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      (dock.querySelector('[role="radio"]') as HTMLElement).click();
+    });
+    await settle();
+    expect(dock.textContent).toContain('2 of 2');
+    await act(async () => {
+      (
+        dock.querySelector(
+          'button[aria-label="Previous question"]',
+        ) as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(
+      dock.querySelector('input[aria-label="Write another answer"]'),
+    ).toBeNull();
+    expect(
+      dock.querySelector('[role="radio"]')?.getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(dock.textContent).not.toContain('Unsubmitted draft');
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('offers “Skip this question”, free text and “Answer in chat instead”', async () => {
   const op = questionOp({
     input: {
