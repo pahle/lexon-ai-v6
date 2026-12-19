@@ -67,7 +67,7 @@ After the full audit, new breadth is frozen and work proceeds as vertical featur
 | V5  | Word add-in made real | C2 | [V5](V5-word-addin.md) |
 | V6  | Platform and governance | F | [V6](V6-platform-governance.md) |
 | V7  | Playbooks (former F15) | V3 | [V7](V7-playbooks.md) |
-| V8  | Indonesian legal sources | C2 | — |
+| V8  | Indonesian legal sources (V8a MVP: curated corpus, viewer, assistant tools, verification) | C2 | [V8](V8-indonesian-legal-sources.md) |
 | V9  | Production readiness and launch (former F20 + security review + performance) | all | [V9](V9-production-readiness.md) |
 | V10 | MCP connectors (former F16) — on hold by the product owner | — | — |
 
