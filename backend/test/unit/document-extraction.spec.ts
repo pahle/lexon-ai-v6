@@ -271,6 +271,21 @@ describe('extractDocxContent', () => {
     expect(result.paragraphs[0]?.text).toBe('&c1entity;');
     expect(result.paragraphs[0]?.text).not.toContain('EXPANDED');
   });
+
+  it('decodes predefined and numeric XML entities without expanding custom entities', () => {
+    const result = extractDocxContent(
+      docxWithBody(
+        paragraph(
+          'A &amp; B &lt;C&gt; &quot;quoted&quot; &apos;yes&apos; &#8212; &c1entity;',
+        ),
+        '<!DOCTYPE w:document [<!ENTITY c1entity "EXPANDED">]>',
+      ),
+    );
+
+    expect(result.paragraphs[0]?.text).toBe(
+      'A & B <C> "quoted" \'yes\' — &c1entity;',
+    );
+  });
 });
 
 describe('detectLanguageHeuristic', () => {

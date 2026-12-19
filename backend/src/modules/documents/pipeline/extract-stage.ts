@@ -339,11 +339,39 @@ function orderedAttribute(element: OrderedXmlElement, name: string): unknown {
   return attributes[`@_${name}`];
 }
 
+const XML_ENTITY_PATTERN = /&(amp|lt|gt|quot|apos|#[0-9]+|#[xX][0-9a-fA-F]+);/g;
+
+/** Decode the references every conforming XML processor must decode, while
+ * leaving general entity references untouched. fast-xml-parser's
+ * processEntities switch is all-or-nothing; Lexon cannot enable it because
+ * internal DOCTYPE entities would expand attacker-controlled OOXML content. */
+function decodeStandardXmlEntities(text: string): string {
+  return text.replaceAll(XML_ENTITY_PATTERN, (raw, entity: string) => {
+    if (entity === 'amp') return '&';
+    if (entity === 'lt') return '<';
+    if (entity === 'gt') return '>';
+    if (entity === 'quot') return '"';
+    if (entity === 'apos') return "'";
+    const codePoint =
+      entity.startsWith('#x') || entity.startsWith('#X')
+        ? Number.parseInt(entity.slice(2), 16)
+        : Number.parseInt(entity.slice(1), 10);
+    const validXmlChar =
+      codePoint === 0x9 ||
+      codePoint === 0xa ||
+      codePoint === 0xd ||
+      (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+      (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+      (codePoint >= 0x10000 && codePoint <= 0x10ffff);
+    return validXmlChar ? String.fromCodePoint(codePoint) : raw;
+  });
+}
+
 function directText(element: OrderedXmlElement): string {
   let text = '';
   for (const child of orderedChildren(element)) {
     const value = child['#text'];
-    if (typeof value === 'string') text += value;
+    if (typeof value === 'string') text += decodeStandardXmlEntities(value);
     else if (typeof value === 'number') text += String(value);
   }
   return text;
