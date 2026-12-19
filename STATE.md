@@ -100,7 +100,10 @@ Status 2026-12-19 14:10 WIB:
 
 ## Open questions for the owner
 
-None blocking.
+Non-blocking until V8 starts (V8 brief open questions):
+1. Who are the named corpus editor(s) and the counsel reviewer who sign the source reviews?
+2. Approval of the seed manifest: 30–60 instruments, about 50 MA decisions, and the as-of date. The brief generator will propose the list.
+3. Official bulk/export mechanisms for V8b (deferred).
 
 Answered 2026-12-19: (a) retrieval Phase 1 = whole-document read when it fits
 the model budget + FTS fixed to OR/ranked matching; embeddings deferred until
