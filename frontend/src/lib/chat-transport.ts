@@ -790,7 +790,11 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
 
   private isRetryableStreamFailure(error: unknown): boolean {
     if (error instanceof ChatClientError)
-      return error.code !== 'AI_ACCESS_REVOKED' && error.status >= 500;
+      return (
+        error.code !== 'AI_ACCESS_REVOKED' &&
+        error.status !== null &&
+        error.status >= 500
+      );
     return (
       error instanceof Error && error.message === STREAM_INTERRUPTED_MESSAGE
     );

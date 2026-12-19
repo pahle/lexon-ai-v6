@@ -13,6 +13,7 @@ import {
   type AccountInvitation,
 } from '@lexon/contracts';
 import { IdentityClientError } from '../../lib/identity-client';
+import type { ErrorCorrelation } from '../../lib/request-json';
 
 type Issue = { path: string; message: string };
 
@@ -20,11 +21,16 @@ type Issue = { path: string; message: string };
 export class PlatformApiError extends IdentityClientError {
   constructor(
     code: string,
-    status: number,
+    status: number | null,
     readonly issues: Issue[] = [],
+    metadata: ErrorCorrelation = {},
   ) {
-    super(code, status);
+    super(code, status, metadata);
   }
+}
+
+function correlation(requestId: string | null): ErrorCorrelation {
+  return requestId === null ? {} : { requestId };
 }
 
 async function call<T>(
@@ -47,10 +53,14 @@ async function call<T>(
         : {}),
     });
   } catch {
-    throw new PlatformApiError('AUTH_UNAVAILABLE', 503);
+    throw new PlatformApiError('NETWORK_OFFLINE', null, [], {
+      transport: true,
+    });
   }
   if (!response.ok) {
-    let code = 'AUTH_UNAVAILABLE';
+    const headerRequestId = response.headers.get('x-request-id');
+    let code = 'MALFORMED_RESPONSE';
+    let requestId = headerRequestId;
     let issues: Issue[] = [];
     try {
       const parsed = IdentityErrorResponseSchema.safeParse(
@@ -58,18 +68,29 @@ async function call<T>(
       );
       if (parsed.success) {
         code = parsed.data.error.code;
+        requestId = parsed.data.requestId ?? headerRequestId;
         issues = parsed.data.error.issues ?? [];
-      } else if (response.status === 401) code = 'AUTH_REQUIRED';
+      }
     } catch {
       /* Fixed safe fallback for malformed error bodies. */
     }
-    throw new PlatformApiError(code, response.status, issues);
+    throw new PlatformApiError(
+      code,
+      response.status,
+      issues,
+      correlation(requestId),
+    );
   }
   if (!schema) return undefined as T;
   try {
     return schema.parse(await response.json());
   } catch {
-    throw new PlatformApiError('AUTH_UNAVAILABLE', 503);
+    throw new PlatformApiError(
+      'MALFORMED_RESPONSE',
+      response.status,
+      [],
+      correlation(response.headers.get('x-request-id')),
+    );
   }
 }
 

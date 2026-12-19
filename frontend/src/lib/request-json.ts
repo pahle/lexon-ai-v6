@@ -10,6 +10,52 @@ export interface RequestJsonOptions {
   readonly signal?: AbortSignal | undefined;
 }
 
+export interface ErrorCorrelation {
+  readonly requestId?: string | undefined;
+  readonly transport?: true | undefined;
+}
+
+type CorrelatedError = Error & {
+  code?: string;
+  status?: number | null;
+  requestId?: string;
+  transport?: true;
+};
+
+function writeErrorMetadata(
+  error: Error,
+  metadata: {
+    code?: string;
+    status?: number | null;
+    requestId?: string;
+    transport?: true;
+  },
+): Error {
+  const target = error as CorrelatedError;
+  if (metadata.code !== undefined) target.code = metadata.code;
+  if (metadata.status !== undefined) target.status = metadata.status;
+  if (metadata.requestId !== undefined) target.requestId = metadata.requestId;
+  if (metadata.transport !== undefined) target.transport = metadata.transport;
+  return target;
+}
+
+function transportFailure(error: Error): Error {
+  return writeErrorMetadata(error, {
+    code: 'NETWORK_OFFLINE',
+    status: null,
+    transport: true,
+  });
+}
+
+function malformedFailure(error: Error, response: Response): Error {
+  const requestId = response.headers.get('x-request-id');
+  return writeErrorMetadata(error, {
+    code: 'MALFORMED_RESPONSE',
+    status: response.status,
+    ...(requestId ? { requestId } : {}),
+  });
+}
+
 /** Same-origin, uncached request with an optional JSON body and a timeout. */
 export async function requestJson(
   url: string,
@@ -36,7 +82,7 @@ export async function requestJson(
         : {}),
     });
   } catch {
-    throw unavailable();
+    throw transportFailure(unavailable());
   }
 }
 
@@ -49,6 +95,6 @@ export async function parseJsonResponse<T>(
   try {
     return schema.parse(await response.json());
   } catch {
-    throw invalid();
+    throw malformedFailure(invalid(), response);
   }
 }
