@@ -1,4 +1,9 @@
 export {
+  ifNoneMatchMatches,
+  replyConditional,
+  type ConditionalResult,
+} from './conditional-response.js';
+export {
   validatedFetch,
   parseTarget,
   type ValidatedHttpDeps,

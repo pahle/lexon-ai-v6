@@ -481,7 +481,11 @@ async function waitForStatus(
   const row = page.locator('tr, [data-slot="data-mobile-row"]', {
     hasText: fileName,
   });
-  await expect(row.getByText(statusText)).toBeVisible({ timeout: timeoutMs });
+  await expect(row.getByText(statusText).filter({ visible: true })).toBeVisible(
+    {
+      timeout: timeoutMs,
+    },
+  );
 }
 
 test.describe.configure({ mode: 'serial' });

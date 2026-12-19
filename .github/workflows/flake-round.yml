@@ -33,7 +33,7 @@ jobs:
         run: |
           set -e
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             pnpm exec vitest run --project backend-integration backend/test/integration/ai-execution.spec.ts -t 'renews through the bounded retry backoff|stops claim renewal'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -e
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             pnpm exec vitest run --project frontend frontend/test/chat-scaffold.spec.tsx -t 'refreshes the canonical off-branch tree'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -94,12 +94,13 @@ jobs:
       - name: account-security TOTP enrollment x20
         run: |
           set -e
-          export LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
           export LEXON_CHAT_LOAD=0
           export PLAYWRIGHT_NO_COPY_PROMPT=1
           export COMPOSE_PROFILES=''
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             node node_modules/@playwright/test/cli.js test --project=identity-browser backend/test/e2e/account-security.spec.ts -g 'security TOTP enrollment'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -148,12 +149,13 @@ jobs:
       - name: platform-setup open sign-up x20
         run: |
           set -e
-          export LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
           export LEXON_CHAT_LOAD=0
           export PLAYWRIGHT_NO_COPY_PROMPT=1
           export COMPOSE_PROFILES=''
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             node node_modules/@playwright/test/cli.js test --project=identity-browser backend/test/e2e/platform-setup-open-signup.spec.ts -g 'open sign-up'
             passes=$((passes + 1))
             echo "PASS $passes/20"
@@ -185,9 +187,254 @@ jobs:
         run: |
           set -e
           passes=0
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             pnpm exec vitest run --project backend-integration backend/test/integration/ai-cancel.spec.ts -t 'public cancel after lease expiry|cancelling a streaming model aborts'
             passes=$((passes + 1))
             echo "PASS $passes/20"
           done
           echo "backend ai-cancel integration tests: $passes/20 passed"
+  flake-round-retrieval-citations:
+    # F task A6: ten consecutive retrieval-citations passes on one fresh kept
+    # browser stack. The loop belongs only to this manual flake lane; ordinary
+    # CI proves once and fails once.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.33.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lexon/contracts build
+      - name: Read the Playwright version
+        id: playwright
+        run: printf 'version=%s\n' "$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium on a cache miss
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium system dependencies on a cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - name: Bring up the retrieval flake-round stack
+        run: LEXON_E2E_KEEP=1 LEXON_E2E_PROJECT=lexon-e2e-${{ github.run_id }}-6 node scripts/e2e.mjs --project=chat-browser --list
+      - name: retrieval-citations browser spec x10
+        run: |
+          set -e
+          set -o pipefail
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
+          export LEXON_CHAT_LOAD=0
+          export PLAYWRIGHT_NO_COPY_PROMPT=1
+          export COMPOSE_PROFILES=''
+          mkdir -p flake-round-artifacts/retrieval-citations
+          passes=0
+          for i in $(seq 1 10); do
+            node node_modules/@playwright/test/cli.js test --project=chat-browser backend/test/e2e/retrieval-citations.spec.ts 2>&1 | tee "flake-round-artifacts/retrieval-citations/pass-$i.log"
+            passes=$((passes + 1))
+            echo "PASS $passes/10" | tee -a flake-round-artifacts/retrieval-citations/summary.log
+          done
+          echo "retrieval-citations: $passes/10 passed" | tee -a flake-round-artifacts/retrieval-citations/summary.log
+      - name: Upload retrieval repetition artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: flake-round-retrieval-citations-${{ github.run_id }}
+          path: |
+            flake-round-artifacts/retrieval-citations
+            test-results
+          retention-days: 30
+          if-no-files-found: ignore
+      - if: always()
+        run: node scripts/visual-capture-stack.mjs down
+  flake-round-retrieval-readiness:
+    # Scoped Track-A proof for the scan-readiness defect. The whole-spec lane
+    # above remains the strong end-state, but the sweep-base document route
+    # currently blocks its unrelated cross-matter denial leg before readiness.
+    # This lane repeats only the zero-coverage regression and does not replace
+    # the whole-spec proof once that frontend/Track-B blocker is fixed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.33.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lexon/contracts build
+      - name: Read the Playwright version
+        id: playwright
+        run: printf 'version=%s\n' "$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium on a cache miss
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium system dependencies on a cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - name: Bring up the retrieval readiness flake-round stack
+        run: LEXON_E2E_KEEP=1 LEXON_E2E_PROJECT=lexon-e2e-${{ github.run_id }}-8 node scripts/e2e.mjs --project=chat-browser --list
+      - name: zero-coverage retrieval readiness x10
+        run: |
+          set -e
+          set -o pipefail
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
+          export LEXON_CHAT_LOAD=0
+          export PLAYWRIGHT_NO_COPY_PROMPT=1
+          export COMPOSE_PROFILES=''
+          mkdir -p flake-round-artifacts/retrieval-readiness
+          passes=0
+          for i in $(seq 1 10); do
+            node node_modules/@playwright/test/cli.js test --project=chat-browser backend/test/e2e/retrieval-citations.spec.ts -g 'zero-coverage retrieval shows the dedicated honesty warning and never absence-proof framing' 2>&1 | tee "flake-round-artifacts/retrieval-readiness/pass-$i.log"
+            passes=$((passes + 1))
+            echo "PASS $passes/10" | tee -a flake-round-artifacts/retrieval-readiness/summary.log
+          done
+          echo "retrieval readiness: $passes/10 passed" | tee -a flake-round-artifacts/retrieval-readiness/summary.log
+      - name: Upload retrieval readiness repetition artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: flake-round-retrieval-readiness-${{ github.run_id }}
+          path: |
+            flake-round-artifacts/retrieval-readiness
+            test-results
+          retention-days: 30
+          if-no-files-found: ignore
+      - if: always()
+        run: node scripts/visual-capture-stack.mjs down
+  flake-round-chat-retry-cancel:
+    # F task A6: twenty consecutive passes of the retry/cancel regression once
+    # the ordering hotfix is present on main. The exact test name is pinned so
+    # a rename cannot silently turn the proof into a no-op.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.33.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lexon/contracts build
+      - name: Read the Playwright version
+        id: playwright
+        run: printf 'version=%s\n' "$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium on a cache miss
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium system dependencies on a cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - name: Bring up the chat retry flake-round stack
+        run: LEXON_E2E_KEEP=1 LEXON_E2E_PROJECT=lexon-e2e-${{ github.run_id }}-7 node scripts/e2e.mjs --project=chat-browser --list
+      - name: chat retry/cancel browser test x20
+        run: |
+          set -e
+          set -o pipefail
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
+          export LEXON_CHAT_LOAD=0
+          export PLAYWRIGHT_NO_COPY_PROMPT=1
+          export COMPOSE_PROFILES=''
+          mkdir -p flake-round-artifacts/chat-retry-cancel
+          passes=0
+          for i in $(seq 1 20); do
+            node node_modules/@playwright/test/cli.js test --project=chat-browser backend/test/e2e/chat-thread.spec.ts -g 'restores a failed answer with retry and a cancelled answer with stopped state' 2>&1 | tee "flake-round-artifacts/chat-retry-cancel/pass-$i.log"
+            passes=$((passes + 1))
+            echo "PASS $passes/20" | tee -a flake-round-artifacts/chat-retry-cancel/summary.log
+          done
+          echo "chat retry/cancel: $passes/20 passed" | tee -a flake-round-artifacts/chat-retry-cancel/summary.log
+      - name: Upload chat retry/cancel repetition artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: flake-round-chat-retry-cancel-${{ github.run_id }}
+          path: |
+            flake-round-artifacts/chat-retry-cancel
+            test-results
+          retention-days: 30
+          if-no-files-found: ignore
+      - if: always()
+        run: node scripts/visual-capture-stack.mjs down
+  flake-round-edit-document:
+    # F task A6: five deterministic suite repetitions plus one owner-enveloped
+    # real-provider family invocation. Provider cost stays inside the existing
+    # real-eval budget implementation; the deterministic repetitions cost none.
+    if: github.ref == 'refs/heads/main' && github.event.repository.fork == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: ${{ vars.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED }}
+      LEXON_REAL_EVAL_ALLOCATION_ATTESTED: ${{ vars.LEXON_REAL_EVAL_ALLOCATION_ATTESTED }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.33.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - name: Configure Docker Hub mirror
+        run: node scripts/configure-docker-mirror.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc -p shared/tsconfig.build.json
+      - name: edit-document deterministic suite x5
+        run: |
+          set -e
+          set -o pipefail
+          mkdir -p flake-round-artifacts/edit-document
+          passes=0
+          for i in $(seq 1 5); do
+            pnpm exec vitest run --project evals evals/test/edit-document-suite.spec.ts 2>&1 | tee "flake-round-artifacts/edit-document/pass-$i.log"
+            cp evals/test-results/f14-edit-document/edit-document-suite.jsonl "flake-round-artifacts/edit-document/suite-$i.jsonl"
+            passes=$((passes + 1))
+            echo "PASS $passes/5" | tee -a flake-round-artifacts/edit-document/summary.log
+          done
+          echo "edit-document deterministic suite: $passes/5 passed" | tee -a flake-round-artifacts/edit-document/summary.log
+      - name: edit-document bounded real-eval family x1
+        run: |
+          set -e
+          set -o pipefail
+          mkdir -p evals/test-results/f14-edit-document flake-round-artifacts/edit-document
+          pnpm --filter @lexon/evals eval:real -- --families=edit-document 2>&1 | tee evals/test-results/f14-edit-document/real-edit-document.json
+          cp evals/test-results/f14-edit-document/real-edit-document.json flake-round-artifacts/edit-document/real-edit-document.json
+      - name: Upload edit-document repetition artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: flake-round-edit-document-${{ github.run_id }}
+          path: |
+            flake-round-artifacts/edit-document
+            evals/test-results/f14-edit-document
+          retention-days: 30
+          if-no-files-found: ignore

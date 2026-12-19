@@ -1,3 +1,5 @@
+import type { EvaluationCaseOutcome } from './evaluation-outcome.js';
+
 export interface EvaluationServices {
   readonly postgresUrl: string;
   readonly valkeyUrl: string;
@@ -19,6 +21,7 @@ export interface EvaluationScoreReport {
   readonly cases: ReadonlyArray<{
     readonly caseId: EvaluationCaseId;
     readonly score: 0 | 1;
+    readonly outcome?: EvaluationCaseOutcome;
   }>;
   readonly scenarioId: string;
   readonly score: number;
@@ -32,6 +35,7 @@ export interface EvaluationEngineReport {
   readonly cases: ReadonlyArray<{
     readonly caseId: EvaluationCaseId;
     readonly score: 0 | 1;
+    readonly outcome?: EvaluationCaseOutcome;
   }>;
   readonly scenarioId: string;
   readonly score: number;

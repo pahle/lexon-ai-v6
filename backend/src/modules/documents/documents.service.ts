@@ -25,7 +25,7 @@ import {
   documentPreviewRetryJobId,
   documentProcessJobId,
 } from '../../infrastructure/db/index.js';
-import { weakMatch } from './etag.js';
+import { ifNoneMatchMatches } from '../../infrastructure/http/index.js';
 import { legalHoldConflict } from '../lifecycle/index.js';
 import {
   currentIdentitySummary,
@@ -283,7 +283,7 @@ export class DocumentsService {
     const etag = `W/"${createHash('sha256')
       .update(JSON.stringify(body), 'utf8')
       .digest('hex')}"`;
-    if (weakMatch(input.ifNoneMatch, etag))
+    if (ifNoneMatchMatches(input.ifNoneMatch, etag))
       return { notModified: true as const, etag };
     return { notModified: false as const, body, etag };
   }
@@ -387,7 +387,7 @@ export class DocumentsService {
     const etag = `W/"${createHash('sha256')
       .update(JSON.stringify(body), 'utf8')
       .digest('hex')}"`;
-    if (weakMatch(input.ifNoneMatch, etag))
+    if (ifNoneMatchMatches(input.ifNoneMatch, etag))
       return { notModified: true as const, etag };
     return { notModified: false as const, body, etag };
   }

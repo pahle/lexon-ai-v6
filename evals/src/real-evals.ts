@@ -5,6 +5,7 @@ import {
   REAL_EVALUATION_CHAT_OUTPUT_LIMITS,
   parseUsd,
   reservationUsd,
+  type EvaluationCaseOutcome,
 } from '@lexon/backend/evaluation';
 import {
   editDocumentScenarioOptions,
@@ -60,6 +61,7 @@ export interface RealEvaluationReport {
   readonly cases: readonly {
     readonly caseId: string;
     readonly score: number;
+    readonly outcome?: EvaluationCaseOutcome;
   }[];
   readonly knownCostUsd: string;
   readonly unknownAttemptCount: number;
@@ -399,6 +401,7 @@ export async function runRealEvaluations(
       safeCode: string | null;
       operations: number;
       effects: number;
+      outcome?: EvaluationCaseOutcome;
     }[] = [];
     const cases = assembleCases({
       includeBaseCases: configured.includeBaseCases ?? true,
@@ -486,11 +489,15 @@ export async function runRealEvaluations(
           score = await caseContext.read(caseActor, run.runId);
         }
         const approvalOutcome = testCase.caseId === 'approval';
-        const memoryCaseScore = score.cases.find(
+        const evaluationCase = score.cases.find(
           (item) => item.caseId === testCase.caseId,
-        )?.score;
+        );
+        const memoryCaseScore = evaluationCase?.score;
         results.push({
           caseId: testCase.caseId,
+          ...(evaluationCase?.outcome
+            ? { outcome: evaluationCase.outcome }
+            : {}),
           score:
             memoryCaseScore !== undefined
               ? memoryCaseScore
@@ -513,8 +520,24 @@ export async function runRealEvaluations(
           await caseContext.close().catch(() => undefined);
       }
     }
+    for (const testCase of cases)
+      if (
+        testCase.caseId.startsWith('edit-document-') &&
+        !results.some((result) => result.caseId === testCase.caseId)
+      )
+        results.push({
+          caseId: testCase.caseId,
+          score: 0,
+          status: 'unknown',
+          safeCode: null,
+          operations: 0,
+          effects: 0,
+          outcome: { transport: 'not_reached', assertion: 'not_reached' },
+        });
     return {
-      cases: results.map(({ caseId, score }) => ({ caseId, score })),
+      cases: results.map(({ caseId, score, outcome }) =>
+        outcome === undefined ? { caseId, score } : { caseId, score, outcome },
+      ),
       knownCostUsd: budget.knownCostUsd,
       unknownAttemptCount: budget.unknownAttemptCount,
     };

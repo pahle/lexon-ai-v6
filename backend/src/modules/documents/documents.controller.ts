@@ -25,6 +25,7 @@ import {
   IdentityError,
   currentTenantContext,
 } from '../identity-access/index.js';
+import { replyConditional } from '../../infrastructure/http/index.js';
 import { DocumentsService } from './documents.service.js';
 
 /** RFC 9110 single-range parsing. Unsupported shapes — multiple ranges,
@@ -115,13 +116,7 @@ export class DocumentsController {
         ...(ifNoneMatch !== undefined ? { ifNoneMatch } : {}),
       },
     );
-    res.setHeader('etag', result.etag);
-    res.setHeader('cache-control', 'no-store');
-    if (result.notModified) {
-      res.status(304).end();
-      return;
-    }
-    return result.body;
+    return replyConditional(res, result);
   }
 
   @Get(':documentId') detail(

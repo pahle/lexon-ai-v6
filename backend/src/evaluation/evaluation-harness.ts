@@ -13,6 +13,7 @@ import type {
   EvaluationOptions,
   EvaluationSkillsScenario,
 } from './evaluation-contracts.js';
+import { editDocumentOutcome } from './evaluation-outcome.js';
 import { BUILTIN_SKILLS } from '@lexon/contracts';
 import { createAiFixture } from '../infrastructure/db/testing/ai-fixture.js';
 import {
@@ -1949,6 +1950,11 @@ export async function createEvaluationHarness(
                   caseId:
                     editDocumentScenario.scenarioId as `edit-document-${string}`,
                   score: editDocumentScore ?? 0,
+                  outcome: editDocumentOutcome({
+                    status,
+                    safeCode: isSafeCode(run.errorCode) ? run.errorCode : null,
+                    score: editDocumentScore ?? 0,
+                  }),
                 },
               ]
             : memoryScenario

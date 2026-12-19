@@ -2,6 +2,7 @@ import { Controller, Get, Headers, Param, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { LibraryDocumentSearchInputSchema } from '@lexon/contracts';
+import { replyConditional } from '../../infrastructure/http/index.js';
 import { currentTenantContext } from '../identity-access/index.js';
 import { DocumentsService } from './documents.service.js';
 
@@ -37,12 +38,6 @@ export class LibraryDocumentsController {
         ...(ifNoneMatch !== undefined ? { ifNoneMatch } : {}),
       },
     );
-    res.setHeader('etag', result.etag);
-    res.setHeader('cache-control', 'no-store');
-    if (result.notModified) {
-      res.status(304).end();
-      return;
-    }
-    return result.body;
+    return replyConditional(res, result);
   }
 }
