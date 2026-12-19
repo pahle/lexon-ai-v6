@@ -30,7 +30,7 @@ import { ConfirmDialog } from '../data-views';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
 import { formatActivityDate } from '@/lib/date-time';
-import { WorkflowScopeBadge } from './workflow-scope-badge';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
 import type { WorkflowOrgScope } from './new-workflow-dialog';
 import { NewWorkflowDialog } from './new-workflow-dialog';
 
@@ -190,7 +190,7 @@ export function WorkflowsPage({
     {
       key: 'scope',
       header: 'Scope',
-      cell: (w) => <WorkflowScopeBadge scope={w.scope} />,
+      cell: (w) => <ScopeBadge kind="workflow" scope={w.scope} />,
     },
     {
       key: 'practiceArea',
@@ -320,7 +320,7 @@ export function WorkflowsPage({
             onOpen={open}
             openLabel={(w) => `Open ${w.title}`}
             mobileRow={(w) => ({
-              lead: <WorkflowScopeBadge scope={w.scope} />,
+              lead: <ScopeBadge kind="workflow" scope={w.scope} />,
               title: w.title,
               ...(w.description ? { sub: w.description } : {}),
               meta: (

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Button } from '../ui/button';
+import { Button, buttonVariants } from '../ui/button';
 import { LexonLogo } from '../lexon-logo';
 import { consumeRouteHeadingFocus } from '../shell/navigation-focus';
 
@@ -69,17 +69,19 @@ export function StatusPage({
         {action || secondaryLink ? (
           <div className="mt-3 flex flex-col items-center gap-1.5">
             {action ? (
-              <Button
-                size="lg"
-                {...(action.href
-                  ? {
-                      nativeButton: false,
-                      render: <Link href={action.href} />,
-                    }
-                  : { onClick: action.onClick })}
-              >
-                {action.label}
-              </Button>
+              action.href ? (
+                <Link
+                  href={action.href}
+                  data-slot="button"
+                  className={buttonVariants({ size: 'lg' })}
+                >
+                  {action.label}
+                </Link>
+              ) : (
+                <Button size="lg" onClick={action.onClick}>
+                  {action.label}
+                </Button>
+              )
             ) : null}
             {secondaryLink ? (
               <Link

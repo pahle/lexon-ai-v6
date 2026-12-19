@@ -60,6 +60,7 @@ test('flow 4: empty, filtered, failed, and recovered documents list', async ({
   await expect(
     page.getByText('No documents yet', { exact: true }),
   ).toBeVisible();
+  await expect(search).toHaveValue('');
 
   const documentsPattern = '**/api/projects/*/documents**';
   await page.route(documentsPattern, (route) => void route.abort());

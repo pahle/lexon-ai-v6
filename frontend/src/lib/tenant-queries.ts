@@ -4,8 +4,22 @@ export async function transitionTenant(
   client: QueryClient,
   next: OrganizationSummary,
 ): Promise<void> {
-  await client.cancelQueries({ queryKey: ['tenant'] });
-  client.removeQueries({ queryKey: ['tenant'] });
+  const families = [
+    ...new Set(
+      client
+        .getQueryCache()
+        .findAll()
+        .map((query) => query.queryKey[0])
+        .filter(
+          (family): family is string =>
+            typeof family === 'string' &&
+            !(GLOBAL_QUERY_FAMILIES as readonly string[]).includes(family),
+        ),
+    ),
+  ];
+  for (const family of families)
+    await client.cancelQueries({ queryKey: [family] });
+  for (const family of families) client.removeQueries({ queryKey: [family] });
   client.setQueryData(['active-organization'], next);
 }
 

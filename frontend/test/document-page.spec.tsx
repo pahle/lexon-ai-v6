@@ -549,7 +549,6 @@ it('a failed PDF load offers retry instead of only a download fallback', async (
   await view.unmount();
 });
 
-
 it('an older DOCX version opens its immutable rendition, never the editable current editor', async () => {
   const currentDocx = version({
     versionNumber: 2,

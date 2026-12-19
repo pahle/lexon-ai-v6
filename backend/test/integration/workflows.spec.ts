@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import {
   WorkflowDetailSchema,
+  WorkflowSharesResponseSchema,
   QuickActionSchema,
   QuickActionListResponseSchema,
   WORKFLOW_AUDIT_EVENT_TYPES,
@@ -49,9 +50,11 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     );
   }
   async function signIn(name: string) {
-    return proof.signIn({
-      body: { name, email: `${randomUUID()}@example.test`, password },
+    const email = `${randomUUID()}@example.test`;
+    const actor = await proof.signIn({
+      body: { name, email, password },
     });
+    return { ...actor, email, name };
   }
   function jsonHeaders(actor: Actor) {
     const headers = new Headers(actor.cookieHeaders);
@@ -281,10 +284,12 @@ test('shares — visibility toggle, member roles, non-member rejection', async (
     });
     const id = created.json.id;
     // visibility private + share with member as viewer
-    const put = await world.api(owner, 'PUT', `/api/workflows/${id}/shares`, {
-      visibility: 'private',
-      shares: [{ userId: member.userId, role: 'viewer' }],
-    });
+    const put = await world.api(
+      owner,
+      'PUT',
+      `/api/workflows/${id}/shares/${member.userId}`,
+      { role: 'viewer' },
+    );
     expect(put.status).toBe(200);
     // member can still read via the share
     expect(
@@ -295,10 +300,12 @@ test('shares — visibility toggle, member roles, non-member rejection', async (
       (await world.api(nonMember, 'GET', `/api/workflows/${id}`)).status,
     ).toBe(404);
     // revoke: member loses access (uniform 404)
-    await world.api(owner, 'PUT', `/api/workflows/${id}/shares`, {
-      visibility: 'private',
-      shares: [],
-    });
+    const revoke = await world.api(
+      owner,
+      'DELETE',
+      `/api/workflows/${id}/shares/${member.userId}`,
+    );
+    expect(revoke.status).toBe(200);
     expect(
       (await world.api(member, 'GET', `/api/workflows/${id}`)).status,
     ).toBe(404);
@@ -358,6 +365,161 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
     expect(
       (await world.api(owner, 'GET', '/api/quick-actions')).json.items.length,
     ).toBeGreaterThanOrEqual(3);
+  } finally {
+    await world.app.close();
+  }
+}, 120_000);
+
+test('F share contract — per-member workflow grants, visibility, and negative matrix', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const owner = await world.signIn('Andi Pratama');
+    const member = await world.signIn('Dewi Lestari');
+    const other = await world.signIn('Sari Wijaya');
+    const outsider = await world.signIn('Nils Nonmember');
+    const org = await world.organizations.seedTeam([
+      owner.userId,
+      member.userId,
+      other.userId,
+    ]);
+    await world.activate(owner, org.id);
+    await world.activate(member, org.id);
+    await world.activate(other, org.id);
+    await world.pools.migrator.query(
+      "UPDATE auth.member SET role='member' WHERE organization_id=$1 AND user_id IN ($2,$3)",
+      [org.id, member.userId, other.userId],
+    );
+
+    const created = await world.api(owner, 'POST', '/api/workflows', {
+      scope: 'organization',
+      visibility: 'private',
+      title: 'Perjanjian Kerja Sama Operasi',
+      instructions: 'steps',
+    });
+    expect(created.status).toBe(201);
+    const id = created.json.id as string;
+
+    const grant = await world.api(
+      owner,
+      'PUT',
+      `/api/workflows/${id}/shares/${member.userId}`,
+      { role: 'viewer' },
+    );
+    expect(grant.status).toBe(200);
+    const truth = WorkflowSharesResponseSchema.parse(grant.json);
+    expect(truth.shares).toContainEqual(
+      expect.objectContaining({
+        userId: member.userId,
+        email: member.email,
+        displayName: 'Dewi Lestari',
+        role: 'viewer',
+      }),
+    );
+    expect(
+      (await world.api(member, 'GET', `/api/workflows/${id}`)).status,
+    ).toBe(200);
+
+    const update = await world.api(
+      owner,
+      'PUT',
+      `/api/workflows/${id}/shares/${member.userId}`,
+      { role: 'editor' },
+    );
+    expect(update.status).toBe(200);
+    expect(
+      WorkflowSharesResponseSchema.parse(update.json).shares.find(
+        (share) => share.userId === member.userId,
+      )?.role,
+    ).toBe('editor');
+
+    const memberDenied = await world.api(
+      member,
+      'PUT',
+      `/api/workflows/${id}/shares/${other.userId}`,
+      { role: 'viewer' },
+    );
+    expect(memberDenied.status).toBe(403);
+    const nonMemberTarget = await world.api(
+      owner,
+      'PUT',
+      `/api/workflows/${id}/shares/${outsider.userId}`,
+      { role: 'viewer' },
+    );
+    expect([404, 409]).toContain(nonMemberTarget.status);
+
+    const visible = await world.api(
+      owner,
+      'PUT',
+      `/api/workflows/${id}/visibility`,
+      {
+        visibility: 'organization',
+      },
+    );
+    expect(visible.status).toBe(200);
+    expect(WorkflowSharesResponseSchema.parse(visible.json).visibility).toBe(
+      'organization',
+    );
+    await expect
+      .poll(async () =>
+        (await world.auditRows(org.id)).some(
+          (row) =>
+            row.type === 'workflow.visibility_changed.v1' &&
+            row.metadata.workflowId === id &&
+            row.metadata.visibility === 'organization',
+        ),
+      )
+      .toBe(true);
+
+    const otherOwner = await world.signIn('Cross Owner');
+    const otherOrg = await world.organizations.seedTeam([otherOwner.userId]);
+    await world.activate(otherOwner, otherOrg.id);
+    const foreign = await world.api(otherOwner, 'POST', '/api/workflows', {
+      scope: 'organization',
+      title: 'Cross tenant workflow',
+      instructions: 'steps',
+    });
+    expect(foreign.status).toBe(201);
+    const cross = await world.api(
+      owner,
+      'PUT',
+      `/api/workflows/${foreign.json.id}/shares/${member.userId}`,
+      { role: 'viewer' },
+    );
+    expect(cross.status).toBe(404);
+
+    const personal = await world.api(owner, 'POST', '/api/workflows', {
+      scope: 'personal',
+      title: 'Personal workflow',
+      instructions: 'steps',
+    });
+    expect(personal.status).toBe(201);
+    const badVisibility = await world.api(
+      owner,
+      'PUT',
+      `/api/workflows/${personal.json.id}/visibility`,
+      { visibility: 'organization' },
+    );
+    expect(badVisibility.status).toBe(400);
+
+    const revoke = await world.api(
+      owner,
+      'DELETE',
+      `/api/workflows/${id}/shares/${member.userId}`,
+    );
+    expect(revoke.status).toBe(200);
+    expect(
+      WorkflowSharesResponseSchema.parse(revoke.json).shares.some(
+        (share) => share.userId === member.userId,
+      ),
+    ).toBe(false);
+    const missing = await world.api(
+      owner,
+      'DELETE',
+      `/api/workflows/${id}/shares/${member.userId}`,
+    );
+    expect(missing.status).toBe(404);
   } finally {
     await world.app.close();
   }

@@ -38,8 +38,10 @@ test('no source renders visible loading copy', () => {
   for (const [path, text] of Object.entries(sources))
     text.split('\n').forEach((line, index) => {
       if (!loadingCopy.test(line)) return;
-      // Assistive-only labels are allowed.
+      // Assistive-only labels are allowed. The canonical LoadingState turns
+      // its required label into sr-only copy inside the kit.
       if (/aria-label=|aria-description|sr-only/.test(line)) return;
+      if (/<LoadingState[^\n]*label=/.test(line)) return;
       if (isComposerReasonLine(path, line)) return;
       offenders.push(
         `${path.replace('../src/', '')}:${index + 1}: ${line.trim()}`,

@@ -8,8 +8,12 @@ import type { LibraryKind, LibraryScope } from '@lexon/contracts';
 import { useWorkspace } from '@/components/shell/workspace-provider';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
 import { PageTitle } from '@/components/ui/page-title';
-import { LoadingState } from '@/components/states';
-import { Button } from '@/components/ui/button';
+import {
+  ErrorState,
+  LoadingState,
+  NoAccessState,
+  StatusPage,
+} from '@/components/states';
 import { DocxEditorShell } from '@/modules/docx-editor/editor-shell';
 import { createEditorApi } from '@/modules/docx-editor/create-editor-api';
 
@@ -80,47 +84,38 @@ export function LibraryEditorClient({
   }, [document, collectionHref, libraryScope, kind, setHeader]);
 
   if (!identity) return <LoadingState label="Verifying your workspace…" />;
-  if (open.isError)
+  if (open.isError) {
+    const status = (open.error as { status?: unknown } | null)?.status;
+    if (status === 403 || status === 404)
+      return (
+        <NoAccessState
+          layout="route"
+          title="Document not found"
+          text="This library document was deleted, or you do not have access to it."
+          action={{ label: 'Back to the library', href: collectionHref }}
+        />
+      );
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-        <span className="bg-muted text-muted-foreground flex size-14 items-center justify-center rounded-[14px]">
-          <FileQuestionIcon className="size-6" aria-hidden />
-        </span>
-        <h1 className="font-serif text-[32px] font-normal">
-          Document not found
-        </h1>
-        <p className="text-muted-foreground max-w-md text-[15px] leading-[1.55]">
-          This library document was deleted, or you do not have access to it.
-        </p>
-        <Button
-          size="lg"
-          className="mt-3"
-          nativeButton={false}
-          render={<Link href={collectionHref} />}
-        >
-          Back to the library
-        </Button>
+      <div className="flex flex-1 items-center justify-center px-6 py-16">
+        <ErrorState
+          layout="list"
+          thing="the library document"
+          error={open.error}
+          onRetry={() => void open.refetch()}
+          className="w-full max-w-xl"
+        />
       </div>
     );
+  }
   if (!document) return <LoadingState label="Preparing the document…" />;
   if (document.mediaType !== docxMedia)
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-        <h1 className="font-serif text-[32px] font-normal">
-          DOCX editor unavailable
-        </h1>
-        <p className="text-muted-foreground max-w-md text-[15px] leading-[1.55]">
-          The canonical editor opens only DOCX documents.
-        </p>
-        <Button
-          size="lg"
-          className="mt-3"
-          nativeButton={false}
-          render={<Link href={collectionHref} />}
-        >
-          Back to the library
-        </Button>
-      </div>
+      <StatusPage
+        icon={<FileQuestionIcon />}
+        title="DOCX editor unavailable"
+        text="The canonical editor opens only DOCX documents."
+        action={{ label: 'Back to the library', href: collectionHref }}
+      />
     );
 
   return (

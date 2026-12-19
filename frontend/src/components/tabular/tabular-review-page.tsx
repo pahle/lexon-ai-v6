@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CircleDashedIcon,
@@ -15,6 +15,7 @@ import {
   EllipsisIcon,
 } from 'lucide-react';
 import type {
+  OrgMemberSummary,
   TabularCell,
   TabularReviewDetail,
   TabularReviewStreamEvent,
@@ -22,17 +23,19 @@ import type {
 } from '@lexon/contracts';
 import { TabularReviewStreamEventSchema } from '@lexon/contracts';
 import type { TabularApi } from '@/lib/tabular-api';
-import { identityApi } from '../organizations/page-state';
 import { useWorkspace } from '../shell/workspace-provider';
 import { TabularGrid } from './tabular-grid';
 import { TabularCellDrawer } from './tabular-cell-drawer';
-import { TabularShareDialog } from './tabular-share-dialog';
+import { ShareDialog } from '@/components/sharing/share-dialog';
+import { tabularShareAdapter } from '@/components/sharing/adapters/tabular';
+import { shareOwnerFromIdentity } from '@/components/sharing/share-adapter';
 import { TabularColumnDialog } from './tabular-column-dialog';
 import { TabularCostDialog } from './tabular-cost-dialog';
 import { TabularRerunDialog } from './tabular-rerun-dialog';
 import { TabularDocumentPicker } from './tabular-document-picker';
 import { TabularChatPanel } from './tabular-chat-panel';
 import { Badge } from '../ui/badge';
+import { PageTitle } from '@/components/ui/page-title';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
 import {
@@ -189,9 +192,13 @@ const ROLE_LABEL = {
 export function TabularReviewPage({
   client,
   reviewId,
+  searchMembers,
 }: {
   client: TabularApi;
   reviewId: string;
+  searchMembers?:
+    | ((query: string, signal?: AbortSignal) => Promise<OrgMemberSummary[]>)
+    | undefined;
 }) {
   const [selected, setSelected] = useState<Selection>(null);
   const [costEstimate, setCostEstimate] = useState<TabularRunEstimate | null>(
@@ -204,6 +211,7 @@ export function TabularReviewPage({
   const [rerunState, setRerunState] = useState<'ready' | 'starting'>('ready');
   const [actionError, setActionError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const shareTriggerRef = useRef<HTMLButtonElement>(null);
   const [exportState, setExportState] = useState<{
     id: string;
     status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
@@ -247,20 +255,6 @@ export function TabularReviewPage({
   const detail = detailQuery.data;
   const { identity } = useWorkspace();
   const organizationId = identity?.organization.id;
-  const shareMembersQuery = useQuery({
-    queryKey: ['tabular-share-members', organizationId],
-    enabled: shareOpen && organizationId !== undefined,
-    retry: false,
-    queryFn: () => identityApi.listMembers(organizationId!, { limit: 100 }),
-  });
-  const shareMembers: { userId: string; displayName: string; email: string }[] =
-    (shareMembersQuery.data?.items ?? [])
-      .filter((member) => member.userId !== identity?.user.id)
-      .map((member) => ({
-        userId: member.userId,
-        displayName: member.name,
-        email: member.email,
-      }));
   const counts = useMemo(
     () => (detail ? countByStatus(detail.cells) : null),
     [detail],
@@ -396,9 +390,7 @@ export function TabularReviewPage({
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3 md:px-6">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <h1 className="font-serif text-[26px] leading-[1.15] font-normal tracking-[-0.005em] md:text-[30px]">
-            {detail.name}
-          </h1>
+          <PageTitle variant="record">{detail.name}</PageTitle>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">
               {detail.matterId ? 'Matter review' : 'Standalone'}
@@ -412,6 +404,7 @@ export function TabularReviewPage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
+            ref={shareTriggerRef}
             variant="outline"
             size="sm"
             onClick={() => setShareOpen(true)}
@@ -786,15 +779,21 @@ export function TabularReviewPage({
           }}
         />
       ) : null}
-      {shareOpen ? (
-        <TabularShareDialog
-          client={client}
-          reviewId={reviewId}
-          reviewName={detail?.name ?? ''}
-          members={shareMembers}
-          onClose={() => setShareOpen(false)}
-        />
-      ) : null}
+      <ShareDialog
+        adapter={tabularShareAdapter({
+          client,
+          review: { id: reviewId, name: detail?.name ?? '' },
+          owner: shareOwnerFromIdentity(identity),
+        })}
+        scope={{
+          orgId: organizationId ?? '',
+          userId: identity?.user.id ?? '',
+        }}
+        open={shareOpen}
+        finalFocus={shareTriggerRef}
+        searchMembers={searchMembers}
+        onOpenChange={setShareOpen}
+      />
       {costEstimate || estimateState === 'estimating' ? (
         costEstimate ? (
           <TabularCostDialog

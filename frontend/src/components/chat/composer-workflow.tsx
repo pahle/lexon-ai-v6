@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { WorkflowSummary } from '@lexon/contracts';
 import { createWorkflowsClient } from '@/lib/workflows-api';
 import { cn } from '@/lib/utils';
-import { WorkflowScopeBadge } from '@/components/workflows/workflow-scope-badge';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
 
 export interface ComposerWorkflowSelection {
   readonly id: string;
@@ -43,7 +43,7 @@ export function ComposerWorkflowChip({
       >
         {glyph}
         <span className="min-w-0 truncate">{title}</span>
-        <WorkflowScopeBadge scope={scope} className="shrink-0" />
+        <ScopeBadge kind="workflow" scope={scope} className="shrink-0" />
         <button
           type="button"
           aria-label="Remove workflow"
@@ -181,7 +181,7 @@ export function ComposerWorkflowPicker({
                     /{option.slug}
                   </span>
                 </span>
-                <WorkflowScopeBadge scope={option.scope} />
+                <ScopeBadge kind="workflow" scope={option.scope} />
               </button>
             ))
           )}
@@ -249,7 +249,11 @@ export function WorkflowSlashMenu({
             <code className="text-muted-foreground hidden text-xs sm:inline">
               /{row.slug}
             </code>
-            <WorkflowScopeBadge scope={row.scope} className="shrink-0" />
+            <ScopeBadge
+              kind="workflow"
+              scope={row.scope}
+              className="shrink-0"
+            />
           </button>
         ))}
       </div>

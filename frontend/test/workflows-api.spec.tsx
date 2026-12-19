@@ -125,12 +125,10 @@ describe('workflows API client', () => {
     const client = createWorkflowsClient({ baseUrl: '/api', fetch: fetchMock });
     const shares = await client.listShares(workflowId);
     expect(shares.shares[0]?.role).toBe('viewer');
-    await client.putShares(workflowId, {
-      visibility: 'organization',
-      shares: [{ userId, role: 'editor' }],
-    });
+    await client.upsertShare(workflowId, userId, { role: 'editor' });
     const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(init.method).toBe('PUT');
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain(`/shares/${userId}`);
   });
 
   it('rejects malformed responses', async () => {

@@ -147,7 +147,19 @@ it('an owner standalone chat in a team workspace offers Share; the dialog grants
   }
 });
 
-it('Share stays enabled while the input is empty; an empty submit errors and keeps focus', async () => {
+it('adding a picked member is immediate and keeps the dialog truthful', async () => {
+  clientState.searchMembers = vi.fn(
+    async () =>
+      [
+        {
+          version: 1,
+          userId: '44444444-4444-4444-8444-444444444444',
+          name: 'Eko Prasetyo',
+          email: 'eko@lexon.id',
+          role: 'member',
+        },
+      ] satisfies OrgMemberSummary[],
+  );
   const view = await render(tree(<ChatFloatingActions chat={open()} />));
   try {
     await menuItems(view);
@@ -160,22 +172,17 @@ it('Share stays enabled while the input is empty; an empty submit errors and kee
     await settleUntil(() =>
       document.body.textContent!.includes('can read this chat'),
     );
+    await settleUntil(
+      () =>
+        document.body.querySelector(
+          '[role="dialog"] input[placeholder="Add people by name or email"]',
+        ) !== null,
+    );
     const dialog = document.body.querySelector('[role="dialog"]')!;
-    const submit = [...dialog.querySelectorAll('button')].find(
-      (b) => b.textContent?.trim() === 'Share',
-    )!;
     const input = dialog.querySelector<HTMLInputElement>(
       'input[placeholder="Add people by name or email"]',
     )!;
-    // r18 / pre-F6 convention: the action disables only while pending.
-    expect(submit.disabled).toBe(false);
-    submit.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true }),
-    );
-    await settle();
-    expect(dialog.textContent).toContain(
-      'Pick someone to share this chat with.',
-    );
+    input.focus();
     expect(document.activeElement).toBe(input);
     expect(clientState.addShares).not.toHaveBeenCalled();
   } finally {

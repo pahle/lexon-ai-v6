@@ -373,6 +373,7 @@ describe('NoAccessState', () => {
       );
       const action = view.container.querySelector('a[href="/workspace"]');
       expect(action).not.toBeNull();
+      expect(action?.getAttribute('role')).toBeNull();
       expect(
         [...errorSpy.mock.calls, ...warnSpy.mock.calls].some((call) =>
           call.some(

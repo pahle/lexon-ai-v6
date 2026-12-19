@@ -371,6 +371,8 @@ it('share dialog saves visibility and per-member role add/update/remove through 
       shares: [
         {
           userId: '00000000-0000-4000-8000-000000000888',
+          email: 'viewer@example.test',
+          displayName: 'Viewer',
           role: 'viewer' as const,
         },
       ],
@@ -398,8 +400,14 @@ it('share dialog saves visibility and per-member role add/update/remove through 
       .querySelector('[role="radio"][aria-label="Organization"]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true })),
   );
+  await settleUntil(() => update.mock.calls.length > 0);
+  expect(update).toHaveBeenCalledWith(custom.key, {
+    visibility: 'organization',
+  });
   await setControlValue(
-    dialog.querySelector('input[aria-label="Add people"]') as HTMLInputElement,
+    dialog.querySelector(
+      'input[aria-label="Add people by name or email"]',
+    ) as HTMLInputElement,
     'editor',
   );
   await settleUntil(() => searchMembers.mock.calls.length > 0);
@@ -409,11 +417,16 @@ it('share dialog saves visibility and per-member role add/update/remove through 
       .find((b) => b.textContent?.includes('Editor Example'))!
       .click(),
   );
-  await settle();
+  await settleUntil(
+    () =>
+      dialog.querySelector(
+        '[data-add-row] [aria-label="Role for Editor Example"]',
+      ) !== null,
+  );
   await act(async () =>
     (
       dialog.querySelector(
-        '[aria-label="Role for Editor Example"]',
+        '[data-add-row] [aria-label="Role for Editor Example"]',
       ) as HTMLElement
     ).click(),
   );
@@ -428,26 +441,20 @@ it('share dialog saves visibility and per-member role add/update/remove through 
   await settle();
   await act(async () =>
     [...dialog.querySelectorAll('button')]
-      .find(
-        (b) =>
-          b.getAttribute('aria-label') ===
-          'Remove 00000000-0000-4000-8000-000000000888',
-      )
-      ?.click(),
-  );
-  await act(async () =>
-    [...dialog.querySelectorAll('button')]
-      .find((b) => b.textContent === 'Save sharing')!
+      .find((b) => b.textContent?.includes('Add'))!
       .click(),
   );
   await settleUntil(() => putShare.mock.calls.length === 1);
-  expect(update).toHaveBeenCalledWith(custom.key, {
-    visibility: 'organization',
-  });
   expect(putShare).toHaveBeenCalledWith(custom.key, {
     userId: member.userId,
     role: 'editor',
   });
+  await act(async () =>
+    [...dialog.querySelectorAll('button')]
+      .find((b) => b.getAttribute('aria-label') === 'Remove Viewer')
+      ?.click(),
+  );
+  await settleUntil(() => deleteShare.mock.calls.length === 1);
   expect(deleteShare).toHaveBeenCalledWith(
     custom.key,
     '00000000-0000-4000-8000-000000000888',

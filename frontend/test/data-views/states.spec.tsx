@@ -20,7 +20,9 @@ test('loading renders one skeleton row per page row', async () => {
   );
   const state = view.container.querySelector('[data-slot="loading-state"]')!;
   expect(state.getAttribute('data-layout')).toBe('list');
-  expect(state.querySelectorAll('[data-slot="loading-state-row"]')).toHaveLength(7);
+  expect(
+    state.querySelectorAll('[data-slot="loading-state-row"]'),
+  ).toHaveLength(7);
   expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
 });
 
@@ -68,7 +70,6 @@ test('failure never shows the empty text', async () => {
   expect(view.container.textContent).not.toContain('Nothing here yet');
 });
 
-
 test('refetch after error keeps the error row busy until retry settles, never empty', async () => {
   let finishRetry: (value: unknown) => void = () => {};
   const onRetry = vi.fn(
@@ -85,13 +86,20 @@ test('refetch after error keeps the error row busy until retry settles, never em
   const retrying = byText(view.container, 'button', 'Try again')!;
   expect(retrying.getAttribute('aria-busy')).toBe('true');
   expect(retrying).toHaveProperty('disabled', true);
-  expect(view.container.querySelector('[data-slot="error-state"]')).not.toBeNull();
+  expect(
+    view.container.querySelector('[data-slot="error-state"]'),
+  ).not.toBeNull();
   expect(view.container.querySelector('[data-slot="empty-state"]')).toBeNull();
   expect(view.container.textContent).not.toContain(base.emptyText);
   finishRetry(undefined);
   await settle();
-  expect(byText(view.container, 'button', 'Try again')!).not.toHaveProperty('disabled', true);
-  expect(view.container.querySelector('[data-slot="error-state"]')).not.toBeNull();
+  expect(byText(view.container, 'button', 'Try again')!).not.toHaveProperty(
+    'disabled',
+    true,
+  );
+  expect(
+    view.container.querySelector('[data-slot="error-state"]'),
+  ).not.toBeNull();
   expect(view.container.querySelector('[data-slot="empty-state"]')).toBeNull();
 });
 

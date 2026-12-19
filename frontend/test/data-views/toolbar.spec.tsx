@@ -209,7 +209,6 @@ test('a stale query response never overwrites trailing keystrokes', async () => 
   expect(input.value).toBe('abcd');
 });
 
-
 test('Reset clears even when the debounced parent query is still catching up', async () => {
   vi.useRealTimers();
   const onReset = vi.fn();

@@ -28,7 +28,7 @@ import {
 import { Button } from '../ui/button';
 import { Switch } from '../ui/switch';
 import { formatActivityDate } from '@/lib/date-time';
-import { SkillScopeBadge } from './skill-scope-badge';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
 import { skillDisplayName } from './skill-display';
 import { NewSkillDialog, type SkillOrgScope } from './new-skill-dialog';
 
@@ -190,7 +190,7 @@ export function SkillsPage({
     {
       key: 'scope',
       header: 'Scope',
-      cell: (s) => <SkillScopeBadge scope={s.scope} />,
+      cell: (s) => <ScopeBadge kind="skill" scope={s.scope} />,
     },
     {
       key: 'files',
@@ -280,7 +280,7 @@ export function SkillsPage({
             onOpen={open}
             openLabel={(s) => `Open ${skillDisplayName(s.name)}`}
             mobileRow={(s) => ({
-              lead: <SkillScopeBadge scope={s.scope} />,
+              lead: <ScopeBadge kind="skill" scope={s.scope} />,
               title: skillDisplayName(s.name),
               ...(s.description ? { sub: s.description } : {}),
               meta: (

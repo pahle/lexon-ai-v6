@@ -202,4 +202,74 @@ describe('flow 4: empty, filtered, failed, and recovered matter documents list',
     ).toBeNull();
     await view.unmount();
   });
+
+  it('tree-capable browsing still enters the error state when a repeated search request fails', async () => {
+    let offline = false;
+    const list = vi.fn(async () => {
+      if (offline) throw new TypeError('network offline');
+      return {
+        notModified: false as const,
+        page: pageOf([]),
+        etag: 'W/"tree-flow4"',
+      };
+    });
+    const folderTree = vi.fn(async () => ({
+      folder: null,
+      breadcrumbs: [],
+      folders: [],
+      documents: { items: [], pageInfo: { nextCursor: null } },
+    }));
+    const client = {
+      list,
+      folderTree,
+      detail: vi.fn(),
+      versions: vi.fn(),
+      rename: vi.fn(),
+      retry: vi.fn(),
+      delete: vi.fn(),
+      createUploadSession: vi.fn(),
+      getUploadSession: vi.fn(),
+      completeUploadFile: vi.fn(),
+      cancelUploadSession: vi.fn(),
+      downloadUrl: vi.fn(),
+      contentUrl: vi.fn(),
+    } as unknown as DocumentsApi;
+
+    const view = await render(
+      tree(
+        <DocumentsCard client={client} projectId={projectId} access="owner" />,
+      ),
+    );
+    await settleUntil(
+      () => view.container.textContent?.includes('No documents yet') === true,
+    );
+    const search = view.container.querySelector<HTMLInputElement>(
+      'input[aria-label="Search documents"]',
+    )!;
+    await typeInto(search, queryText);
+    await settleUntil(
+      () =>
+        view.container.textContent?.includes(
+          `No documents match “${queryText}”`,
+        ) === true,
+    );
+    const reset = Array.from(view.container.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Reset filters'),
+    ) as HTMLButtonElement;
+    await click(reset);
+    await settleUntil(
+      () => view.container.textContent?.includes('No documents yet') === true,
+    );
+
+    offline = true;
+    await typeInto(search, queryText);
+    await settleUntil(
+      () => view.container.querySelector('[data-slot="error-state"]') !== null,
+    );
+    expect(view.container.textContent).toContain(
+      'We could not load documents.',
+    );
+    expect(view.container.textContent).not.toContain('No documents yet');
+    await view.unmount();
+  });
 });

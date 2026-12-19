@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { SparklesIcon, XIcon } from 'lucide-react';
 import { createSkillsClient, type SkillSummary } from '@/lib/skills-api';
 import { cn } from '@/lib/utils';
-import { SkillScopeBadge } from '@/components/skills/skill-scope-badge';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
 
 export interface ComposerSkillSelection {
   readonly key: string;
@@ -32,7 +32,7 @@ export function ComposerSkillChip({
         className="text-muted-foreground size-3.5 shrink-0"
       />
       <span className="min-w-0 truncate">{name}</span>
-      <SkillScopeBadge scope={scope} className="shrink-0" />
+      <ScopeBadge kind="skill" scope={scope} className="shrink-0" />
       <button
         type="button"
         aria-label={`Remove ${name}`}
@@ -173,7 +173,11 @@ export function ComposerSkillPicker({
                     className="text-muted-foreground size-3.5 shrink-0"
                   />
                   <span className="min-w-0 flex-1 truncate">{skill.name}</span>
-                  <SkillScopeBadge scope={skill.scope} className="shrink-0" />
+                  <ScopeBadge
+                    kind="skill"
+                    scope={skill.scope}
+                    className="shrink-0"
+                  />
                 </button>
               );
             })

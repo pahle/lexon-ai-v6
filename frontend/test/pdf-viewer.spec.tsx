@@ -428,7 +428,6 @@ it('exposes the page text as a semantic reading alternative to the canvas', asyn
   await view.unmount();
 });
 
-
 it('fit-width observes the viewer container itself, not only window resize', async () => {
   const observed: Element[] = [];
   vi.stubGlobal(

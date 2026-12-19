@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,10 +19,12 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { ConfirmDialog } from '../data-views';
-import { LoadingState } from '../states';
-import { ErrorState } from '../states';
-import { WorkflowScopeBadge } from './workflow-scope-badge';
-import { WorkflowShareDialog } from './workflow-share-dialog';
+import { ErrorState, LoadingState, NoAccessState } from '@/components/states';
+import { PageTitle } from '@/components/ui/page-title';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
+import { ShareDialog } from '@/components/sharing/share-dialog';
+import { workflowShareAdapter } from '@/components/sharing/adapters/workflow';
+import { shareOwnerFromIdentity } from '@/components/sharing/share-adapter';
 import type { WorkflowOrgScope } from './new-workflow-dialog';
 
 export function WorkflowDetailPage({
@@ -44,11 +46,21 @@ export function WorkflowDetailPage({
     retry: false,
   });
 
-  if (detail.isPending) return <LoadingState label="Loading workflow" />;
-  if (detail.isError || !detail.data)
+  if (detail.isPending) return <LoadingState label="Loading workflow…" />;
+  if (detail.isError || !detail.data) {
+    const status = (detail.error as { status?: unknown } | null)?.status;
+    if (status === 403 || status === 404)
+      return (
+        <NoAccessState
+          layout="route"
+          title="Workflow unavailable"
+          text="You do not have access to this workflow, or it no longer exists."
+          action={{ label: 'Back to workflows', href: '/workflows' }}
+        />
+      );
     return (
       <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-4 pt-10">
-        <h1 className="font-serif text-[28px]">Workflow unavailable</h1>
+        <PageTitle variant="record">Workflow unavailable</PageTitle>
         <ErrorState
           layout="list"
           thing="this workflow"
@@ -65,6 +77,7 @@ export function WorkflowDetailPage({
         </div>
       </div>
     );
+  }
   return (
     <WorkflowDetailBody
       client={client}
@@ -116,6 +129,7 @@ function WorkflowDetailBody({
     });
   }
   const [sharing, setSharing] = useState(false);
+  const shareTriggerRef = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -178,10 +192,8 @@ function WorkflowDetailBody({
       <div className="flex flex-col items-stretch gap-4 md:flex-row md:items-start md:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-center gap-2">
-            <h1 className="min-w-0 font-serif text-[32px] leading-[normal] font-normal tracking-[-0.005em]">
-              {workflow.title}
-            </h1>
-            <WorkflowScopeBadge scope={workflow.scope} />
+            <PageTitle variant="record">{workflow.title}</PageTitle>
+            <ScopeBadge kind="workflow" scope={workflow.scope} />
           </div>
           {workflow.description ? (
             <p className="text-muted-foreground text-sm leading-[1.55]">
@@ -212,6 +224,7 @@ function WorkflowDetailBody({
               </Button>
               {workflow.canManageShares ? (
                 <Button
+                  ref={shareTriggerRef}
                   type="button"
                   variant="outline"
                   onClick={() => setSharing(true)}
@@ -301,7 +314,7 @@ function WorkflowDetailBody({
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">Scope</span>
               <p className="text-muted-foreground text-sm">
-                <WorkflowScopeBadge scope={workflow.scope} />{' '}
+                <ScopeBadge kind="workflow" scope={workflow.scope} />{' '}
                 {workflow.scope === 'built_in'
                   ? 'Built-in workflows are curated by Lexon and read-only. Duplicate to customize.'
                   : 'You have read-only access to this workflow.'}
@@ -357,16 +370,26 @@ function WorkflowDetailBody({
           </div>
         )}
       </div>
-      <WorkflowShareDialog
-        client={client}
-        workflow={workflow}
-        orgId={scope.orgId}
-        searchMembers={(q, signal) =>
-          mattersClient.searchMembers({ q }, signal)
-        }
+      <ShareDialog
+        adapter={workflowShareAdapter({
+          client,
+          workflow,
+          owner: shareOwnerFromIdentity(
+            queryClient.getQueryData<{
+              user: { id: string; name: string; email: string };
+            }>(['identity']),
+          ),
+        })}
+        scope={scope}
         open={sharing}
-        onOpenChange={setSharing}
-        onSaved={onChanged}
+        finalFocus={shareTriggerRef}
+        searchMembers={(query, signal) =>
+          mattersClient.searchMembers({ q: query }, signal)
+        }
+        onOpenChange={(open) => {
+          setSharing(open);
+          if (!open) onChanged();
+        }}
       />
       <ConfirmDialog
         open={deleting}

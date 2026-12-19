@@ -101,8 +101,7 @@ export function AccountSecurity() {
   const refresh = async () => {
     await query.invalidateQueries({ queryKey: ['account'] });
   };
-  if (!security.data)
-    return <LoadingState label="Loading account security" />;
+  if (!security.data) return <LoadingState label="Loading account security" />;
   if (activeAction) {
     return (
       <div className="flex flex-col gap-4">

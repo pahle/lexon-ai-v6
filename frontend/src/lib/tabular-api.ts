@@ -14,8 +14,9 @@ const DetailSchema = contracts.TabularReviewDetailSchema;
 const EstimateSchema = contracts.TabularRunEstimateSchema;
 const RunSchema = contracts.TabularRunSchema;
 const CellSchema = contracts.TabularCellSchema;
-const ShareListSchema = z.strictObject({
-  items: z.array(contracts.TabularShareSchema),
+const ShareListSchema = z.array(contracts.TabularShareSchema);
+const ShareMutationSchema = z.strictObject({
+  shares: z.array(contracts.TabularShareSchema),
 });
 const ExportSchema = contracts.TabularExportSchema;
 
@@ -93,12 +94,12 @@ export interface TabularApi {
   grantShare(
     reviewId: string,
     input: contracts.TabularShareInput,
-  ): Promise<contracts.TabularShare>;
+  ): Promise<{ shares: contracts.TabularShare[] }>;
   updateShare(
     reviewId: string,
     userId: string,
     input: contracts.TabularShareUpdateInput,
-  ): Promise<contracts.TabularShare>;
+  ): Promise<{ shares: contracts.TabularShare[] }>;
   removeShare(reviewId: string, userId: string): Promise<void>;
   requestExport(
     reviewId: string,
@@ -225,21 +226,15 @@ export function createTabularClient(options: TabularClientOptions): TabularApi {
       ),
     retryCells: (reviewId, input) =>
       call(`${review(reviewId)}/cells/retry`, null, 'POST', input),
-    async listShares(reviewId) {
-      const result = await call(`${review(reviewId)}/shares`, ShareListSchema);
-      return result.items;
+    listShares(reviewId) {
+      return call(`${review(reviewId)}/shares`, ShareListSchema);
     },
     grantShare: (reviewId, input) =>
-      call(
-        `${review(reviewId)}/shares`,
-        contracts.TabularShareSchema,
-        'POST',
-        input,
-      ),
+      call(`${review(reviewId)}/shares`, ShareMutationSchema, 'POST', input),
     updateShare: (reviewId, userId, input) =>
       call(
         `${review(reviewId)}/shares/${id(userId)}`,
-        contracts.TabularShareSchema,
+        ShareMutationSchema,
         'PATCH',
         input,
       ),

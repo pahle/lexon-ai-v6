@@ -57,7 +57,7 @@ const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 300, 400];
 export function formatPageList(pages: readonly number[]): string {
   const sorted = [...new Set(pages)].sort((a, b) => a - b);
   const parts: string[] = [];
-  for (let index = 0; index < sorted.length; ) {
+  for (let index = 0; index < sorted.length;) {
     let end = index;
     while (end + 1 < sorted.length && sorted[end + 1] === sorted[end]! + 1)
       end += 1;

@@ -42,11 +42,7 @@ export const DataStates: FC<{
   if (status === 'ready') return null;
   if (status === 'loading')
     return (
-      <LoadingState
-        label={`Loading ${thing}`}
-        layout="list"
-        rows={pageSize}
-      />
+      <LoadingState label={`Loading ${thing}`} layout="list" rows={pageSize} />
     );
   if (status === 'error') {
     const retry = () => {
