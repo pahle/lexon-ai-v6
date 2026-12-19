@@ -12,3 +12,4 @@ autonomous decision and each visual-baseline approval, so nothing is hidden.
 | 2026-12-19 | Docs PRs #365/#366 | Merge without an owner read | Docs only | PRs |
 | 2026-12-19 | #367 sweep batch | `/organizations` now redirects to Settings → Members instead of a 404 | No dead page | commit f07dabed |
 | 2026-12-19 | CI gate | Until F Track A fixes the root causes, a PR may merge when a rerun of only its failed jobs is green. Each flaky failure goes into the CI flake ledger; tests get no retries | main fails a different e2e test on every run (chat-runtime-proof, word-addin insertion, axe on workflows-dark), so all work was blocked | PR #368 runs 50444861026, 50455812803 |
+| 2026-12-19 | Briefs V7–V9 | Drafted with swe-2-1-max. The brief generator reviews each draft. V8 also gets one Fusion critique. The Fusion lead of each slice acts as the critic for the other briefs | Fusion budget; C2/F/V2/V3 briefs drafted on SWE were good | parity-program.md |
