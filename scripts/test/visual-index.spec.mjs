@@ -679,12 +679,28 @@ test('revision 31 tabular navigation cascade completes the exact affected captur
     0,
     `missing governed approved baselines: ${missingApproved.slice(0, 8).join(', ')}`,
   );
-  assert.deepEqual(index.pending ?? [], []);
   const amendment = approval.amendments?.find(
     (entry) => entry.sourceSha === 'd513077b74670c672ad41eab504c327fc376e191',
   );
   assert.ok(amendment, 'the owner-approved r31 amendment is recorded');
   assert.deepEqual(new Set(amendment.viewIds ?? []), expected);
+});
+
+test('bb2 matter deletion consent variants are the only central pending views', () => {
+  const directory = resolve(root, 'docs/references/F4.1-visual');
+  const index = JSON.parse(
+    readFileSync(resolve(directory, 'index.json'), 'utf8'),
+  );
+  assert.deepEqual(
+    (index.pending ?? []).toSorted(),
+    [
+      'matter-delete-desktop-light',
+      'matter-delete-desktop-dark',
+      'matter-delete-mobile-light',
+      'matter-delete-mobile-dark',
+    ].toSorted(),
+    'only the bb2-006/bb2-007 matter-delete consent variants await owner adjudication',
+  );
 });
 
 test('CI comparison is the normal approved path and updates require explicit dispatch', () => {

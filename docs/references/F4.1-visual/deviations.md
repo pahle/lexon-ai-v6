@@ -2,6 +2,10 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## bb2 matter deletion consent — intentional-change pending transition (2026-12-19)
+
+The bb2-006/bb2-007 matter deletion fix intentionally expands the destructive-consent copy: the dialog now enumerates chats, documents, folders, and immutable document versions, and, when a hold is active, explains that deletion is blocked. This is informed destructive consent, not a visual regression. Exactly the four `matter-delete` variants are in `index.json`'s `pending` list. Existing baselines are not edited in place: CI captures the pending views for owner adjudication, after which approved captures are re-baselined through the governed pending-promotion mechanism.
+
 ## F11 web research — STOP (d) adjudicated deviations (2026-12-14)
 
 Owner-adjudicated at the mk4 packet review (shard-1 artifact inspected at full pixels

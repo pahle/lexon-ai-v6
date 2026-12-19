@@ -58,11 +58,19 @@ test('F14 product captures use a dedicated pending visual set, not the central F
   assert.deepEqual(Object.keys(index.views).toSorted(), ids.toSorted());
   // r31 adds the Tabular reviews destination to the shared desktop shell.
   // The dedicated editor baselines embed that chrome even though the editor
-  // surface itself is unchanged, so exactly the desktop variants await owner
-  // adjudication; mobile captures remain active pixel locks.
+  // surface itself is unchanged, so the desktop variants await owner
+  // adjudication. bb2-022/bb2-023 also disable version saving in Viewing
+  // mode; the ai-edits mobile variants await owner adjudication too.
+  const bb2AiEditsMobile = [
+    'document-docx-editor-ai-edits-mobile-light',
+    'document-docx-editor-ai-edits-mobile-dark',
+  ];
   assert.deepEqual(
     index.pending?.toSorted(),
-    ids.filter((id) => id.includes('-desktop-')).toSorted(),
+    [
+      ...ids.filter((id) => id.includes('-desktop-')),
+      ...bb2AiEditsMobile,
+    ].toSorted(),
   );
   assert.deepEqual(index.planned ?? [], []);
   for (const id of ids) {
@@ -75,7 +83,10 @@ test('F14 product captures use a dedicated pending visual set, not the central F
     assert.deepEqual(view.replaces, []);
     assert.equal(typeof view.state, 'string');
     assert.ok(view.state.length > 0);
-    assert.equal(isPendingView(index, id), id.includes('-desktop-'));
+    assert.equal(
+      isPendingView(index, id),
+      id.includes('-desktop-') || bb2AiEditsMobile.includes(id),
+    );
   }
 
   const approval = JSON.parse(readFileSync(approvalPath, 'utf8'));
