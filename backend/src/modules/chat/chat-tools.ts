@@ -3,6 +3,7 @@ import {
   AskUserToolInputSchema,
   DeadlineCalculatorToolInputSchema,
   RenameChatToolInputSchema,
+  DOCUMENT_READ_CONTINUATION_MAX_BYTES,
   DocumentListToolInputSchema,
   DocumentToolListItemSchema,
   FindInDocumentToolInputSchema,
@@ -26,6 +27,11 @@ import {
   type DocumentRetrievalMatch,
 } from '../documents/index.js';
 import { proposeMemoryTool } from '../memory/index.js';
+import {
+  decodeDocumentReadContinuation,
+  encodeDocumentReadContinuation,
+  utf8BytePrefix,
+} from '../documents/document-read-tools.js';
 import type {
   PauseToolDefinition,
   ReadToolDefinition,
@@ -298,6 +304,61 @@ const listDocumentsTool: ReadToolDefinition = {
   },
 };
 
+
+interface ControlledReadChunk {
+  readonly chunkIndex: number;
+  readonly text: string;
+  readonly anchor: unknown;
+  readonly pageNo: number | null;
+}
+interface ControlledReadRow {
+  readonly found: boolean;
+  readonly current?: boolean;
+  readonly documentId?: string;
+  readonly documentVersionId?: string;
+  readonly versionNumber?: number;
+  readonly displayName?: string;
+  readonly mediaType?: string;
+  readonly status?: string;
+  readonly pageCount?: number | null;
+  readonly maxChunkIndex?: number | null;
+  readonly chunks?: ControlledReadChunk[];
+}
+
+function positiveInteger(value: unknown): number | null {
+  return Number.isSafeInteger(value) && (value as number) > 0
+    ? (value as number)
+    : null;
+}
+function anchorPage(anchor: unknown): number | null {
+  if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor)) return null;
+  return positiveInteger((anchor as Record<string, unknown>).pageStart);
+}
+function readRangeLabel(
+  positionKind: 'page' | 'chunk',
+  chunks: readonly ControlledReadChunk[],
+): string {
+  if (positionKind === 'page') {
+    const first = anchorPage(chunks[0]?.anchor) ?? chunks[0]?.pageNo ?? 1;
+    const last =
+      anchorPage(chunks[chunks.length - 1]?.anchor) ??
+      chunks[chunks.length - 1]?.pageNo ??
+      first;
+    return first === last ? `page ${first}` : `pages ${first}-${last}`;
+  }
+  const first = (chunks[0]?.chunkIndex ?? 0) + 1;
+  const last = (chunks[chunks.length - 1]?.chunkIndex ?? 0) + 1;
+  return first === last ? `chunk ${first}` : `chunks ${first}-${last}`;
+}
+function invalidContinuationResult() {
+  return {
+    status: 'error',
+    documents: [],
+    unavailable: [],
+    error: { kind: 'invalid_continuation', message: 'Invalid continuation token' },
+  };
+}
+
 // Read/find executors are implemented in the following C1 steps. Registering
 // their strict input contracts here keeps tool advertisement atomic with the
 // capability gate; until their controlled SQL lands they fail closed.
@@ -310,13 +371,207 @@ const readDocumentsTool: ReadToolDefinition = {
   timeoutMs: 5_000,
   maxResultBytes: 24_576,
   capabilities: ['documents.retrieve'],
-  async execute() {
-    return {
-      status: 'error',
-      documents: [],
-      unavailable: [],
-      error: { kind: 'unavailable', message: 'Document read unavailable' },
-    };
+  async execute(input, context) {
+    try {
+      if (!context.tenant)
+        return {
+          status: 'error',
+          documents: [],
+          unavailable: [],
+          error: { kind: 'unavailable', message: 'Document read unavailable' },
+        };
+      const args = ReadDocumentsToolInputSchema.parse(input);
+      const positions = args.documents.map((item) =>
+        item.continuationToken
+          ? decodeDocumentReadContinuation(
+              item.continuationToken,
+              item.documentVersionId,
+            )
+          : null,
+      );
+      if (
+        positions.some(
+          (position, index) =>
+            args.documents[index]!.continuationToken !== undefined &&
+            position === null,
+        )
+      )
+        return invalidContinuationResult();
+      const scope = await documentToolScope(context.tenant, context.runId);
+      if (!scope)
+        return {
+          status: 'error',
+          documents: [],
+          unavailable: [],
+          error: { kind: 'unavailable', message: 'Document read unavailable' },
+        };
+      const { client } = requireSession(context.tenant);
+      const documents: unknown[] = [];
+      const unavailable: unknown[] = [];
+      const activityDocuments: unknown[] = [];
+      for (const [index, item] of args.documents.entries()) {
+        const position = positions[index];
+        const startChunk = position?.nextChunkIndex ?? 0;
+        const result = await client.query<{ result: ControlledReadRow }>(
+          'SELECT ops.document_tool_read($1,$2,$3,$4,$5) AS result',
+          [
+            item.documentVersionId,
+            startChunk,
+            scope.matterId,
+            scope.attachedVersionIds,
+            scope.documentIds ?? null,
+          ],
+        );
+        const row = result.rows[0]?.result;
+        if (!row?.found) {
+          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'not_found' });
+          continue;
+        }
+        if (!row.current) {
+          unavailable.push({
+            documentVersionId: item.documentVersionId,
+            reason: 'not_current_version',
+          });
+          continue;
+        }
+        if (row.status !== 'ready') {
+          unavailable.push({
+            documentVersionId: item.documentVersionId,
+            reason: row.status === 'failed' || row.status === 'blocked' ? 'failed' : 'processing',
+          });
+          continue;
+        }
+        const chunks = row.chunks ?? [];
+        if (chunks.length === 0) {
+          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'empty' });
+          continue;
+        }
+        const positionKind: 'page' | 'chunk' = row.pageCount ? 'page' : 'chunk';
+        if (position && position.positionKind !== positionKind)
+          return invalidContinuationResult();
+        const parts: string[] = [];
+        const consumed: ControlledReadChunk[] = [];
+        let used = 0;
+        let next: {
+          nextChunkIndex: number;
+          byteOffset: number;
+          page: number | null;
+        } | null = null;
+        let stoppedWithinSqlWindow = false;
+        for (const [chunkPosition, chunk] of chunks.entries()) {
+          const byteStart = chunkPosition === 0 ? (position?.byteOffset ?? 0) : 0;
+          const chunkBytes = Buffer.byteLength(chunk.text, 'utf8');
+          const separator = parts.length > 0 ? 2 : 0;
+          const remaining = DOCUMENT_READ_CONTINUATION_MAX_BYTES - used - separator;
+          if (remaining <= 0) {
+            stoppedWithinSqlWindow = true;
+            next = {
+              nextChunkIndex: chunk.chunkIndex,
+              byteOffset: 0,
+              page: anchorPage(chunk.anchor) ?? chunk.pageNo,
+            };
+            break;
+          }
+          const available = chunkBytes - byteStart;
+          const take = Math.min(available, remaining);
+          if (take > 0) {
+            if (separator) parts.push('\n\n');
+            parts.push(utf8BytePrefix(chunk.text, byteStart, byteStart + take));
+            used += separator + take;
+            consumed.push(chunk);
+          }
+          const finishedChunk = byteStart + take >= chunkBytes;
+          if (!finishedChunk) {
+            next = {
+              nextChunkIndex: chunk.chunkIndex,
+              byteOffset: byteStart + take,
+              page: anchorPage(chunk.anchor) ?? chunk.pageNo,
+            };
+            break;
+          }
+          if (take < available || used >= DOCUMENT_READ_CONTINUATION_MAX_BYTES) {
+            next = {
+              nextChunkIndex: chunk.chunkIndex + 1,
+              byteOffset: 0,
+              page: (anchorPage(chunk.anchor) ?? chunk.pageNo ?? 0) + 1 || null,
+            };
+            break;
+          }
+          if (chunkPosition === chunks.length - 1) {
+            const maxChunk = row.maxChunkIndex;
+            if (maxChunk !== null && maxChunk !== undefined && chunk.chunkIndex < maxChunk)
+              next = {
+                nextChunkIndex: chunk.chunkIndex + 1,
+                byteOffset: 0,
+                page: (anchorPage(chunk.anchor) ?? chunk.pageNo ?? 0) + 1 || null,
+              };
+          }
+        }
+        if (parts.length === 0) {
+          unavailable.push({ documentVersionId: item.documentVersionId, reason: 'empty' });
+          continue;
+        }
+        if (stoppedWithinSqlWindow && consumed.length === chunks.length)
+          next = null;
+        const continuation = next
+          ? {
+              token: encodeDocumentReadContinuation({
+                documentVersionId: item.documentVersionId,
+                nextChunkIndex: next.nextChunkIndex,
+                positionKind,
+                byteOffset: next.byteOffset,
+              }),
+              label:
+                positionKind === 'page'
+                  ? `page ${next.page ?? 1}`
+                  : `chunk ${next.nextChunkIndex + 1}`,
+              positionKind,
+              page: positionKind === 'page' ? next.page : null,
+              chunkIndex: positionKind === 'chunk' ? next.nextChunkIndex : null,
+            }
+          : null;
+        const rangeLabel = readRangeLabel(positionKind, consumed);
+        documents.push({
+          documentId: row.documentId,
+          documentVersionId: row.documentVersionId,
+          versionNumber: row.versionNumber,
+          displayName: row.displayName,
+          text: parts.join(''),
+          positionKind,
+          rangeLabel,
+          continuation,
+        });
+        activityDocuments.push({
+          documentVersionId: item.documentVersionId,
+          displayName: row.displayName,
+          positionKind,
+          rangeLabel,
+          continued: item.continuationToken !== undefined,
+        });
+      }
+      return {
+        status:
+          unavailable.length === 0
+            ? 'ok'
+            : documents.length > 0
+              ? 'partial'
+              : 'error',
+        documents,
+        unavailable,
+        activity: {
+          operationId: context.operationId,
+          state: unavailable.length === 0 ? 'done' : 'error',
+          documents: activityDocuments,
+        },
+      };
+    } catch {
+      return {
+        status: 'error',
+        documents: [],
+        unavailable: [],
+        error: { kind: 'unavailable', message: 'Document read unavailable' },
+      };
+    }
   },
 };
 

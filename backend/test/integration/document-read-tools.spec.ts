@@ -268,6 +268,30 @@ test('list_documents executor derives matter scope from run context and returns 
   }
 });
 
+
+async function updateRunConfig(
+  pools: ReturnType<typeof createPlatformPools>,
+  scenario: Awaited<ReturnType<typeof createProjectScenario>>,
+  config: unknown,
+) {
+  const client = await pools.migrator.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.user_id',$1,true)", [scenario.users.owner]);
+    await client.query('UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2', [
+      scenario.orgId,
+      scenario.runId,
+      JSON.stringify(config),
+    ]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function executeTool(
   pools: ReturnType<typeof createPlatformPools>,
   scenario: Awaited<ReturnType<typeof createProjectScenario>>,
@@ -300,10 +324,7 @@ test('read_documents bounds each version at 32 KiB and continues in order by pag
       projectId: scenario.projectId,
       chunks: Array.from({ length: 6 }, (_, index) => `chunk-${index}-` + 'x'.repeat(8_900)),
     });
-    await pools.migrator.query(
-      'UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2',
-      [scenario.orgId, scenario.runId, JSON.stringify({ resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] })],
-    );
+    await updateRunConfig(pools, scenario, { resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] });
     const first = (await executeTool(pools, scenario, 'read_documents', {
       documents: [{ documentVersionId: seeded.currentVersionId }],
     })) as any;
@@ -345,10 +366,7 @@ test('read_documents uses chunk continuation for DOCX and rejects malformed toke
       pageCount: null,
       chunks: Array.from({ length: 5 }, (_, index) => `docx-${index}-` + 'y'.repeat(8_900)),
     });
-    await pools.migrator.query(
-      'UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2',
-      [scenario.orgId, scenario.runId, JSON.stringify({ resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] })],
-    );
+    await updateRunConfig(pools, scenario, { resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] });
     const result = (await executeTool(pools, scenario, 'read_documents', {
       documents: [{ documentVersionId: seeded.currentVersionId }],
     })) as any;
@@ -384,10 +402,7 @@ test('read_documents refuses superseded versions distinctly and hides invisible 
       libraryScope: 'personal',
       chunks: ['private text'],
     });
-    await pools.migrator.query(
-      'UPDATE app.ai_runs SET resolved_config=$3 WHERE org_id=$1 AND id=$2',
-      [scenario.orgId, scenario.runId, JSON.stringify({ resourceIds: [scenario.projectChatId], documentVersionIds: [superseded.versionIds[0], personal.currentVersionId] })],
-    );
+    await updateRunConfig(pools, scenario, { resourceIds: [scenario.projectChatId], documentVersionIds: [superseded.versionIds[0], personal.currentVersionId] });
     const result = (await executeTool(pools, scenario, 'read_documents', {
       documents: [
         { documentVersionId: superseded.versionIds[0]! },
@@ -399,6 +414,94 @@ test('read_documents refuses superseded versions distinctly and hides invisible 
       { documentVersionId: superseded.versionIds[0], reason: 'not_current_version' },
       { documentVersionId: personal.currentVersionId, reason: 'not_found' },
     ]);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('find_in_document matches normalized phrases with stable anchors and bounded match count', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seeded = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [
+        'Preamble PASAL    12\nAYAT 1 mengatur pembayaran.',
+        'pasal 12   ayat 1 diulang untuk konteks kedua.',
+        'pasal 12 ayat 1 ketiga.',
+      ],
+    });
+    await updateRunConfig(pools, scenario, {
+      resourceIds: [scenario.projectChatId],
+      documentVersionIds: [seeded.currentVersionId],
+    });
+    const result = (await executeTool(pools, scenario, 'find_in_document', {
+      documentVersionId: seeded.currentVersionId,
+      phrase: 'pasal 12 ayat 1',
+      maxMatches: 2,
+    })) as any;
+    expect(result).toMatchObject({
+      status: 'ok',
+      documentId: seeded.documentId,
+      documentVersionId: seeded.currentVersionId,
+      displayName: 'read-tool.pdf',
+      phrase: 'pasal 12 ayat 1',
+    });
+    expect(result.matches).toHaveLength(2);
+    expect(result.matches[0]).toMatchObject({ chunkIndex: 0, pageStart: 1, pageEnd: 1 });
+    expect(result.matches[0].excerpt.toLowerCase()).toContain('pasal 12 ayat 1');
+    expect(result.matches[1].chunkIndex).toBe(1);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('find_in_document never leaks matches from superseded or invisible versions', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const versions = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      versionCount: 2,
+      chunks: ['current version without target'],
+    });
+    // Put the phrase only in the superseded first version.
+    await pools.migrator.query(
+      `INSERT INTO app.document_chunks
+         (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor)
+       VALUES ($1,$2,0,'superseded secret phrase','lexon_indonesian',to_tsvector('app.lexon_indonesian','superseded secret phrase'),'{}')`,
+      [scenario.orgId, versions.versionIds[0]],
+    );
+    const personal = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.editor,
+      libraryScope: 'personal',
+      chunks: ['secret phrase in private document'],
+    });
+    await updateRunConfig(pools, scenario, {
+      resourceIds: [scenario.projectChatId],
+      documentVersionIds: [versions.currentVersionId, personal.currentVersionId],
+    });
+    const current = (await executeTool(pools, scenario, 'find_in_document', {
+      documentVersionId: versions.currentVersionId,
+      phrase: 'secret phrase',
+    })) as any;
+    expect(current.status).toBe('ok');
+    expect(current.matches).toEqual([]);
+    const invisible = (await executeTool(pools, scenario, 'find_in_document', {
+      documentVersionId: personal.currentVersionId,
+      phrase: 'secret phrase',
+    })) as any;
+    expect(invisible).toMatchObject({ status: 'error', error: { kind: 'not_found' }, matches: [] });
+    expect(JSON.stringify(invisible)).not.toContain('private document');
   } finally {
     await pools.close();
   }
