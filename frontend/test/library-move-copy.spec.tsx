@@ -132,6 +132,7 @@ async function show(
         organizationKind="team"
         organizationName="Kantor Hukum Nusantara"
         userName="Dewi Lestari"
+        userId={userId}
         orgRole="owner"
         mattersClient={mattersClient()}
         documentsClient={documentsClient()}

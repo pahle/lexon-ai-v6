@@ -229,6 +229,92 @@ describe('library API client', () => {
     ]);
   });
 
+
+  it('creates, completes, and cancels collection upload sessions on the library routes', async () => {
+    const sessionId = '66666666-6666-4666-8666-666666666666';
+    const fileId = '77777777-7777-4777-8777-777777777777';
+    const session = {
+      id: sessionId,
+      projectId: null,
+      folderId: null,
+      libraryScope: 'personal',
+      libraryKind: 'files',
+      libraryOwnerUserId: userId,
+      state: 'open',
+      files: [
+        {
+          id: fileId,
+          name: 'NDA.pdf',
+          mediaType: 'application/pdf',
+          sizeBytes: 12,
+          sha256: 'a'.repeat(64),
+          state: 'pending',
+          refusalReason: null,
+          targetDocumentId: null,
+          documentId: null,
+          documentVersionId: null,
+          uploadUrl: 'https://objects.example/upload',
+        },
+      ],
+      expiresAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const completedFile = {
+      ...session.files[0],
+      state: 'completed',
+      documentId,
+      documentVersionId: '88888888-8888-4888-8888-888888888888',
+    };
+    delete completedFile.uploadUrl;
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    const fetcher = vi.fn(async (url: unknown, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      if (String(url).endsWith('/complete'))
+        return new Response(JSON.stringify(completedFile), { status: 200 });
+      if (String(url).endsWith('/cancel'))
+        return new Response(null, { status: 204 });
+      return new Response(JSON.stringify(session), { status: 201 });
+    });
+    const client = createLibraryClient({ baseUrl: '/api', fetch: fetcher });
+    const input = {
+      files: [
+        {
+          fileId,
+          name: 'NDA.pdf',
+          mediaType: 'application/pdf' as const,
+          sizeBytes: 12,
+          sha256: 'a'.repeat(64),
+          duplicateAction: 'keep_both' as const,
+        },
+      ],
+    };
+    await client.createUploadSession('personal', 'files', input);
+    await client.completeUploadFile('personal', 'files', sessionId, fileId);
+    await client.cancelUploadSession('personal', 'files', sessionId);
+    expect(calls).toEqual([
+      {
+        url: '/api/library/personal/files/upload-sessions',
+        method: 'POST',
+        body: input,
+      },
+      {
+        url: `/api/library/personal/files/upload-sessions/${sessionId}/files/${fileId}/complete`,
+        method: 'POST',
+        body: null,
+      },
+      {
+        url: `/api/library/personal/files/upload-sessions/${sessionId}/cancel`,
+        method: 'POST',
+        body: null,
+      },
+    ]);
+  });
+
   it('carries typed backend refusal codes and statuses', async () => {
     const fetcher = vi.fn(
       async () =>

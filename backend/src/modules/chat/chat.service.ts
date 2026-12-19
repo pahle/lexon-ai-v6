@@ -65,6 +65,7 @@ import {
 import { titleExcerpt } from './chat-title.service.js';
 import { weakMatch } from './etag.js';
 import { listChatDocumentOptions } from './document-options.js';
+import { resolveComposerDocumentUploads } from '../documents/index.js';
 
 const listCursorSchema = z.tuple([
   z.literal(1),
@@ -335,6 +336,11 @@ export class ChatService {
             text: input.text,
             effort: input.effort,
           });
+          const documentUploads = await resolveComposerDocumentUploads(tx, {
+            actorUserId: actor.userId,
+            projectId: chatProjectId ?? null,
+            references: input.documentUploads,
+          });
           const started = await this.runService.startWithin(tx, actor, {
             // F6 §9: project-bound chats run the project-chat profile so the
             // project context provider is selected. The chat row is already
@@ -352,6 +358,7 @@ export class ChatService {
             ...(input.documentVersionIds
               ? { documentVersionIds: input.documentVersionIds }
               : {}),
+            ...(documentUploads?.length ? { documentUploads } : {}),
             ...(input.workflowId ? { workflowId: input.workflowId } : {}),
             ...(input.skillKeys?.length ? { skillKeys: input.skillKeys } : {}),
             ...(options?.wordContext
@@ -494,6 +501,11 @@ export class ChatService {
                 text: input.text,
                 effort: input.effort,
               });
+              const documentUploads = await resolveComposerDocumentUploads(tx, {
+                actorUserId: actor.userId,
+                projectId: chat.projectId,
+                references: input.documentUploads,
+              });
               const started = await this.runService.startWithin(tx, actor, {
                 // F6 §9: project-bound chats run the project-chat profile so
                 // the project context provider is selected by contextBudgets
@@ -507,6 +519,7 @@ export class ChatService {
                 ...(input.documentVersionIds
                   ? { documentVersionIds: input.documentVersionIds }
                   : {}),
+                ...(documentUploads?.length ? { documentUploads } : {}),
                 ...(input.workflowId ? { workflowId: input.workflowId } : {}),
                 ...(options?.wordContext
                   ? { wordContext: options.wordContext }

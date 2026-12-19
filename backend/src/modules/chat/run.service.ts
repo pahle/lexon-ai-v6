@@ -34,7 +34,11 @@ import { stepJobId } from './step-job-id.js';
 import { FEATURE_GATED_CAPABILITIES } from '@lexon/contracts';
 import { AuditService } from '../audit/index.js';
 import { assertRunAdmission } from '../usage/index.js';
-import type { QuotaAdmission } from '@lexon/contracts';
+import type {
+  ComposerDocumentUploadReference,
+  QuotaAdmission,
+} from '@lexon/contracts';
+import { ComposerDocumentUploadsSchema } from '@lexon/contracts';
 
 type Allowlist = typeof ModelAllowlistSchema extends {
   parse(value: unknown): infer T;
@@ -56,6 +60,10 @@ export interface StartRunInput {
    * not authority: start filters them through the initiating actor's current
    * document visibility and stores only the visible canonical ids. */
   readonly documentVersionIds?: readonly string[];
+  /** Server-resolved composer upload references. They carry ids and display
+   * metadata only — never object keys — and are still inert input until the
+   * document-read tool family admits them. */
+  readonly documentUploads?: readonly ComposerDocumentUploadReference[];
   readonly workflowId?: string;
   /** F19: untrusted word selection context (spec §4.4). Validated at start
    * against the exact schema+caps; propagated through resolvedConfig so the
@@ -80,6 +88,34 @@ export interface StartRunInput {
    * ordinary tool path and never grant additional capability. */
   readonly webResearchBudget?: Readonly<{ searches: number; reads: number }>;
   readonly skillKeys?: readonly string[];
+}
+
+function normalizeComposerDocumentUploads(
+  uploads: readonly ComposerDocumentUploadReference[] | undefined,
+): readonly ComposerDocumentUploadReference[] {
+  if (uploads === undefined) return Object.freeze([]);
+  const parsed = ComposerDocumentUploadsSchema.safeParse(uploads);
+  if (!parsed.success) throw new Error('AI run request denied');
+  const seen = new Set<string>();
+  const normalized = parsed.data.map((upload) => {
+    const key = `${upload.uploadSessionId.toLowerCase()}:${upload.fileId.toLowerCase()}`;
+    if (seen.has(key)) throw new Error('AI run request denied');
+    seen.add(key);
+    return {
+      uploadSessionId: upload.uploadSessionId.toLowerCase(),
+      fileId: upload.fileId.toLowerCase(),
+      ...(upload.documentId
+        ? { documentId: upload.documentId.toLowerCase() }
+        : {}),
+      ...(upload.documentVersionId
+        ? { documentVersionId: upload.documentVersionId.toLowerCase() }
+        : {}),
+      displayName: upload.displayName,
+      mediaType: upload.mediaType,
+      state: upload.state,
+    };
+  });
+  return Object.freeze(normalized);
 }
 
 function normalizeResourceIds(
@@ -168,6 +204,9 @@ export class RunService {
     const resourceIds = normalizeResourceIds(input.resourceIds);
     const requestedDocumentVersionIds = normalizeResourceIds(
       input.documentVersionIds,
+    );
+    const documentUploads = normalizeComposerDocumentUploads(
+      input.documentUploads,
     );
     const profile = this.registry.profile(input.profileId);
     if (!profile || typeof input.prompt !== 'string' || !input.prompt.trim())
@@ -336,6 +375,9 @@ export class RunService {
         effectiveCapabilities: [...effectiveCapabilities],
         resourceIds,
         documentVersionIds,
+        ...(documentUploads.length > 0
+          ? { documentUploads: [...documentUploads] }
+          : {}),
         ...(workflowId ? { workflowId } : {}),
         ...(wordContext ? { wordContext: { ...wordContext } } : {}),
         ...(input.maxIterations !== undefined

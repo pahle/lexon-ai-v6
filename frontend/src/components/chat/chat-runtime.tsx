@@ -35,6 +35,7 @@ import type {
   OperationDecisionInput,
   OperationDecisionResult,
   OperationStatus,
+  ComposerDocumentUploadReference,
 } from '@lexon/contracts';
 import { Button } from '@/components/ui/button';
 import { useTreePolling } from './use-tree-polling';
@@ -167,6 +168,8 @@ export interface ChatRuntimeProps {
   readonly tree: ChatTree;
   readonly effort?: 'high' | 'max';
   readonly documentVersionIds?: readonly string[];
+  readonly documentUploads?: readonly ComposerDocumentUploadReference[];
+  readonly onDocumentUploadsSent?: () => void;
   readonly workflowId?: string;
   readonly skillKeys?: readonly string[];
   readonly children: ReactNode;
@@ -296,6 +299,8 @@ function ChatRuntimeSession({
   tree,
   effort = 'high',
   documentVersionIds,
+  documentUploads,
+  onDocumentUploadsSent,
   workflowId,
   skillKeys,
   children,
@@ -307,13 +312,15 @@ function ChatRuntimeSession({
   onStopReady,
 }: ChatRuntimeProps) {
   const documentVersionIdsRef = useRef(documentVersionIds);
+  const documentUploadsRef = useRef(documentUploads);
   const workflowIdRef = useRef(workflowId);
   const skillKeysRef = useRef(skillKeys);
   useEffect(() => {
     documentVersionIdsRef.current = documentVersionIds;
+    documentUploadsRef.current = documentUploads;
     workflowIdRef.current = workflowId;
     skillKeysRef.current = skillKeys;
-  }, [documentVersionIds, workflowId, skillKeys]);
+  }, [documentVersionIds, documentUploads, workflowId, skillKeys]);
   const [runId, setRunId] = useState<string | undefined>(
     () => findActiveRun(tree)?.runId,
   );
@@ -420,6 +427,8 @@ function ChatRuntimeSession({
         releaseSelectedLeaf: leafStore.releasePendingLeaf,
         effort,
         getDocumentVersionIds: () => documentVersionIdsRef.current,
+        getDocumentUploads: () => documentUploadsRef.current,
+        ...(onDocumentUploadsSent ? { onDocumentUploadsSent } : {}),
         getWorkflowId: () => workflowIdRef.current,
         getSkillKeys: () => skillKeysRef.current,
         onStreamState: (state) => {

@@ -53,7 +53,7 @@ const ACCEPTED_LABELS_SERIAL_AND = `${DOCUMENT_ACCEPTED_TYPE_LABELS.slice(
 ).join(', ')}, and ${DOCUMENT_ACCEPTED_TYPE_LABELS.at(-1)}`;
 const ACCEPTED_EXTENSIONS = DOCUMENT_ACCEPTED_EXTENSIONS.join(',');
 
-function accepts(file: File): boolean {
+export function accepts(file: File): boolean {
   if (MEDIA_TYPES.has(file.type)) return true;
   const lower = file.name.toLowerCase();
   return DOCUMENT_ACCEPTED_EXTENSIONS.some((extension) =>
@@ -61,7 +61,7 @@ function accepts(file: File): boolean {
   );
 }
 
-function mediaTypeOf(file: File): DocumentMediaType {
+export function mediaTypeOf(file: File): DocumentMediaType {
   if (MEDIA_TYPES.has(file.type)) return file.type as DocumentMediaType;
   const lower = file.name.toLowerCase();
   const matched = DOCUMENT_ACCEPTED_TYPES.find((type) =>
@@ -77,7 +77,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
 }
 
-async function sha256Hex(file: File): Promise<string> {
+export async function sha256Hex(file: File): Promise<string> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     await file.arrayBuffer(),

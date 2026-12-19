@@ -235,6 +235,26 @@ export class DocumentUploadRepository {
     return (result.rows as FileDbRow[]).map(mapFile);
   }
 
+  /** Processing state for a version an upload completion already
+   * materialized. RLS keeps the result empty when the caller cannot see the
+   * document, which the composer resolver treats as still processing rather
+   * than an authority oracle. */
+  async versionState(
+    tx: TenantSession,
+    versionId: string,
+  ): Promise<{ status: string; reasonCode: string | null } | null> {
+    const { client, ctx } = requireSession(tx);
+    if (!uuid.safeParse(versionId).success) throw new Error('Invalid version');
+    const result = await client.query(
+      `SELECT status,reason_code FROM app.document_versions
+       WHERE org_id=$1 AND id=$2`,
+      [ctx.orgId, versionId],
+    );
+    if (!result.rows.length) return null;
+    const row = result.rows[0] as { status: string; reason_code: string | null };
+    return { status: row.status, reasonCode: row.reason_code };
+  }
+
   /** Row-locking read for the completion transaction — concurrent completes
    * serialize here, and the loser observes the winner's state inside the same
    * lock scope. A contended empty read is retried in a fresh READ COMMITTED

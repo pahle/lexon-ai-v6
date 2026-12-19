@@ -31,6 +31,25 @@ function brokenPdf(): Buffer {
   ]);
 }
 
+/** Minimal valid DOCX for the composer-upload golden path. Generated with
+ * fflate through the backend dependency exactly as the document suite does. */
+async function minimalDocx(text: string): Promise<Buffer> {
+  const { zipSync, strToU8 } = await import('fflate');
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`;
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+  return Buffer.from(
+    zipSync({
+      '[Content_Types].xml': strToU8(contentTypes),
+      '_rels/.rels': strToU8(rels),
+      'word/document.xml': strToU8(documentXml),
+    }),
+  );
+}
+
 function jpegDimensions(jpeg: Buffer): { width: number; height: number } {
   if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8)
     throw new Error('not a JPEG');
@@ -564,4 +583,144 @@ test('zero-coverage retrieval shows the dedicated honesty warning and never abse
     'This is not proof the clause is absent',
   );
   await expect(assistant).not.toContainText('does not contain the clause');
+});
+
+test('composer uploads answer in a matter and land in personal Library root for standalone chats', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(600_000);
+  await setupDewi(page, playwright);
+  const unique = randomUUID().slice(0, 8);
+  await createIsolatedRetrievalOrg(page, playwright, `upload-${unique}`);
+
+  // Matter golden path: upload from the matter composer, wait for the
+  // user-visible Ready state, send, and verify that the new matter document is
+  // searchable enough to ground the generated citation.
+  const matterId = await createMatter(page, `Composer upload ${unique}`);
+  const matterFileName = 'Perjanjian-Sewa-Kantor.docx';
+  const uploadedMatterFileName = `${unique}-${matterFileName}`;
+  const matterPath = await fixtureFile(
+    uploadedMatterFileName,
+    await minimalDocx(
+      'Klausul pengalihan kerja memerlukan persetujuan tertulis dari para pihak.',
+    ),
+  );
+  await page.goto(`${stack().frontendUrl}/matters/${matterId}`);
+  const matterComposer = page.getByRole('textbox', {
+    name: 'Start a chat in this matter',
+  });
+  await expect(matterComposer).toBeVisible({ timeout: 30_000 });
+  await page.locator('input[type="file"]').last().setInputFiles(matterPath);
+  const matterChip = page.locator('[data-composer-upload]', {
+    hasText: matterFileName,
+  });
+  await expect(matterChip).toBeVisible({ timeout: 15_000 });
+  await expect(matterChip).toContainText(/Uploading|Processing/, {
+    timeout: 30_000,
+  });
+  // Extraction time in the full malware/OCR stack is environment-dependent.
+  // The golden path therefore waits for the same user-visible readiness state
+  // a patient user would see; the bounded in-flight wait itself is covered by
+  // backend integration and worker unit tests.
+  await expect(matterChip).toContainText('Ready', { timeout: 180_000 });
+  await matterComposer.fill(
+    `[f8-retrieval:verified] klausul pengalihan kerja memerlukan persetujuan tertulis [f8-case:${unique}]`,
+  );
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i, {
+    timeout: 30_000,
+  });
+  await expect(page.locator('[data-search-activity]').first()).toContainText(
+    /Searched all accessible documents:/,
+    { timeout: 180_000 },
+  );
+  const matterPill = page.locator('[data-citation-pill]').first();
+  await expect(matterPill).toBeVisible({ timeout: 60_000 });
+  await expect(matterPill).toHaveAttribute(
+    'aria-label',
+    new RegExp(`Citation 1: ${uploadedMatterFileName}, verified`),
+  );
+
+  // The upload belongs to the matter, not merely to the chat message.
+  const matterDocument = await detailByName(
+    page,
+    matterId,
+    uploadedMatterFileName,
+  );
+  expect(matterDocument.currentVersion?.status).toBe('ready');
+
+  // Standalone golden path: the workspace composer upload lands in the root
+  // of Dewi's personal Library, then answers through the same bounded wait.
+  const personalFileName = `standalone-upload-${unique}.pdf`;
+  const personalPath = await fixtureFile(
+    personalFileName,
+    pagedTextPdf([
+      [
+        'Pasal perlindungan pembayaran menyatakan bahwa jaminan tetap berlaku setelah pengakhiran.',
+        'Ketentuan tambahan tidak mengurangi hak para pihak menurut undang undang.',
+      ],
+    ]),
+  );
+  await page.goto(`${stack().frontendUrl}/workspace`);
+  const workspaceComposer = page.getByRole('textbox', {
+    name: 'Message input',
+  });
+  await expect(workspaceComposer).toBeVisible();
+  await page.getByRole('button', { name: 'Attach a document' }).click();
+  await page.locator('input[type="file"]').last().setInputFiles(personalPath);
+  const personalChip = page.locator('[data-composer-upload]', {
+    hasText: personalFileName,
+  });
+  await expect(personalChip).toBeVisible({ timeout: 15_000 });
+  await expect(personalChip).toContainText(/Uploading|Processing/, {
+    timeout: 30_000,
+  });
+  await expect(personalChip).toContainText('Ready', { timeout: 180_000 });
+  await workspaceComposer.fill(
+    `[f8-retrieval:verified] jaminan tetap berlaku setelah pengakhiran [f8-case:${unique}]`,
+  );
+  await workspaceComposer.press('Enter');
+  await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i, {
+    timeout: 30_000,
+  });
+  await expect(page.locator('[data-search-activity]').first()).toContainText(
+    /Searched all accessible documents:/,
+    { timeout: 180_000 },
+  );
+  const personalPill = page.locator('[data-citation-pill]').first();
+  await expect(personalPill).toBeVisible({ timeout: 60_000 });
+  await expect(personalPill).toHaveAttribute(
+    'aria-label',
+    new RegExp(`Citation 1: ${personalFileName}, verified`),
+  );
+
+  // Root placement and own-uploader attribution are user-visible in Library.
+  await page.goto(`${stack().frontendUrl}/library/personal/files`);
+  const libraryRow = page.locator('tr, [data-slot="data-mobile-row"]', {
+    hasText: personalFileName,
+  });
+  await expect(libraryRow).toBeVisible({ timeout: 30_000 });
+  await expect(libraryRow).toContainText('Dewi Lestari');
+  await expect(libraryRow).not.toContainText('Former member');
+  await expect
+    .poll(
+      async () => {
+        const response = await api(
+          page,
+          '/api/library/personal/files/folders?sort=uploaded&limit=20',
+        );
+        const body = (await response.json()) as {
+          folder: unknown;
+          documents: {
+            items: Array<{ displayName: string; folderId: string | null }>;
+          };
+        };
+        return body.documents.items.find(
+          (item) => item.displayName === personalFileName,
+        )?.folderId;
+      },
+      { timeout: 30_000 },
+    )
+    .toBeNull();
 });

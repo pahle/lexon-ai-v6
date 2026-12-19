@@ -1,7 +1,10 @@
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { ComposerDocumentChip } from '../src/components/chat/composer-document';
+import {
+  ComposerDocumentChip,
+  ComposerDocumentPicker,
+} from '../src/components/chat/composer-document';
 import { ChatView } from '../src/components/chat/chat-view.js';
 import { render, settle, settleUntil } from './render';
 
@@ -45,6 +48,49 @@ function wrapped(node: ReactNode) {
     <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
   );
 }
+
+it('offers upload from computer beside existing document picking', async () => {
+  documentOptionsSpy.mockResolvedValue([]);
+  const onUploadFiles = vi.fn();
+  const view = await render(
+    <ComposerDocumentPicker
+      selectedDocument={null}
+      onChange={() => undefined}
+      onUploadFiles={onUploadFiles}
+    />,
+  );
+  try {
+    const attach = view.container.querySelector<HTMLButtonElement>(
+      '[data-composer-attach]',
+    )!;
+    await act(async () => {
+      attach.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await settle();
+    const upload = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent?.includes('Upload from computer'),
+    );
+    expect(upload).toBeTruthy();
+    const input =
+      view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.getAttribute('accept')).toBe(
+      '.pdf,.docx,.doc,.png,.jpg,.jpeg,.tif,.tiff',
+    );
+    const file = new File(['%PDF'], 'contract.pdf', {
+      type: 'application/pdf',
+    });
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [file],
+    });
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onUploadFiles).toHaveBeenCalledWith([file]);
+  } finally {
+    await view.unmount();
+  }
+});
 
 it('renders the r22 selected-document chip with remove action and desktop caption', async () => {
   const onRemove = vi.fn();

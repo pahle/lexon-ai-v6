@@ -10,6 +10,8 @@ import {
   SkillReferenceActivityDataSchema,
   RunErrorCodeSchema,
   FEATURE_GATED_CAPABILITIES,
+  ComposerDocumentUploadsSchema,
+  type ComposerDocumentUploadReference,
   type OperationStatus,
   type RunStreamEvent,
   SKILL_KEY_PATTERN,
@@ -80,6 +82,12 @@ import {
   toolResultsAsMessages,
 } from './tool-executor.js';
 import { DeadlineCalculatorRefusalError } from './deadline-calculator.js';
+import {
+  composerUploadReadinessNote,
+  readComposerUploadRow,
+  waitForComposerUploads,
+  type ComposerUploadWaitResult,
+} from '../documents/index.js';
 import { ToolExecutionRefusalError } from './tool-execution-refusal.js';
 import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
@@ -1213,6 +1221,33 @@ export class StepExecutor {
         return { kind: 'done' };
       }
       const maxAttempts = profile.maxAttemptsPerStep ?? 2;
+      const pinnedDocumentVersionIds = documentVersionInputs(
+        run.resolvedConfig,
+      );
+      const composerUploads = composerDocumentUploadInputs(run.resolvedConfig);
+      let uploadDocumentVersionIds: readonly string[] = Object.freeze([]);
+      let composerUploadReadiness: ComposerUploadWaitResult | null = null;
+      if (claim.sequence === 1 && composerUploads.length > 0) {
+        composerUploadReadiness = await this.options.database.withTenant(
+          { orgId: claim.orgId, userId: claim.userId },
+          (tx) =>
+            waitForComposerUploads(composerUploads, {
+              read: (uploadSessionId, fileId) =>
+                readComposerUploadRow(tx, uploadSessionId, fileId),
+            }),
+        );
+        heartbeat.throwIfAborted();
+        uploadDocumentVersionIds = Object.freeze(
+          composerUploadReadiness.documents.flatMap((document) =>
+            document.outcome === 'ready' && document.documentVersionId
+              ? [document.documentVersionId]
+              : [],
+          ),
+        );
+      }
+      const effectiveDocumentVersionIds = Object.freeze([
+        ...new Set([...pinnedDocumentVersionIds, ...uploadDocumentVersionIds]),
+      ]);
       const contexts = await actorScope.run(async (actor) => {
         const pieces: ContextPiece[] = [];
         for (const [id, budget] of Object.entries(profile.contextBudgets)) {
@@ -1229,7 +1264,7 @@ export class StepExecutor {
             runId: run.id,
             input: Object.freeze({
               prompt: run.inputText,
-              documentVersionIds: documentVersionInputs(run.resolvedConfig),
+              documentVersionIds: effectiveDocumentVersionIds,
               workflowId: workflowInput(run.resolvedConfig),
               wordContext: wordContextInput(run.resolvedConfig),
               skillKeys: skillKeysInput(run.resolvedConfig),
@@ -1246,6 +1281,14 @@ export class StepExecutor {
           validateContextPieces(found, budget);
           pieces.push(...found);
         }
+        const uploadReadinessNote = composerUploadReadiness
+          ? composerUploadReadinessNote(composerUploadReadiness)
+          : null;
+        if (uploadReadinessNote)
+          pieces.push({
+            label: 'composer upload readiness',
+            text: uploadReadinessNote,
+          });
         return pieces;
       });
       const committedHistory = await this.options.database.withTenant(
@@ -3187,6 +3230,21 @@ function workflowInput(resolvedConfig: unknown): string | undefined {
   return typeof value === 'string' && z.uuid().safeParse(value).success
     ? value
     : undefined;
+}
+
+function composerDocumentUploadInputs(
+  resolvedConfig: unknown,
+): readonly ComposerDocumentUploadReference[] {
+  if (
+    resolvedConfig === null ||
+    typeof resolvedConfig !== 'object' ||
+    Array.isArray(resolvedConfig)
+  )
+    return Object.freeze([]);
+  const value = (resolvedConfig as Record<string, unknown>).documentUploads;
+  if (!Array.isArray(value)) return Object.freeze([]);
+  const parsed = ComposerDocumentUploadsSchema.safeParse(value);
+  return parsed.success ? Object.freeze(parsed.data) : Object.freeze([]);
 }
 
 function documentVersionInputs(resolvedConfig: unknown): readonly string[] {

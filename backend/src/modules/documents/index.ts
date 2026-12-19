@@ -78,3 +78,10 @@ export {
   encodeDocumentReadContinuation,
   utf8BytePrefix,
 } from './document-read-tools.js';
+export { resolveComposerDocumentUploads } from './composer-uploads.js';
+export {
+  composerUploadReadinessNote,
+  readComposerUploadRow,
+  waitForComposerUploads,
+  type ComposerUploadWaitResult,
+} from './composer-upload-readiness.js';

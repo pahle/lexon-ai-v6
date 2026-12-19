@@ -5,7 +5,10 @@ import {
   SafeErrorMessages,
   UuidSchema,
 } from '@lexon/contracts';
-import type { ChatMutationResult } from '@lexon/contracts';
+import type {
+  ChatMutationResult,
+  ComposerDocumentUploadReference,
+} from '@lexon/contracts';
 import type { ChatTransport, UIMessage, UIMessageChunk } from 'ai';
 import { createChatClient } from '@/lib/chat-client';
 import { chatClientError, ChatClientError } from '@/lib/chat-errors';
@@ -59,6 +62,9 @@ export interface LexonChatTransportOptions {
   readonly releaseSelectedLeaf?: () => void;
   readonly effort?: 'high' | 'max';
   readonly getDocumentVersionIds?: () => readonly string[] | undefined;
+  readonly getDocumentUploads?: () =>
+    readonly ComposerDocumentUploadReference[] | undefined;
+  readonly onDocumentUploadsSent?: () => void;
   /** The workflow attached in the composer, if any; sent with the next message. */
   readonly getWorkflowId?: () => string | undefined;
   /** Explicit skills attached in the composer; sent with the next message. */
@@ -298,6 +304,13 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
                           ],
                         }
                       : {}),
+                    ...(this.options.getDocumentUploads?.()?.length
+                      ? {
+                          documentUploads: [
+                            ...this.options.getDocumentUploads()!,
+                          ],
+                        }
+                      : {}),
                     ...(this.options.getWorkflowId?.() !== undefined
                       ? { workflowId: this.options.getWorkflowId()! }
                       : {}),
@@ -318,6 +331,8 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
           throw error;
         }
         if (mutation.quotaAdmission) emitQuotaWarning(mutation.quotaAdmission);
+        if (!edit && this.options.getDocumentUploads?.()?.length)
+          this.options.onDocumentUploadsSent?.();
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);
       }

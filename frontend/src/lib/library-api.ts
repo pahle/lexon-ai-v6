@@ -1,6 +1,9 @@
 import {
   BulkDeleteResultSchema,
   DocumentsBulkDeleteInputSchema,
+  DocumentUploadSessionCreateInputSchema,
+  DocumentUploadSessionFileSchema,
+  DocumentUploadSessionSchema,
   FolderCreateInputSchema,
   FolderDeleteCountsSchema,
   FolderDeleteInputSchema,
@@ -18,6 +21,9 @@ import {
   MoveResultSchema,
   type BulkDeleteResult,
   type DocumentsBulkDeleteInput,
+  type DocumentUploadSession,
+  type DocumentUploadSessionCreateInput,
+  type DocumentUploadSessionFile,
   type FolderCreateInput,
   type FolderDeleteCounts,
   type Folder,
@@ -126,6 +132,25 @@ export type LibraryApi = {
     input: DocumentsBulkDeleteInput,
     signal?: AbortSignal,
   ): Promise<BulkDeleteResult>;
+  createUploadSession(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    input: DocumentUploadSessionCreateInput,
+    signal?: AbortSignal,
+  ): Promise<DocumentUploadSession>;
+  completeUploadFile(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    sessionId: string,
+    fileId: string,
+    signal?: AbortSignal,
+  ): Promise<DocumentUploadSessionFile>;
+  cancelUploadSession(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<void>;
   presets(signal?: AbortSignal): Promise<LibraryPresetList>;
   importPreset(
     presetId: string,
@@ -295,6 +320,31 @@ export function createLibraryClient({
           body: DocumentsBulkDeleteInputSchema.parse(input),
           signal,
         },
+      );
+    },
+    createUploadSession(scope, kind, input, signal) {
+      return call(
+        `${collection(scope, kind)}/upload-sessions`,
+        DocumentUploadSessionSchema,
+        {
+          method: 'POST',
+          body: DocumentUploadSessionCreateInputSchema.parse(input),
+          signal,
+        },
+      );
+    },
+    completeUploadFile(scope, kind, sessionId, fileId, signal) {
+      return call(
+        `${collection(scope, kind)}/upload-sessions/${encodeURIComponent(sessionId)}/files/${encodeURIComponent(fileId)}/complete`,
+        DocumentUploadSessionFileSchema,
+        { method: 'POST', signal },
+      );
+    },
+    cancelUploadSession(scope, kind, sessionId, signal) {
+      return call(
+        `${collection(scope, kind)}/upload-sessions/${encodeURIComponent(sessionId)}/cancel`,
+        null,
+        { method: 'POST', signal },
       );
     },
     presets(signal) {

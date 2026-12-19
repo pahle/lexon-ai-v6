@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileTextIcon, PaperclipIcon, XIcon } from 'lucide-react';
 import type { ChatDocumentOption } from '@lexon/contracts';
 import { createChatClient } from '@/lib/chat-client';
+import { ComposerUploadButton } from '@/components/chat/composer-upload';
 import { cn } from '@/lib/utils';
 
 export interface ComposerDocumentSelection {
@@ -66,10 +67,14 @@ export function ComposerDocumentPicker({
   selectedDocument,
   onChange,
   disabled = false,
+  onUploadFiles,
+  uploadDisabledReason,
 }: {
   readonly selectedDocument?: ComposerDocumentSelection | null | undefined;
   readonly onChange: (document: ComposerDocumentSelection | null) => void;
   readonly disabled?: boolean;
+  readonly onUploadFiles?: (files: readonly File[]) => void;
+  readonly uploadDisabledReason?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<readonly ChatDocumentOption[] | null>(
@@ -135,6 +140,17 @@ export function ComposerDocumentPicker({
           aria-label="Choose a document"
           className="bg-popover border-border absolute bottom-9 left-0 z-40 max-h-64 w-80 max-w-[calc(100vw-32px)] overflow-auto rounded-xl border p-1 shadow-lg"
         >
+          <ComposerUploadButton
+            variant="menu"
+            disabled={disabled || uploadDisabledReason !== undefined}
+            {...(uploadDisabledReason
+              ? { disabledReason: uploadDisabledReason }
+              : {})}
+            onFiles={(files) => {
+              onUploadFiles?.(files);
+              setOpen(false);
+            }}
+          />
           {failed ? (
             <p className="text-muted-foreground px-2.5 py-2 text-sm">
               Documents could not be loaded.

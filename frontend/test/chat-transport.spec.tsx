@@ -627,6 +627,57 @@ it('forwards composer-selected document version ids on the send mutation', async
   expect(body.documentVersionIds).toEqual([versionId]);
 });
 
+it('forwards composer upload references on the send mutation', async () => {
+  const { LexonChatTransport } = await import('../src/lib/chat-transport.js');
+  const upload = {
+    uploadSessionId: '77777777-7777-4777-8777-777777777777',
+    fileId: '66666666-6666-4666-8666-666666666666',
+    displayName: 'Perjanjian Sewa.pdf',
+    mediaType: 'application/pdf' as const,
+    state: 'uploading' as const,
+  };
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    void init;
+    if (String(input).endsWith('/events'))
+      return new Response('', {
+        headers: { 'x-lexon-stream-recovery-result': 'snapshot' },
+      });
+    return Response.json(
+      { chatId, userMessageId: userId, assistantMessageId: assistantId, runId },
+      { status: 201 },
+    );
+  });
+  const onDocumentUploadsSent = vi.fn();
+  const transport = new LexonChatTransport({
+    baseUrl: '/api',
+    chatId,
+    actorScope: 'tenant-1:user-1',
+    fetch,
+    getDocumentUploads: () => [upload],
+    onDocumentUploadsSent,
+  });
+
+  await transport.sendMessages({
+    trigger: 'submit-message',
+    chatId,
+    messageId: undefined,
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parts: [{ type: 'text', text: 'Read the uploaded contract' }],
+      },
+    ],
+    abortSignal: undefined,
+  });
+
+  const body = JSON.parse(
+    (fetch.mock.calls[0]![1] as RequestInit).body as string,
+  ) as Record<string, unknown>;
+  expect(body.documentUploads).toEqual([upload]);
+  expect(onDocumentUploadsSent).toHaveBeenCalledTimes(1);
+});
+
 it('attaches the selected workflow id to the send body', async () => {
   const { LexonChatTransport } = await import('../src/lib/chat-transport.js');
   const workflowId = '88888888-8888-4888-8888-888888888888';

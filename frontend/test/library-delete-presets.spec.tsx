@@ -77,6 +77,9 @@ function client(over: Partial<LibraryApi> = {}): LibraryApi {
     })),
     deleteFolder: vi.fn(async () => undefined),
     deleteDocuments: vi.fn(async () => ({ succeeded: [docA], refused: [] })),
+    createUploadSession: vi.fn(),
+    completeUploadFile: vi.fn(),
+    cancelUploadSession: vi.fn(),
     presets: vi.fn(async () => ({ items: [preset] })),
     importPreset: vi.fn(async () => ({
       documentId: docA,
@@ -145,6 +148,7 @@ async function show(
         organizationKind="team"
         organizationName="Kantor Hukum Nusantara"
         userName="Dewi Lestari"
+        userId={userId}
         orgRole="owner"
         mattersClient={mattersClient()}
         documentsClient={documentsClient()}
