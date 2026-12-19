@@ -21,7 +21,7 @@ describe('composeChatInstructionsText', () => {
       subagents: false,
     });
     expect(text).toContain(
-      'If composer upload readiness context reports that an upload timed out or failed, name that file and say it could not be read',
+      'If composer upload readiness is timed_out or failed, name the file as unread',
     );
   });
 
