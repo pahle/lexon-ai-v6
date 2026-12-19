@@ -11,7 +11,9 @@ async function workerControl(
     | 'cursor'
     | 'trim'
     | 'shape'
-    | 'database-tree',
+    | 'database-tree'
+    | 'stream-state'
+    | 'publication-stats',
   runId: string,
   cursor?: string,
 ) {
@@ -146,6 +148,66 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
         : {}),
     });
   });
+  const expectRuntimeIdle = async (label: string) => {
+    const output = page.getByTestId('runtime-is-running');
+    try {
+      await expect(output).toHaveText('false');
+    } catch (error) {
+      const activeRunId = (
+        await page
+          .getByTestId('active-run-id')
+          .textContent()
+          .catch(() => null)
+      )?.trim();
+      const readWorker = async (
+        op: 'stream-state' | 'publication-stats',
+      ): Promise<unknown> => {
+        if (!activeRunId) return null;
+        try {
+          return await workerControl(op, activeRunId);
+        } catch (workerError) {
+          return {
+            error:
+              workerError instanceof Error
+                ? workerError.message.slice(0, 500)
+                : String(workerError),
+          };
+        }
+      };
+      const clientFrames = await readSafeClientSseFrames(page).catch(
+        (framesError) => [
+          {
+            error:
+              framesError instanceof Error
+                ? framesError.message.slice(0, 500)
+                : String(framesError),
+          },
+        ],
+      );
+      const diagnostics = JSON.stringify(
+        {
+          label,
+          activeRunId,
+          streamState: await readWorker('stream-state'),
+          publicationStats: await readWorker('publication-stats'),
+          mutationRequests,
+          mutationResponses,
+          runResponses,
+          runRequestFailures,
+          browserErrors,
+          clientFramesTail: clientFrames.slice(-24),
+        },
+        null,
+        2,
+      );
+      throw new Error(
+        `Runtime did not become idle (${label}). Diagnostics:\n${diagnostics}\nOriginal assertion: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        { cause: error },
+      );
+    }
+  };
   const authHeaders = await authenticateApi(page.request, {
     name: 'Runtime proof identity',
   });
@@ -706,7 +768,7 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
     'data-branch-count',
     '2',
   );
-  await expect(page.getByTestId('runtime-is-running')).toHaveText('false');
+  await expectRuntimeIdle('initial seeded run settles');
   const selectedBranchNumber = Number(
     await selectedAssistantArticle.getAttribute('data-branch-number'),
   );
@@ -849,7 +911,7 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
   await page
     .getByRole('textbox', { name: 'Proof edit prompt' })
     .fill('[runtime-proof:edit] revised nonroot prompt');
-  await expect(page.getByTestId('runtime-is-running')).toHaveText('false');
+  await expectRuntimeIdle('before nonroot edit');
   await page.getByTestId('proof-edit').click();
   await expect
     .poll(async () => {
@@ -893,7 +955,7 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
       text: 'Edited answer.',
       status: 'completed',
     });
-  await expect(page.getByTestId('runtime-is-running')).toHaveText('false');
+  await expectRuntimeIdle('nonroot edit settles');
   const editRequests = mutationRequests.filter(({ path }) =>
     path.endsWith('/edit'),
   );
@@ -926,7 +988,7 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
   await page
     .getByRole('textbox', { name: 'Proof edit prompt' })
     .fill('[runtime-proof:edit] revised root prompt');
-  await expect(page.getByTestId('runtime-is-running')).toHaveText('false');
+  await expectRuntimeIdle('before root edit');
   await page.getByTestId('proof-edit-root').click();
   await expect
     .poll(async () => {
@@ -972,7 +1034,7 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
       status: 'completed',
       count: 9,
     });
-  await expect(page.getByTestId('runtime-is-running')).toHaveText('false');
+  await expectRuntimeIdle('root edit settles');
   const rootEditRequest = mutationRequests
     .filter(({ path }) => path.endsWith('/edit'))
     .at(-1);
@@ -1007,7 +1069,7 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
   await page
     .getByRole('textbox', { name: 'Message' })
     .fill('[runtime-proof:reasoning]');
-  await expect(page.getByTestId('runtime-is-running')).toHaveText('false');
+  await expectRuntimeIdle('before regenerate');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect
     .poll(async () => {
@@ -1043,7 +1105,7 @@ test('the public assistant runtime sends through the Caddy API to the scripted r
       reasoningSummary: 'Synthetic reasoning summary.',
       reasoningDurationMs: 17,
     });
-  await expect(page.getByTestId('runtime-is-running')).toHaveText('false');
+  await expectRuntimeIdle('regenerate settles');
   const reasoningTreeResponse = await page.request.get(
     `${stack.apiUrl}/api/chats/${chatId}`,
   );
