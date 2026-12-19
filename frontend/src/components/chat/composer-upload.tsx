@@ -50,10 +50,7 @@ export interface ComposerUploadApi {
 }
 
 export type ComposerUploadEntryState =
-  | 'preparing'
-  | 'uploading'
-  | 'processing'
-  | 'failed';
+  'preparing' | 'uploading' | 'processing' | 'failed';
 
 export interface ComposerUploadEntry {
   readonly key: string;
@@ -137,13 +134,10 @@ export function useComposerUploads(
   const entriesRef = useRef(entries);
   const controlsRef = useRef(new Map<string, UploadControl>());
 
-  const writeEntries = useCallback(
-    (next: readonly ComposerUploadEntry[]) => {
-      entriesRef.current = next;
-      setEntries(next);
-    },
-    [],
-  );
+  const writeEntries = useCallback((next: readonly ComposerUploadEntry[]) => {
+    entriesRef.current = next;
+    setEntries(next);
+  }, []);
 
   const updateEntry = useCallback(
     (key: string, patch: Partial<ComposerUploadEntry>) => {
@@ -273,7 +267,9 @@ export function useComposerUploads(
       if (control) control.cancelled = true;
       writeEntries(entriesRef.current.filter((item) => item.key !== key));
       if (entry?.uploadSessionId && entry.state !== 'processing')
-        void api?.cancelUploadSession(entry.uploadSessionId).catch(() => undefined);
+        void api
+          ?.cancelUploadSession(entry.uploadSessionId)
+          .catch(() => undefined);
     },
     [api, writeEntries],
   );
@@ -300,7 +296,6 @@ export function useComposerUploads(
     hasPreparing: entries.some((entry) => entry.state === 'preparing'),
   };
 }
-
 
 export type ComposerUploadsState = ReturnType<typeof useComposerUploads>;
 

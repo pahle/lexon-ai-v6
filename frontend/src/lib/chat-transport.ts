@@ -63,8 +63,7 @@ export interface LexonChatTransportOptions {
   readonly effort?: 'high' | 'max';
   readonly getDocumentVersionIds?: () => readonly string[] | undefined;
   readonly getDocumentUploads?: () =>
-    | readonly ComposerDocumentUploadReference[]
-    | undefined;
+    readonly ComposerDocumentUploadReference[] | undefined;
   readonly onDocumentUploadsSent?: () => void;
   /** The workflow attached in the composer, if any; sent with the next message. */
   readonly getWorkflowId?: () => string | undefined;

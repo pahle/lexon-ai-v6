@@ -142,7 +142,12 @@ it('shows an immediate uploading chip with progress, then exposes a processing u
   let progress: ((fraction: number) => void) | undefined;
   let releaseUpload: (() => void) | undefined;
   const uploader = vi.fn(
-    (_url: string, _file: File, _sha256: string, onProgress?: (fraction: number) => void) => {
+    (
+      _url: string,
+      _file: File,
+      _sha256: string,
+      onProgress?: (fraction: number) => void,
+    ) => {
       progress = onProgress;
       return new Promise<void>((resolve) => {
         releaseUpload = () => resolve();
@@ -198,7 +203,9 @@ it('shows an immediate uploading chip with progress, then exposes a processing u
 
 it('refuses an unsupported file inline without creating an upload session', async () => {
   const api = apiSpy();
-  const view = await render(<Harness api={api} uploader={vi.fn(async () => undefined)} />);
+  const view = await render(
+    <Harness api={api} uploader={vi.fn(async () => undefined)} />,
+  );
   try {
     await chooseFile(
       view.container,

@@ -49,7 +49,6 @@ function wrapped(node: ReactNode) {
   );
 }
 
-
 it('offers upload from computer beside existing document picking', async () => {
   documentOptionsSpy.mockResolvedValue([]);
   const onUploadFiles = vi.fn();
@@ -72,9 +71,8 @@ it('offers upload from computer beside existing document picking', async () => {
       (button) => button.textContent?.includes('Upload from computer'),
     );
     expect(upload).toBeTruthy();
-    const input = view.container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    )!;
+    const input =
+      view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
     expect(input.getAttribute('accept')).toBe(
       '.pdf,.docx,.doc,.png,.jpg,.jpeg,.tif,.tiff',
     );

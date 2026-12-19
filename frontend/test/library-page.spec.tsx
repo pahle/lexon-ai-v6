@@ -147,7 +147,6 @@ const clickMenuItem = async (text: string) => {
 };
 
 describe('LibraryPage', () => {
-
   it('uploads a personal-library file through a session and refreshes the collection', async () => {
     const sessionId = '77777777-7777-4777-8777-777777777777';
     const fileId = '88888888-8888-4888-8888-888888888888';
@@ -157,29 +156,29 @@ describe('LibraryPage', () => {
       _kind,
       input,
     ) => ({
-        id: sessionId,
-        projectId: null,
-        folderId: null,
-        libraryScope: 'personal' as const,
-        libraryKind: 'files' as const,
-        libraryOwnerUserId: userId,
-        state: 'open' as const,
-        files: input.files.map((file) => ({
-          id: file.fileId,
-          name: file.name,
-          mediaType: file.mediaType,
-          sizeBytes: file.sizeBytes,
-          sha256: file.sha256,
-          state: 'pending' as const,
-          refusalReason: null,
-          targetDocumentId: null,
-          documentId: null,
-          documentVersionId: null,
-          uploadUrl: `http://objects.test/${file.fileId}`,
-        })),
-        expiresAt: '2026-12-08T11:00:00.000Z',
-        createdAt: now,
-        updatedAt: now,
+      id: sessionId,
+      projectId: null,
+      folderId: null,
+      libraryScope: 'personal' as const,
+      libraryKind: 'files' as const,
+      libraryOwnerUserId: userId,
+      state: 'open' as const,
+      files: input.files.map((file) => ({
+        id: file.fileId,
+        name: file.name,
+        mediaType: file.mediaType,
+        sizeBytes: file.sizeBytes,
+        sha256: file.sha256,
+        state: 'pending' as const,
+        refusalReason: null,
+        targetDocumentId: null,
+        documentId: null,
+        documentVersionId: null,
+        uploadUrl: `http://objects.test/${file.fileId}`,
+      })),
+      expiresAt: '2026-12-08T11:00:00.000Z',
+      createdAt: now,
+      updatedAt: now,
     });
     const createUploadSession = vi.fn(createUploadSessionImpl);
     const completeUploadFileImpl: LibraryApi['completeUploadFile'] = async (
@@ -188,16 +187,16 @@ describe('LibraryPage', () => {
       _session,
       id,
     ) => ({
-        id,
-        name: 'Perjanjian Sewa.pdf',
-        mediaType: 'application/pdf' as const,
-        sizeBytes: 1024,
-        sha256: 'ab'.repeat(32),
-        state: 'completed' as const,
-        refusalReason: null,
-        targetDocumentId: null,
-        documentId: docA,
-        documentVersionId: '44444444-4444-4444-8444-444444444447',
+      id,
+      name: 'Perjanjian Sewa.pdf',
+      mediaType: 'application/pdf' as const,
+      sizeBytes: 1024,
+      sha256: 'ab'.repeat(32),
+      state: 'completed' as const,
+      refusalReason: null,
+      targetDocumentId: null,
+      documentId: docA,
+      documentVersionId: '44444444-4444-4444-8444-444444444447',
     });
     const completeUploadFile = vi.fn(completeUploadFileImpl);
     const api = client({ treeLevel, createUploadSession, completeUploadFile });

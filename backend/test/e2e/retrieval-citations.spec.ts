@@ -585,7 +585,6 @@ test('zero-coverage retrieval shows the dedicated honesty warning and never abse
   await expect(assistant).not.toContainText('does not contain the clause');
 });
 
-
 test('composer uploads answer in a matter and land in personal Library root for standalone chats', async ({
   page,
   playwright,
@@ -700,7 +699,9 @@ test('composer uploads answer in a matter and land in personal Library root for 
         );
         const body = (await response.json()) as {
           folder: unknown;
-          documents: { items: Array<{ displayName: string; folderId: string | null }> };
+          documents: {
+            items: Array<{ displayName: string; folderId: string | null }>;
+          };
         };
         return body.documents.items.find(
           (item) => item.displayName === personalFileName,
