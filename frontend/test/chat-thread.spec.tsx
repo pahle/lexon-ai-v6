@@ -1947,7 +1947,7 @@ it('renders the thread Stop control as a round size-9 button and keeps the answe
   }
 });
 
-it('lays out the thread for reading: bare answers, a user bubble, a fade, and a centered scroll button', async () => {
+it('lays out the thread for reading: bare answers, a user bubble, no bottom fade overlay, and a centered scroll button', async () => {
   const tree = makeBranchTree(false);
   const originalFetch = globalThis.fetch;
   vi.stubGlobal(
@@ -1992,20 +1992,14 @@ it('lays out the thread for reading: bare answers, a user bubble, a fade, and a 
     expect(bubble.className).toContain('py-3');
     expect(bubble.className).toContain('leading-[1.6]');
 
-    const fade = view.container.querySelector<HTMLElement>(
-      '[data-slot="aui_thread-fade"]',
-    )!;
-    expect(fade.getAttribute('aria-hidden')).toBe('true');
-    expect(fade.className).toContain('pointer-events-none');
-    expect(fade.className).toContain('h-10');
-    expect(fade.parentElement).toBe(
-      view.container.querySelector('.aui-thread-viewport-footer'),
-    );
     expect(
-      fade.compareDocumentPosition(
-        view.container.querySelector('[data-slot="aui_composer-shell"]')!,
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      view.container.querySelector('[data-slot="aui_thread-fade"]'),
+    ).toBeNull();
+    expect(
+      view.container.querySelector(
+        '.aui-thread-viewport-footer .bg-linear-to-t',
+      ),
+    ).toBeNull();
 
     const scroll = view.container.querySelector<HTMLElement>(
       '.aui-thread-scroll-to-bottom',
