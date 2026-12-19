@@ -53,7 +53,9 @@ test('settings navigation uses actionable section links and marks the current se
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
-  const view = await render(<SettingsNavigation section="security" webResearchAvailable />);
+  const view = await render(
+    <SettingsNavigation section="security" webResearchAvailable />,
+  );
   const links = [...view.container.querySelectorAll('a')];
   expect(links.map((link) => link.textContent)).toEqual([
     'Profile',
@@ -75,7 +77,6 @@ test('settings navigation uses actionable section links and marks the current se
   await view.unmount();
   vi.unstubAllGlobals();
 });
-
 
 test('settings navigation hides Features when web research is unconfigured', async () => {
   vi.stubGlobal('matchMedia', () => ({

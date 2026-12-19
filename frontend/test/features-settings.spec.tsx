@@ -46,7 +46,8 @@ it('renders nothing when the deployment has no search provider', async () => {
 });
 
 it('uses skeleton and error states for loading and load failure', async () => {
-  let resolveLoad: ((state: { enabled: boolean; available: boolean }) => void) | undefined;
+  let resolveLoad:
+    ((state: { enabled: boolean; available: boolean }) => void) | undefined;
   const pending = new Promise<{ enabled: boolean; available: boolean }>(
     (resolve) => {
       resolveLoad = resolve;
@@ -56,7 +57,9 @@ it('uses skeleton and error states for loading and load failure', async () => {
     <FeaturesSettings client={client({ webResearch: vi.fn(() => pending) })} />,
   );
   try {
-    expect(loadingView.container.querySelector('.animate-pulse')).not.toBeNull();
+    expect(
+      loadingView.container.querySelector('.animate-pulse'),
+    ).not.toBeNull();
     expect(loadingView.container.textContent).not.toContain('Loading');
     resolveLoad!({ enabled: false, available: true });
   } finally {
@@ -74,9 +77,9 @@ it('uses skeleton and error states for loading and load failure', async () => {
   );
   try {
     await settle();
-    expect(failedView.container.querySelector('[role="alert"]')?.textContent).toBe(
-      'We could not load feature settings. Try again in a moment.',
-    );
+    expect(
+      failedView.container.querySelector('[role="alert"]')?.textContent,
+    ).toBe('We could not load feature settings. Try again in a moment.');
   } finally {
     await failedView.unmount();
   }

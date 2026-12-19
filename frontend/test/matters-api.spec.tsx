@@ -19,11 +19,12 @@ const summary = {
 } as const;
 
 it('matters api: create accepts the server project-summary response', async () => {
-  const fetchImpl = vi.fn(async () =>
-    new Response(JSON.stringify(summary), {
-      status: 201,
-      headers: { 'content-type': 'application/json' },
-    }),
+  const fetchImpl = vi.fn(
+    async () =>
+      new Response(JSON.stringify(summary), {
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+      }),
   ) as unknown as typeof fetch;
   const created = await createMattersClient({
     baseUrl: '/api',

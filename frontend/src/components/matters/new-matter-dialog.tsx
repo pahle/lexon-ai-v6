@@ -152,7 +152,9 @@ function NewMatterForm({
           value={name}
           maxLength={240}
           disabled={busy}
-          aria-invalid={empty || failure !== null || tooLong(name, 120) || undefined}
+          aria-invalid={
+            empty || failure !== null || tooLong(name, 120) || undefined
+          }
           onChange={(event) => {
             setName(event.currentTarget.value);
             setEmpty(false);

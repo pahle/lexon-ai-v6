@@ -207,11 +207,12 @@ test('the features section is accessible to every user — personal feature cont
   }));
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () =>
-      new Response(JSON.stringify({ enabled: false, available: true }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ enabled: false, available: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
     ),
   );
   locationState.search = '?settings=features';
@@ -233,7 +234,6 @@ test('the features section is accessible to every user — personal feature cont
   vi.unstubAllGlobals();
 });
 
-
 test('the features route and nav entry are unreachable when web research is unconfigured', async () => {
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -242,11 +242,12 @@ test('the features route and nav entry are unreachable when web research is unco
   }));
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () =>
-      new Response(JSON.stringify({ enabled: false, available: false }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ enabled: false, available: false }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
     ),
   );
   locationState.search = '?settings=features';
@@ -256,7 +257,9 @@ test('the features route and nav entry are unreachable when web research is unco
       'You do not have access to this section.',
     ),
   );
-  const nav = document.body.querySelector('nav[aria-label="Settings sections"]');
+  const nav = document.body.querySelector(
+    'nav[aria-label="Settings sections"]',
+  );
   expect(nav?.textContent).not.toContain('Features');
   expect(document.body.querySelector('[data-feature-settings]')).toBeNull();
   await view.unmount();
@@ -670,9 +673,9 @@ test('demotion cancels and removes a delayed invitation response while Settings 
     release = resolve;
   });
   const fetcher = vi.fn((input: RequestInfo | URL) => {
-      void input;
-      return delayed;
-    });
+    void input;
+    return delayed;
+  });
   vi.stubGlobal('fetch', fetcher);
   vi.stubGlobal('matchMedia', () => ({
     matches: false,

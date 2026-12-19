@@ -113,8 +113,9 @@ export function SettingsDialog(): React.ReactElement | null {
     () => createFeaturesClient({ baseUrl: '/api' }),
     [],
   );
-  const [webResearchState, setWebResearchState] =
-    useState<FeatureState | null>(null);
+  const [webResearchState, setWebResearchState] = useState<FeatureState | null>(
+    null,
+  );
   const settingsOpen = section !== null;
   useEffect(() => {
     if (!settingsOpen || !canShowSection) {

@@ -196,8 +196,8 @@ it('Matters: create uses one stable client-generated id across a retry', async (
     const submitCreate = async () => {
       await act(async () => {
         (
-          [...dialog.querySelectorAll('button')].find(
-            (candidate) => candidate.textContent?.includes('Create matter'),
+          [...dialog.querySelectorAll('button')].find((candidate) =>
+            candidate.textContent?.includes('Create matter'),
           ) as HTMLButtonElement
         ).click();
       });
@@ -215,7 +215,6 @@ it('Matters: create uses one stable client-generated id across a retry', async (
     await view.unmount();
   }
 });
-
 
 it('Matters: create refreshes the list on failure and uses a new id after edited input', async () => {
   const list = vi.fn(async () => page([]));
@@ -246,8 +245,8 @@ it('Matters: create refreshes the list on failure and uses a new id after edited
     const submitCreate = async () => {
       await act(async () => {
         (
-          [...dialog.querySelectorAll('button')].find(
-            (candidate) => candidate.textContent?.includes('Create matter'),
+          [...dialog.querySelectorAll('button')].find((candidate) =>
+            candidate.textContent?.includes('Create matter'),
           ) as HTMLButtonElement
         ).click();
       });

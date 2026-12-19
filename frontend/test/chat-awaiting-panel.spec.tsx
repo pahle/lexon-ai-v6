@@ -705,9 +705,7 @@ it('keeps free-text and checkbox drafts independent when paging between question
     await settle();
     await act(async () => {
       (
-        dock.querySelector(
-          'button[aria-label="Next question"]',
-        ) as HTMLElement
+        dock.querySelector('button[aria-label="Next question"]') as HTMLElement
       ).click();
     });
     await settle();
@@ -737,9 +735,7 @@ it('keeps free-text and checkbox drafts independent when paging between question
     expect(freeTextInput()?.value).toBe('First draft');
     await act(async () => {
       (
-        dock.querySelector(
-          'button[aria-label="Next question"]',
-        ) as HTMLElement
+        dock.querySelector('button[aria-label="Next question"]') as HTMLElement
       ).click();
     });
     await settle();
@@ -751,7 +747,6 @@ it('keeps free-text and checkbox drafts independent when paging between question
     await view.unmount();
   }
 });
-
 
 it('clears an unsubmitted free-text draft when an option answer is recorded', async () => {
   const op = questionOp({
@@ -1053,15 +1048,14 @@ it('gives option and free-text rows pointer, hover, active, and focus-visible st
     const dock = view.container.querySelector(
       '[data-slot="operation-dock"]',
     ) as HTMLElement;
-    const interactiveRows = () =>
-      [
-        ...dock.querySelectorAll<HTMLElement>(
-          '[role="radio"], [role="checkbox"]',
-        ),
-        ...[...dock.querySelectorAll<HTMLElement>('button')].filter(
-          (button) => button.textContent === 'Write another answer',
-        ),
-      ];
+    const interactiveRows = () => [
+      ...dock.querySelectorAll<HTMLElement>(
+        '[role="radio"], [role="checkbox"]',
+      ),
+      ...[...dock.querySelectorAll<HTMLElement>('button')].filter(
+        (button) => button.textContent === 'Write another answer',
+      ),
+    ];
     const expectRowStates = () => {
       expect(interactiveRows().length).toBeGreaterThan(0);
       for (const row of interactiveRows()) {
