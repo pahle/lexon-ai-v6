@@ -139,11 +139,13 @@ export interface UnexpectedFailureReport {
   readonly operation: string;
 }
 
-let unexpectedReporter: BrowserSentryClient = createBrowserSentryClient(
-  process.env.NEXT_PUBLIC_SENTRY_DSN
-    ? { dsn: process.env.NEXT_PUBLIC_SENTRY_DSN }
-    : {},
-);
+const defaultUnexpectedReporter: BrowserSentryClient =
+  createBrowserSentryClient(
+    process.env.NEXT_PUBLIC_SENTRY_DSN
+      ? { dsn: process.env.NEXT_PUBLIC_SENTRY_DSN }
+      : {},
+  );
+let unexpectedReporter = defaultUnexpectedReporter;
 const unexpectedFingerprints = new Set<string>();
 
 export function configureUnexpectedErrorReporter(
@@ -154,6 +156,7 @@ export function configureUnexpectedErrorReporter(
 
 export function resetUnexpectedErrorReporting(): void {
   unexpectedFingerprints.clear();
+  unexpectedReporter = defaultUnexpectedReporter;
 }
 
 export function reportUnexpectedFailure(input: UnexpectedFailureReport): void {

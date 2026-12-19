@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { presentError } from '../../src/lib/errors/present-error';
 import {
   configureUnexpectedErrorReporter,
+  createBrowserSentryClient,
   resetUnexpectedErrorReporting,
 } from '../../src/lib/sentry-client';
 import { supportDestination } from '../../src/lib/support-config';
@@ -52,6 +53,7 @@ describe('support escalation', () => {
       operation: 'save',
       attempt: 1,
     });
+    expect(presented.reference).toBe('3F9A2C1B');
     expect(presented.support).toMatchObject({
       label: 'Contact support',
       reference: '3F9A2C1B',
@@ -147,5 +149,52 @@ describe('unexpected error reporting', () => {
     expect(sent[0]?.context).toMatchObject({
       fingerprint: ['INTERNAL_ERROR', 'documents', 'save'],
     });
+  });
+
+  it('sends the fingerprint and scrubbed correlation payload through the real tunnel client', async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(new Response('{}', { status: 202 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    configureUnexpectedErrorReporter(
+      createBrowserSentryClient({
+        dsn: 'https://abcdef0123456789abcdef0123456789@sentry.example.test/42',
+      }),
+    );
+    presentError({
+      error: Object.assign(new Error('private upstream detail'), unexpected),
+      context: 'action',
+      area: 'documents',
+      operation: 'save',
+    });
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    const init = fetchSpy.mock.calls[0]?.[1] as RequestInit;
+    const body = String(init.body);
+    expect(init.credentials).toBe('omit');
+    expect(body).toContain('client_unexpected_failure');
+    expect(body).toContain('INTERNAL_ERROR');
+    expect(body).toContain('documents');
+    expect(body).toContain('save');
+    expect(body).toContain(requestId);
+    expect(body).toContain('fingerprint');
+    expect(body).not.toContain('private upstream detail');
+  });
+
+  it('reset restores the default reporter as well as clearing dedupe state', () => {
+    const sent: unknown[] = [];
+    configureUnexpectedErrorReporter({
+      enabled: true,
+      captureError(error) {
+        sent.push(error);
+      },
+    });
+    resetUnexpectedErrorReporting();
+    presentError({
+      error: unexpected,
+      context: 'action',
+      area: 'documents',
+      operation: 'save',
+    });
+    expect(sent).toEqual([]);
   });
 });

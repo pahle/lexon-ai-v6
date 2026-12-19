@@ -126,6 +126,24 @@ describe('transport failure normalization', () => {
     },
   );
 
+  it('short-circuits before fetch when the browser reports itself offline', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response('{}', { status: 200 }),
+    );
+    const failure = await requestJson(
+      '/api/items',
+      { fetch },
+      () => new Error('unavailable'),
+    ).catch((error: unknown) => error);
+    expect(failure).toMatchObject({
+      code: 'NETWORK_OFFLINE',
+      status: null,
+      transport: true,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('parseJsonResponse marks an unparsable body with the real status and correlation header', async () => {
     const invalid = () =>
       Object.assign(new Error('invalid'), {

@@ -63,6 +63,8 @@ export async function requestJson(
   unavailable: () => Error,
 ): Promise<Response> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false)
+    throw transportFailure(unavailable());
   try {
     return await (options.fetch ?? globalThis.fetch)(url, {
       method: options.method ?? 'GET',

@@ -59,6 +59,7 @@ export interface PresentedError {
   readonly body: string;
   readonly action: PresentedAction | null;
   readonly surface: 'state' | 'inline' | 'route';
+  readonly reference?: string | undefined;
   readonly support?: PresentedSupport | undefined;
 }
 /** Central feedback rule (LEX-DS-001 §5.1, spec A8). */
@@ -294,13 +295,15 @@ export function presentError(input: PresentErrorInput): PresentedError {
       area: input.area,
       operation: input.operation ?? input.context,
     });
+  const support = supportFor(input, failure, category);
   return {
     category,
     code: failure.code,
     title: titles[category],
     body: bodyFor(input, category, failure),
     action: presentedAction(actionKind),
-    support: supportFor(input, failure, category),
+    reference: support?.reference,
+    support,
     surface:
       input.context === 'route'
         ? 'route'
