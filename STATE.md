@@ -57,6 +57,11 @@ Governance → V7 Playbooks → V8 Indonesian legal sources. Brief generator run
 the side-by-side gate and merges; owner approves visual baselines once per
 slice. Horizontal sweeps S1–S4 finish, merge once, then retire.
 
+C1 integration branch `c1-documents-in-chat`: Tracks B, A, D merged (`26c220b3`),
+typecheck green; Track C still running. Sweeps S1/S2/S3 done (branches
+`sweep-1..3`), S4 resumed. Brief drafts running for C2 (chat parity), F
+(foundation), V2 (matters/docs/library), V3 (tabular) → scratchpad `briefs/`.
+
 ## Next actions
 
 0. **C1 brief written:** draft PR #364 (`brief-c1-documents-in-chat`):

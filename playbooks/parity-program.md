@@ -58,6 +58,17 @@ Decisions taken by the brief generator under the delegation:
 7. Two slices may run at the same time when their files do not overlap
    (e.g. V1 with F, V3 with V2 tail).
 
+## Machine limits (owner: OrbStack is the bottleneck)
+
+- At most about 8 Devin agents at once, and at most **2 heavy test runs**
+  (anything that starts containers). Every implementer prompt must point to
+  `/private/tmp/lexon-heavy/RULES.md` and wrap heavy runs in
+  `/private/tmp/lexon-heavy/run.sh`.
+- The janitor (`/private/tmp/lexon-heavy/janitor.sh`, every 30 minutes)
+  removes exited testcontainers and e2e containers, dangling images, and build
+  cache older than 24 h. It never touches other projects (prospera, lev).
+- Remove each slice's worktrees after its merge.
+
 ## Definition of done for the program
 
 Every matrix row is OK, BETTER, or a documented, owner-visible N/A. The
