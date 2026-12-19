@@ -1990,6 +1990,13 @@ test('a scoped delegated child searches only its validated document set end to e
             [tenant.orgId, versionId, chunkIndex, neighborText],
           );
         }
+        // The controlled retrieval boundary searches only the document's
+        // current version; without this back-pointer the fixture seeds an
+        // unreachable version and the scoped search legitimately finds nothing.
+        await client.query(
+          'UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2',
+          [tenant.orgId, documentId, versionId],
+        );
       }
       return { documentId, versionId };
     };
@@ -2149,8 +2156,8 @@ test('a scoped delegated child searches only its validated document set end to e
         status: string;
         result: {
           status?: string;
-          matches?: { documentId: string }[];
-          coverage?: { total?: number };
+          matches?: { citation: { documentId: string } }[];
+          coverage?: { totalDocuments?: number };
         } | null;
       }>(
         `SELECT status,result FROM app.ai_operations
@@ -2162,10 +2169,10 @@ test('a scoped delegated child searches only its validated document set end to e
     expect(searchOperation).toMatchObject({ status: 'succeeded' });
     expect(searchOperation?.result?.status).toBe('ok');
     expect(searchOperation?.result?.matches).toHaveLength(1);
-    expect(searchOperation?.result?.matches?.[0]?.documentId).toBe(
+    expect(searchOperation?.result?.matches?.[0]?.citation.documentId).toBe(
       scoped.documentId,
     );
-    expect(searchOperation?.result?.coverage?.total).toBe(1);
+    expect(searchOperation?.result?.coverage?.totalDocuments).toBe(1);
     const progress = streamEvents.filter(
       (event) =>
         event.type === 'data-subagent' &&
