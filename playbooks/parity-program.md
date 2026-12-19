@@ -109,6 +109,15 @@ Decisions taken by the brief generator under the delegation:
   cache older than 24 h. It never touches other projects (prospera, lev).
 - Remove each slice's worktrees after its merge.
 
+## Free-model rate limit (found 2026-12-19)
+
+`swe-2-1-max` has a per-account rate limit. Running about 8 or more agents at once makes them fail with "Reached free model rate limit", which resets within minutes. Launch every agent through `/private/tmp/lexon-heavy/devin-run.sh <worktree> <out-prefix> <model> <prompt-file>`, setting `RESUME=1` to continue a session. The script:
+- caps concurrent SWE sessions at 4 (`SWE_SLOTS`);
+- waits for the reset and resumes the same session automatically;
+- writes `<out-prefix>.done` at the end.
+
+Fusion sessions bypass the SWE gate.
+
 ## Definition of done for the program
 
 Every matrix row is OK, BETTER, or a documented, owner-visible N/A. The

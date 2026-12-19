@@ -69,6 +69,14 @@ also blocked by branch protection. Hotfix agent running in
 it: #365 (PRODUCT/DESIGN.md), #366 (F, C2, V2, V3 briefs + roadmap). Sweep
 batch `sweep-batch-1` (S1–S4 merged) is being fixed for 11 unit failures.
 
+Status 2026-12-19 14:10 WIB:
+- C1 integration complete (A–D merged). A Fusion review **blocked** it with 26 findings (`reviews/C1-fusion-review-1.md`); a fix agent is running.
+- H1 (owner bugs OB-001..008) is PR #369; the Fusion review said "merge after fixes" and those fixes are running.
+- PR #368 (e2e race fix) is in CI. Docs PRs #365/#366 (now F, C2, C2.1, V2–V6 briefs) and sweep PR #367 wait for main to go green.
+- F lead is done: 5 tracks running (migrations 0217/0218).
+- C2 lead is done (Track 0 `060f0b84`, migrations 0212–0216); its tracks start after C1 passes re-review.
+- Bug-bash: bb1 found 51 bugs, bb3 found 40; bb2 was resumed. Fusion triage of all of them goes into the ledger next.
+
 ## Next actions
 
 0. **C1 brief written:** draft PR #364 (`brief-c1-documents-in-chat`):
