@@ -80,6 +80,13 @@ Decisions taken by the brief generator under the delegation:
 7. Two slices may run at the same time when their files do not overlap
    (e.g. V1 with F, V3 with V2 tail).
 
+## Live-model pre-merge gate (lesson from C1, 2026-12-19)
+
+C1 passed every unit and integration test twice and still broke on real contracts (results over 16 KB failed the turn; scripted evals proved nothing). Before any AI-facing slice merges:
+1. The brief generator runs the slice branch with the real model on a local stack and executes the golden-path scripts in the browser with realistic documents (20+ pages, Indonesian and English).
+2. At least one eval runs through the real run engine (live or recorded), never through a scripted assistant.
+3. Integration tests go through the real executor and persistence path, not `tool.execute` directly.
+
 ## Model roles (owner, 2026-12-19)
 
 - **Thinking roles use Devin Fusion** (`fusion-claude-opus-5-5-high-sidekick-swe-2-1-medium`): slice leads (spec, plan, track split, contracts), second-opinion reviews of track output, root-cause investigation of hard bugs, and brief critique.
