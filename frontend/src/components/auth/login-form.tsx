@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -43,8 +43,6 @@ export function LoginForm({
   visualClientReady?: boolean | undefined;
 }) {
   useVisualAuthFormReady(visualClientReady);
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
   const [failure, setFailure] = useState('');
   const [verificationEmail, setVerificationEmail] = useState<string | null>(
     null,
@@ -117,7 +115,7 @@ export function LoginForm({
           placeholder="you@firm.co.id"
           registration={form.register('email')}
           error={form.formState.errors.email}
-          disabled={!hydrated || submission.pending}
+          disabled={submission.pending}
         />
         <FormInput
           label="Password"
@@ -134,14 +132,13 @@ export function LoginForm({
           placeholder="••••••••"
           registration={form.register('password')}
           error={form.formState.errors.password}
-          disabled={!hydrated || submission.pending}
+          disabled={submission.pending}
         />
         <Field>
           <PendingButton
             type="submit"
             pending={submission.pending}
             pendingLabel="Signing in…"
-            disabled={!hydrated}
             size="lg"
             className={authButtonClass}
           >

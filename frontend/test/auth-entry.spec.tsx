@@ -25,22 +25,24 @@ afterEach(() => {
 });
 import { LoginForm } from '../src/components/auth/login-form';
 import { SignupForm } from '../src/components/auth/signup-form';
-test('login credentials and submit start disabled in server-rendered HTML', () => {
+test('login credentials and submit are interactive in server-rendered HTML', () => {
   const markup = renderToString(<LoginForm />);
   const credentialInputs = [...markup.matchAll(/<input\b[^>]*>/g)]
     .map((match) => match[0])
     .filter((input) => /type="email"|type="password"/.test(input));
   expect(credentialInputs).toHaveLength(2);
-  for (const input of credentialInputs) expect(input).toContain('disabled=""');
+  for (const input of credentialInputs)
+    expect(input).not.toContain('disabled=""');
   const showPassword = markup.match(
     /<button\b[^>]*aria-label="Show password"[^>]*>/,
   )?.[0];
   const submit = markup.match(/<button\b[^>]*type="submit"[^>]*>/)?.[0];
-  expect(showPassword).toContain('disabled=""');
-  expect(submit).toContain('disabled=""');
+  expect(showPassword).not.toContain('disabled=""');
+  expect(submit).not.toContain('disabled=""');
+  expect(submit).not.toContain('disabled:opacity-100');
 });
 
-test('login credentials and submit enable after the client mounts', async () => {
+test('login credentials and submit remain enabled after the client mounts', async () => {
   const view = await render(<LoginForm />);
   expect(
     view.container.querySelector<HTMLInputElement>('input[type="email"]')!

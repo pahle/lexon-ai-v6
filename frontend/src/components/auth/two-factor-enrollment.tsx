@@ -16,6 +16,7 @@ import { PendingButton } from '../forms/pending-button';
 import { useSubmissionLock } from '../forms/use-submission-lock';
 import { AuthenticationCodeForm } from './authentication-code-form';
 import { RecoveryCodes } from './recovery-codes';
+import { QrCode } from './qr-code';
 export function TwoFactorEnrollment({
   onComplete,
   presentation = 'card',
@@ -60,21 +61,43 @@ export function TwoFactorEnrollment({
         showBrandFooter={showBrandFooter}
         title="Connect your authenticator"
         headingLevel={headingLevel}
-        description="Add this account manually in your authenticator app, then enter its six-digit code."
+        description="Scan this code with your authenticator app, then enter its six-digit verification code."
       >
-        <dl>
-          <dt>Issuer</dt>
-          <dd>{uri.searchParams.get('issuer') ?? 'Lexon'}</dd>
-          <dt>Account</dt>
-          <dd>{decodeURIComponent(uri.pathname.slice(1))}</dd>
-          <dt>Setup key</dt>
-          <dd>
-            <code>{uri.searchParams.get('secret')}</code>
-          </dd>
-        </dl>
-        <details>
-          <summary>Authenticator setup URI</summary>
-          <code data-testid="authenticator-uri">{setup.totpURI}</code>
+        <div className="flex flex-col items-center gap-3">
+          <QrCode
+            value={setup.totpURI}
+            label="QR code for authenticator setup"
+          />
+          <p className="text-center text-sm text-muted-foreground">
+            {uri.searchParams.get('issuer') ?? 'Lexon'} ·{' '}
+            {decodeURIComponent(
+              uri.pathname.slice(1).split(':', 2).at(-1) ??
+                uri.pathname.slice(1),
+            )}
+          </p>
+        </div>
+        <details className="rounded-lg border border-border px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium">
+            Cannot scan? Enter the setup key manually
+          </summary>
+          <dl className="mt-3 grid gap-2 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Issuer</dt>
+              <dd>{uri.searchParams.get('issuer') ?? 'Lexon'}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Account</dt>
+              <dd>{decodeURIComponent(uri.pathname.slice(1))}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Setup key</dt>
+              <dd>
+                <code className="mt-1 block rounded-md bg-muted px-2 py-1 font-mono text-[13px] break-all">
+                  {uri.searchParams.get('secret')}
+                </code>
+              </dd>
+            </div>
+          </dl>
         </details>
         <AuthenticationCodeForm
           onSubmit={async (input) => {
