@@ -77,7 +77,7 @@ test('query failures show safe copy and never render or log exception details', 
 
   expect(host.textContent).not.toContain(secret);
   expect(host.textContent).toContain(
-    'Unable to complete this action. Refresh and check your access.',
+    'You do not have access to organizations. Ask the owner or an admin for access.',
   );
   expect(logger).not.toHaveBeenCalledWith(expect.stringContaining(secret));
   logger.mockRestore();
