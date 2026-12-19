@@ -250,6 +250,8 @@ function bodyFor(
       return `We could not load ${subject} because your session expired. Sign in again to continue.`;
     if (category === 'not_found')
       return `${subject} could not be found. It may have been moved or removed.`;
+    if (category === 'unexpected')
+      return `We could not load ${subject}. Try again.`;
     return `We could not load ${subject}. ${base}`;
   }
   return base;

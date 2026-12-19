@@ -34,7 +34,7 @@ test.each([
   async (_case, value, respond) => {
     vi.stubGlobal('fetch', vi.fn<typeof globalThis.fetch>(respond));
     await expect(setupCommand('complete', value)).rejects.toThrow(
-      new Error('Setup unavailable'),
+      'Setup unavailable',
     );
   },
 );

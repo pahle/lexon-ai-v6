@@ -496,7 +496,7 @@ test('a denied list shows the access failure and no provision form', async () =>
   expect(document.querySelector('form')).toBeNull();
   await settleUntil(() =>
     v.container.textContent!.includes(
-      'Unable to complete this action. Refresh and check your access.',
+      'You do not have access to organizations. Ask the owner or an admin for access.',
     ),
   );
   expect(document.querySelector('form')).toBeNull();

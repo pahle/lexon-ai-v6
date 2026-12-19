@@ -90,5 +90,5 @@ it('a non-OK non-304 status still throws the normal client error', async () => {
   const client = createChatClient({ baseUrl: '/api' });
   await expect(
     client.get(chatId, { ifNoneMatch: 'W/"v1.any"' }),
-  ).rejects.toMatchObject({ code: 'AI_INTERNAL' });
+  ).rejects.toMatchObject({ code: 'MALFORMED_RESPONSE' });
 });
