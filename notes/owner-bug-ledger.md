@@ -15,6 +15,7 @@ Status: open → fixing → verified (by the brief generator in the browser).
 | OB-007 | 2026-12-19 | Switching workspace shows a plain "Verifying…" text loader (violates the no-plain-loading rule) | Workspace switch / session verification | Hotfix H1 | fixing |
 | OB-008 | 2026-12-19 | New matter: the dialog says "The matter could not be created. Try again." but the matter was created. This likely explains the duplicate "Sample Matter" entries | Matter create mutation / error mapping | Hotfix H1 | fixing |
 | OB-009 | 2026-12-19 | Generated artifacts: expected an inline document card with download, and opening it in an editor panel beside the chat | Chat artifacts | **C2** #1–4, #16 | planned |
+| OB-010 | 2026-12-19 | Artifacts should work like Claude artifacts for legal scope: generated Word/Excel/PDF and legal views open in a side panel, versioned, iterable by chat | No artifact concept exists (chat can only edit existing DOCX) | **C2** #0 artifact model + **C2.1** legal views | planned |
 
 ## Why the audits missed some of these
 
