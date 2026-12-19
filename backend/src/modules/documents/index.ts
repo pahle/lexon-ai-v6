@@ -75,6 +75,8 @@ export {
 export { validateDocx } from './pipeline/validate-stage.js';
 export { resolveComposerDocumentUploads } from './composer-uploads.js';
 export {
+  composerUploadReadinessNote,
   readComposerUploadRow,
   waitForComposerUploads,
+  type ComposerUploadWaitResult,
 } from './composer-upload-readiness.js';

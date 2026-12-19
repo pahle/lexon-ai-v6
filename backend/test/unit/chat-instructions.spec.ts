@@ -15,6 +15,16 @@ import {
 // so per-variant coherence is automatic.
 
 describe('composeChatInstructionsText', () => {
+  it('requires timed-out or failed composer uploads to be named honestly', () => {
+    const text = composeChatInstructionsText({
+      webResearch: false,
+      subagents: false,
+    });
+    expect(text).toContain(
+      'If composer upload readiness context reports that an upload timed out or failed, name that file and say it could not be read',
+    );
+  });
+
   it('composes the full-capability variant byte-identical to the canonical v9 text', () => {
     expect(
       composeChatInstructionsText({

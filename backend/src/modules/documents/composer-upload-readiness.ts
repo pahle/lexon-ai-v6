@@ -131,6 +131,27 @@ export async function waitForComposerUploads(
   }
 }
 
+/** Model-facing readiness fact. It contains only display names and coarse
+ * outcomes — never object keys, paths, prompts, or document text. */
+export function composerUploadReadinessNote(
+  result: ComposerUploadWaitResult,
+): string | null {
+  if (result.documents.length === 0) return null;
+  const seconds = Math.max(1, Math.round(result.elapsedMs / 1_000));
+  const lines = result.documents.map((document) => {
+    if (document.outcome === 'ready')
+      return `- ${document.displayName}: ready for search and reading in this run`;
+    if (document.outcome === 'timed_out')
+      return `- ${document.displayName}: still processing after ${seconds} seconds; unavailable in this run`;
+    return `- ${document.displayName}: upload failed or was refused; unavailable in this run`;
+  });
+  return [
+    'Server-generated composer upload readiness:',
+    ...lines,
+    'Do not claim to have read unavailable files. If any file is unavailable, name it and explain that it could not be read in this answer.',
+  ].join('\n');
+}
+
 /** Tenant-scoped database probe used by the production worker. At most eight
  * composer references make the simple row-by-row read cheaper than a batch
  * abstraction, while RLS collapses cross-tenant or deleted rows to missing. */

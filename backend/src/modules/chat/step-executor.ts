@@ -83,8 +83,10 @@ import {
 } from './tool-executor.js';
 import { DeadlineCalculatorRefusalError } from './deadline-calculator.js';
 import {
+  composerUploadReadinessNote,
   readComposerUploadRow,
   waitForComposerUploads,
+  type ComposerUploadWaitResult,
 } from '../documents/index.js';
 import { ToolExecutionRefusalError } from './tool-execution-refusal.js';
 import { createCitationMarkerParser } from './citation-marker-parser.js';
@@ -1219,11 +1221,14 @@ export class StepExecutor {
         return { kind: 'done' };
       }
       const maxAttempts = profile.maxAttemptsPerStep ?? 2;
-      const pinnedDocumentVersionIds = documentVersionInputs(run.resolvedConfig);
+      const pinnedDocumentVersionIds = documentVersionInputs(
+        run.resolvedConfig,
+      );
       const composerUploads = composerDocumentUploadInputs(run.resolvedConfig);
       let uploadDocumentVersionIds: readonly string[] = Object.freeze([]);
+      let composerUploadReadiness: ComposerUploadWaitResult | null = null;
       if (claim.sequence === 1 && composerUploads.length > 0) {
-        const readiness = await this.options.database.withTenant(
+        composerUploadReadiness = await this.options.database.withTenant(
           { orgId: claim.orgId, userId: claim.userId },
           (tx) =>
             waitForComposerUploads(composerUploads, {
@@ -1233,7 +1238,7 @@ export class StepExecutor {
         );
         heartbeat.throwIfAborted();
         uploadDocumentVersionIds = Object.freeze(
-          readiness.documents.flatMap((document) =>
+          composerUploadReadiness.documents.flatMap((document) =>
             document.outcome === 'ready' && document.documentVersionId
               ? [document.documentVersionId]
               : [],
@@ -1276,6 +1281,14 @@ export class StepExecutor {
           validateContextPieces(found, budget);
           pieces.push(...found);
         }
+        const uploadReadinessNote = composerUploadReadiness
+          ? composerUploadReadinessNote(composerUploadReadiness)
+          : null;
+        if (uploadReadinessNote)
+          pieces.push({
+            label: 'composer upload readiness',
+            text: uploadReadinessNote,
+          });
         return pieces;
       });
       const committedHistory = await this.options.database.withTenant(

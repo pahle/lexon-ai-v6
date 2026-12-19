@@ -23,7 +23,9 @@ function clock() {
   };
 }
 
-function row(patch: Partial<ComposerUploadReadinessRow>): ComposerUploadReadinessRow {
+function row(
+  patch: Partial<ComposerUploadReadinessRow>,
+): ComposerUploadReadinessRow {
   return {
     fileState: 'uploaded',
     refusalReason: null,
@@ -129,9 +131,44 @@ describe('waitForComposerUploads', () => {
       },
     );
     expect(result.elapsedMs).toBe(0);
-    expect(result.documents.map((document) => [document.displayName, document.outcome])).toEqual([
+    expect(
+      result.documents.map((document) => [
+        document.displayName,
+        document.outcome,
+      ]),
+    ).toEqual([
       ['contract.pdf', 'failed'],
       ['blocked.pdf', 'failed'],
     ]);
+  });
+
+  test('renders a server-side availability note naming timed-out and failed uploads', async () => {
+    const time = clock();
+    const result = await waitForComposerUploads(
+      [
+        reference,
+        {
+          ...reference,
+          fileId: '55555555-5555-4555-8555-555555555555',
+          displayName: 'blocked.pdf',
+        },
+      ],
+      {
+        read: async (_session, fileId) =>
+          fileId === reference.fileId
+            ? row({ fileState: 'completed', versionStatus: 'extracting' })
+            : row({ fileState: 'refused', refusalReason: 'malware_detected' }),
+        now: time.now,
+        sleep: time.sleep,
+        waitMs: 5_000,
+        pollMs: 1_000,
+      },
+    );
+    const { composerUploadReadinessNote } =
+      await import('../../src/modules/documents/composer-upload-readiness.js');
+    const note = composerUploadReadinessNote(result);
+    expect(note).toContain('contract.pdf: still processing after 5 seconds');
+    expect(note).toContain('blocked.pdf: upload failed or was refused');
+    expect(note).toContain('Do not claim to have read unavailable files');
   });
 });
