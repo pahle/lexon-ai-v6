@@ -4,7 +4,7 @@
 | Field | Detail |
 |---|---|
 | **Document** | LEX-ARC-001 |
-| **Version** | 1.10 |
+| **Version** | 1.11 |
 | **Status** | **PROPOSED — for architecture approval** |
 | **Date** | 31 October 2026 |
 | **Supersedes** | v1.6 (31 October 2026) |
@@ -415,17 +415,21 @@ Database metadata and object storage operations can complete at different times.
    - a denormalized `org_id` for tenant filtering and RLS.
 
    Indexes: GIN on `tsvector`, GIN `pg_trgm` on chunk text, and B-tree on `(org_id, document_version_id)`.
-3. **Keyword retrieval.** Queries run as keyword search (FTS) and, for citation patterns or article numbers, trigram matching. Results are merged with *Reciprocal Rank Fusion* in SQL. Chunk retrieval executes through the controlled security-definer boundary described in §3.2; its SQL implements the canonical authorization predicate and the project/document filters the user selected inside the same query as the index search, not afterward.
+3. **Keyword retrieval.** Queries run as keyword search (FTS) with any-term matching: chunks containing any meaningful query term qualify, and chunks matching more terms or the exact phrase rank first (a natural-language question must not require every word to appear). For citation patterns or article numbers, queries also use trigram matching. Results are merged with *Reciprocal Rank Fusion* in SQL. Chunk retrieval executes through the controlled security-definer boundary described in §3.2; its SQL implements the canonical authorization predicate and the project/document filters the user selected inside the same query as the index search, not afterward.
 4. **Reranking (optional).** Model-based reordering; enabled only if evaluation shows benefit worth the cost and latency.
-5. **Context assembly.** Two paths, chosen per request based on the token budget:
-   - **full context** for a single document that fits within the model's token budget (common for contracts);
-   - **retrieval** for many documents or very long documents.
+5. **Context assembly.** The model works with documents through read tools, in addition to retrieval:
+   - **list** the documents in scope (matter documents and documents attached to the conversation) with readiness;
+   - **full read** of one or several current ready document versions; a document larger than the remaining token budget is returned in ordered page ranges with an explicit continuation marker, never silently dropped;
+   - **find in document**: literal, case-insensitive phrase lookup returning matches with citation anchors;
+   - **retrieval** (step 3) across many or very long documents. Every search result reports coverage (documents searched, and those still processing, failed, or OCR-incomplete) so "not found" is never presented as proof of absence.
+
+   All read tools default to current versions and run through the same authorization boundary as retrieval.
 6. **Generation with structured citations.** The model is asked to output citations as structured data (chunk id + short quote).
 7. **Citation verification.** The server checks that each quote actually appears (after normalization) in the referenced chunk. Citations that fail verification are marked "unverified" in the UI and logged for evaluation. Clicking a citation opens the source at the relevant page/paragraph (PDF.js or the DOCX editor).
 
-**Semantic (vector) search is not used in the MVP.** MVP scale (dozens of documents per project) is served by the full-context path for single documents and FTS + trigram for many documents. There are no embeddings, vector columns, or `pgvector` extension.
+**Semantic (vector) search is not used in the MVP.** MVP scale (dozens of documents per project) is served by model read tools (full read, find) and FTS + trigram for many documents. There are no embeddings, vector columns, or `pgvector` extension.
 
-- **Accepted consequence:** questions paraphrased far from the document's keywords depend more on full context and FTS quality.
+- **Accepted consequence:** questions paraphrased far from the document's keywords depend on the model reading the documents (full read) and on any-term FTS quality.
 - **When vector search would be added:** only through an explicit stack change (extension, separate vector table, embedding job), and only if evaluation (§7.2) shows FTS Recall@K below the agreed threshold, or the per-organization corpus grows beyond what FTS can serve.
 - **The path stays open:** chunks, citation anchors, and authorization filters do not depend on vectors.
 
@@ -790,3 +794,4 @@ Architecture changes that affect technology choices, data ownership, or runtime 
 | 1.8 | **Changed (product owner, F6 brief, 2026-11-25):** §3.2 ethical wall: project access is explicit membership only in the MVP (the per-organization setting is deferred); the per-project deny list is set and lifted only by organization owners and admins and cannot be lifted by the project owner |
 | 1.9 | **Changed (product owner and brief generator, F7.1 brief, 2026-12-06):**<br>• §4.2 OCR and the DOCX preview rendition run as enrichment after `indexed` on the `doc-ocr` and `doc-convert` queues, so documents are usable while they run; `converting` covers images and legacy Word (DOC)<br>• §4.2 OCR v1 languages are English and Indonesian (`OCR_LANGS=eng+ind`)<br>• §10 S3: the OCR criterion covers Indonesian scans |
 | 1.10 | **Added (product owner and brief generator, F7.2 brief, 2026-12-08):** §3.1 Documents domain now covers folders and the document Library; §3.2 library authorization — personal libraries are private to their owner, a shared firm library is readable by all organization members and managed by owners/admins, and copying a library document into a project re-checks current source access and the target's deny state |
+| 1.11 | **Changed (product owner and brief generator, C1 brief, 2026-12-19):** §4.3 keyword retrieval uses any-term ranked matching instead of requiring every query term; context assembly adds model read tools (list, full read with page-range continuation, find in document) for any number of documents instead of a single-document full-context path at run start; search results report coverage. Vector search remains out of the MVP. |

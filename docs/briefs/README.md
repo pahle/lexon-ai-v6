@@ -51,6 +51,16 @@ Built after F20, not in numeric order: they are not planned for development yet.
 | F15 | Playbooks: contract review rules, import, applying a playbook to a document review                          | F13, F14   | —     | —     |
 | F16 | MCP connectors: connector management, OAuth / bearer / headers, tool discovery and policies, write approval | F5         | —     | —     |
 
+## Core repair slices (product owner, 2026-12-19)
+
+After the full audit (product far below the reference on the core workflow), new product breadth is frozen. Three repair slices are built in order. Each must pass a side-by-side golden-path run before the next brief is written.
+
+| ID  | Slice | Depends on | Brief |
+| --- | ----- | ---------- | ----- |
+| C1  | Documents in chat: upload from composer and Library, model read tools (list / full read / find), any-term search with coverage, extraction fixes (DOCX tables, PDF order, stable citations), no plumbing text in answers, server error fix | F8 | [C1](C1-documents-in-chat.md) |
+| C2  | Drafting and citations: DOCX generated and edited from chat through the F14 editor, citations open in a side panel next to the chat | C1, F14 | — |
+| C3  | Matter workspace: explorer, viewer, and chat in one three-panel view | C2 | — |
+
 ## Cross-cutting rules (apply to every slice, not deferred to F17/F20)
 
 - **Tenancy and permissions:** every read path gets negative cross-tenant and
