@@ -29,6 +29,10 @@ An Indonesian advocate can use chat as a drafting and review workspace: generate
 
 ## In scope
 
+### Legal artifacts (owner OB-010)
+
+0. **Artifact model.** Every deliverable the assistant produces is a typed, versioned legal artifact, not a loose file. It has a type (Word document, spreadsheet, PDF view, and, in C2.1, structured legal views), a title, a container (matter or personal Library), lineage to the run and message, and an ordered version history. Asking the assistant to change it ("ubah pasal 5 menjadi 30 hari") creates a new version of the same artifact with a visible diff, instead of a new file. Artifacts open in the document side panel (#16), can be edited there with the right editor (F14 for Word, a grid for spreadsheets, the viewer for PDF), downloaded, renamed, and saved or moved through normal document management. No arbitrary HTML or script artifacts: artifact types are fixed and rendered by Lexon components, because client documents are confidential.
+
 ### Generated deliverables and artefact cards
 
 1. **DOCX generation from chat (M1-049).** A request for a Word deliverable invokes a server-side generation tool rather than answering that chat cannot produce files. The tool accepts structured title, sections, paragraphs, tables, citations, and optional style instructions; generates deterministic valid OOXML with the approved `docx` library; validates it; stores it encrypted as a document/version; processes it for search/citation; records audit and lineage to the run/message.
@@ -87,6 +91,8 @@ An Indonesian advocate can use chat as a drafting and review workspace: generate
 39. **Subagent scoping and continuation (M1-081, M1-084; K1/P2 M1-067 when cheap).** Document scoping remains fail-closed and is covered by regression tests. A parent may continue a prior delegation by stable delegation ID within the same chat; the continuation carries the prior task/result forward, may narrow but never broaden document scope, and remains subject to depth, concurrency, capability, and budget caps. UI labels delegated work and approvals as subagent-originated and treats returned briefs as untrusted data, not instructions.
 
 ## Out of scope
+
+- **C2.1 Legal artifact views (next slice):** structured legal artifact types rendered natively and exportable to Word/Excel: clause comparison across documents, case chronology, due-diligence checklist, and statute/article summary. C2 builds the artifact model they plug into.
 
 - **C1-owned baseline:** initial upload from composer/Library, model read tools, retrieval/search quality, extraction fixes, removal of plumbing text, and chat 500 repairs (including M1-001 and K1-01). C2 consumes those capabilities but does not reimplement them.
 - **V2 matter workspace:** three-pane matter layout, project chat rail, folder/tree navigation, and matter-document browser behavior (M2 rows).

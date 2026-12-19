@@ -60,6 +60,7 @@ After the full audit, new breadth is frozen and work proceeds as vertical featur
 | C1  | Documents in chat: upload from composer and Library, model read tools, any-term search with coverage, extraction fixes, no plumbing text, server error fix | F8 | [C1](C1-documents-in-chat.md) |
 | F   | Foundation: CI stability (root-cause flakes), shared primitives (share dialog, scope badge, states kit, status tokens), error taxonomy, global design drift | — | [F](F-foundation.md) |
 | C2  | Chat parity: DOCX/XLSX generation with cards, citation and document side panel, informed diff and per-change review, excerpts, side chats, model and effort choice, rich copy, per-tool activity, document requests, composer accessibility | C1, F14 | [C2](C2-chat-parity.md) |
+| C2.1 | Legal artifact views: clause comparison, chronology, due-diligence checklist, statute summary as typed artifacts | C2 | — |
 | V2  | Matters, documents and Library parity (three-panel matter workspace, creation, viewer, versions, folders, uploads) | C1, C2 | [V2](V2-matters-documents-library.md) |
 | V3  | Tabular review parity | V2 | [V3](V3-tabular-review.md) |
 | V4  | Workflows, skills, quick actions, memory | C2 | — |
