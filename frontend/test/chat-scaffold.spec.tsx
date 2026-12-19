@@ -153,11 +153,16 @@ it('renders an enabled new-chat composer without inventing attachment or model c
     expect(
       view.container.querySelector('button[type="submit"]')?.textContent,
     ).toContain('Send');
-    expect(
-      view.container.querySelector('[aria-label*="Attachment"]'),
-    ).toBeNull();
+    expect(view.container.querySelector('[data-composer-attach]')).toBeTruthy();
     expect(view.container.querySelector('[aria-label*="Model"]')).toBeNull();
-    expect(view.container.querySelector('input[type="file"]')).toBeNull();
+    await act(async () => {
+      view.container
+        .querySelector('[data-composer-attach]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(view.container.textContent).toContain('Upload from computer');
+    expect(view.container.querySelector('input[type="file"]')).toBeTruthy();
+    network.mockClear();
     expect(
       view.container.querySelector('audio, video, [contenteditable="true"]'),
     ).toBeNull();

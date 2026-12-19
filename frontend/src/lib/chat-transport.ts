@@ -65,6 +65,7 @@ export interface LexonChatTransportOptions {
   readonly getDocumentUploads?: () =>
     | readonly ComposerDocumentUploadReference[]
     | undefined;
+  readonly onDocumentUploadsSent?: () => void;
   /** The workflow attached in the composer, if any; sent with the next message. */
   readonly getWorkflowId?: () => string | undefined;
   /** Explicit skills attached in the composer; sent with the next message. */
@@ -331,6 +332,8 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
           throw error;
         }
         if (mutation.quotaAdmission) emitQuotaWarning(mutation.quotaAdmission);
+        if (!edit && this.options.getDocumentUploads?.()?.length)
+          this.options.onDocumentUploadsSent?.();
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);
       }

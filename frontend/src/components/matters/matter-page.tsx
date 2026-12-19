@@ -324,6 +324,7 @@ export function MatterPage({
           matterName={detail.name}
           projectId={projectId}
           documentsClient={documentsClient}
+          canWrite={canWrite}
           {...(chatClient ? { chatClient } : {})}
           onCreated={(chatId) => router.push(`/chats/${chatId}`)}
         />
@@ -627,12 +628,14 @@ function MatterComposer({
   matterName,
   projectId,
   documentsClient,
+  canWrite,
   chatClient,
   onCreated,
 }: {
   matterName: string;
   projectId: string;
   documentsClient: DocumentsApi;
+  canWrite: boolean;
   chatClient?: ChatApi;
   onCreated: (chatId: string) => void;
 }) {
@@ -727,8 +730,14 @@ function MatterComposer({
       <div className={composerClasses.toolbar}>
         <ComposerUploadButton
           onFiles={composerUploads.addFiles}
-          disabled={sending}
+          disabled={sending || !canWrite}
+          disabledReason="You have view-only access to this matter."
         />
+        {!canWrite ? (
+          <span className="text-muted-foreground self-center text-xs">
+            You have view-only access to this matter.
+          </span>
+        ) : null}
         <Button
           type="button"
           variant="ghost"

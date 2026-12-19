@@ -647,12 +647,14 @@ it('forwards composer upload references on the send mutation', async () => {
       { status: 201 },
     );
   });
+  const onDocumentUploadsSent = vi.fn();
   const transport = new LexonChatTransport({
     baseUrl: '/api',
     chatId,
     actorScope: 'tenant-1:user-1',
     fetch,
     getDocumentUploads: () => [upload],
+    onDocumentUploadsSent,
   });
 
   await transport.sendMessages({
@@ -673,6 +675,7 @@ it('forwards composer upload references on the send mutation', async () => {
     (fetch.mock.calls[0]![1] as RequestInit).body as string,
   ) as Record<string, unknown>;
   expect(body.documentUploads).toEqual([upload]);
+  expect(onDocumentUploadsSent).toHaveBeenCalledTimes(1);
 });
 
 it('attaches the selected workflow id to the send body', async () => {

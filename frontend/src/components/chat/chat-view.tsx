@@ -550,6 +550,7 @@ function ChatViewSession({
         {...(composerUploads.references.length > 0
           ? { documentUploads: composerUploads.references }
           : {})}
+        onDocumentUploadsSent={composerUploads.clear}
         {...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {})}
         {...(selectedSkills.length > 0
           ? { skillKeys: selectedSkills.map((skill) => skill.key) }

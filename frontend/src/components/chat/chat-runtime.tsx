@@ -169,6 +169,7 @@ export interface ChatRuntimeProps {
   readonly effort?: 'high' | 'max';
   readonly documentVersionIds?: readonly string[];
   readonly documentUploads?: readonly ComposerDocumentUploadReference[];
+  readonly onDocumentUploadsSent?: () => void;
   readonly workflowId?: string;
   readonly skillKeys?: readonly string[];
   readonly children: ReactNode;
@@ -299,6 +300,7 @@ function ChatRuntimeSession({
   effort = 'high',
   documentVersionIds,
   documentUploads,
+  onDocumentUploadsSent,
   workflowId,
   skillKeys,
   children,
@@ -426,6 +428,7 @@ function ChatRuntimeSession({
         effort,
         getDocumentVersionIds: () => documentVersionIdsRef.current,
         getDocumentUploads: () => documentUploadsRef.current,
+        ...(onDocumentUploadsSent ? { onDocumentUploadsSent } : {}),
         getWorkflowId: () => workflowIdRef.current,
         getSkillKeys: () => skillKeysRef.current,
         onStreamState: (state) => {
