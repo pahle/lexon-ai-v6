@@ -4,9 +4,9 @@ import { createMattersClient } from '../src/lib/matters-api';
 const projectId = '11111111-1111-4111-8111-111111111111';
 
 it('sends the displayed chat count as the delete confirmation payload', async () => {
-  const fetchMock = vi.fn(() =>
-    Promise.resolve(new Response(null, { status: 204 })),
-  );
+  const fetchMock = vi.fn<
+    (url: unknown, init?: RequestInit) => Promise<Response>
+  >(() => Promise.resolve(new Response(null, { status: 204 })));
   const client = createMattersClient({ baseUrl: '/api', fetch: fetchMock });
   await client.remove(projectId, { chatCount: 0 });
   expect(fetchMock).toHaveBeenCalledTimes(1);

@@ -802,9 +802,7 @@ export class ProjectService {
       async (tx) => {
         const view = await this.requireView(tx, projectId);
         if (view.access !== 'owner') throw forbidden();
-        const body = z
-          .strictObject({ chatCount: z.number().int().nonnegative().safe() })
-          .parse(input ?? {});
+        const body = ProjectDeleteInputSchema.parse(input ?? {});
         if (body.chatCount !== view.chatCount) throw invalid();
         const deleted = await this.projects.projectDelete(
           tx,
