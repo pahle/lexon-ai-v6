@@ -1,5 +1,58 @@
 ## Where we are
 
+**2026-12-19 — FULL AUDIT DONE; ROADMAP FROZEN; NEXT IS "F-Core: Golden Path" REPAIR.**
+
+Owner review found Lexon far below the reference despite 20/20 slices closed.
+Full audit (6 Devin SWE-2.1 Max reports + live side-by-side browser tests
+Lexon `localhost:3010` vs the reference app) is in
+`reviews/2026-12-19-full-audit/` (`r1-process` … `r6-parity`). Verdict: not a
+total failure, but mis-weighted — built as a compliance artifact with a UI,
+not a legal workspace with compliance controls.
+
+Live-test findings (core golden path broken):
+- Document Q&A on a Ready document fails ("no matches", asks user to upload).
+  Root cause: FTS-only retrieval with `websearch_to_tsquery` AND semantics —
+  natural questions return 0 rows; plus retrieval hits superseded versions,
+  DOCX tables not extracted, PDF reading order, OCR chunk renumbering (r5).
+- Chat says it cannot produce .docx although F14 editor exists.
+- No upload from composer or personal Library; only matter upload works.
+- ~157 HTTP 500 `ERR_HTTP_HEADERS_SENT` in 15 min; logs lack URL.
+- Skill plumbing ("Loaded skill: …") leaks into answers.
+- Matter page is an admin dashboard, not a 3-panel explorer/viewer/chat;
+  citations navigate away instead of opening a side panel.
+- ~32 frontend defects (r4), ~25 backend defects (r5).
+
+Owner decisions (2026-12-19):
+1. **Spec change for retrieval approved.** Brief generator recommendation to
+   put in the brief: hybrid — read the whole document when it fits the model
+   budget, otherwise semantic (embeddings/pgvector) + FTS OR-ranking. Requires
+   a LEX-ARC-001 §4.3 change-history PR. Embedding model/provider still to
+   confirm in the brief scope questions.
+2. F19 already closed (no pause needed). **No new breadth slices** (F15/F16
+   stay deferred) until the golden path passes side-by-side with the reference.
+3. **Stay clean room** (no fork of the reference).
+
+## Next actions
+
+1. Write brief `F-Core Golden Path` (Phase 1): upload from composer/library;
+   retrieval truth (decision 1, current-version only, DOCX tables, PDF order,
+   stable chunk/citation identity); chat → DOCX via F14; citation side panel;
+   fix 500s + request logging; hide skill plumbing; matter as 3-panel
+   workspace. Acceptance = a scripted golden path run side-by-side with the
+   reference, judged by behavior, not pixel baselines.
+2. Phase 2: consistency sweep (r4 bug list + `impeccable` pass).
+3. Phase 3: process change — interaction-spec research notes (every control
+   and transition), one blocking golden-path gate, pixel baselines demoted to
+   regression-only. Update `playbooks/write-brief.md` accordingly.
+4. Screenshots from the audit are NOT committed (public repo; they show the
+   owner's reference-app account). Local copy only in the session scratchpad.
+
+## Open questions for the owner
+
+- Embedding model/provider for semantic retrieval (cost + data-residency).
+
+## Previous state (before audit)
+
 **ALL 20 / 20 ACTIVE ROADMAP SLICES SHIPPED & VERIFIED GREEN ON `main` (100%)! F10 + F20 + F17 + F18 + F11 + F21 + F12 + F14 + F13 + F19 all CLOSED on `main`. Both Track A (`lexon`) and Track B (`lexon2`) completed & all watchdogs stopped. Next phase: full owner-led bug & polish sweep across Lexon.**
 
 - `main` at `921dcd87` (PR #363 — **F19 Word Add-in CLOSED**, all 5 post-merge `main` workflows green: `Lexon` 50396428071, `Supply chain` 50396427833, `F6 list gate` 50396427938, `F4 search benchmark` 50396427800, `Chat SSE load` 50396427786).
@@ -25,12 +78,12 @@
   - Real-eval 16,384 envelope discipline: both F21 and F12 must use F11's capability-conditional instruction/catalog assembly so inactive runs add zero tokens.
   - Prettier format gate: always run `prettier --write` after scripted ledger appends.
 
-## Next actions
+### Next actions (superseded)
 
 1. **Begin full owner-led bug & polish sweep** across the entire Lexon workspace (owner is currently testing live on `http://localhost:3010`).
 2. Follow-up backlog for polish sweep: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) SSE-recovery compositional stall hardening (priority lane/deadline for latency-critical snapshot reads + client heartbeat watchdog + logging; PR #359 comments `7823402305`/`7823550784`) & optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`; (c) upgrade OpenRouter to Business/Enterprise if US/EU regional pinning (`us.openrouter.ai` / `azure/us`) is needed for production; (d) multi-point live estimator recalibration; (e) dedicated F19 `mixed_state` acknowledgment banner + reject-path terminal UX hardening (design archived in `/tmp/f19-stop-e-status.md`); (f) F14 library versions UI parity.
 3. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
 
-## Open questions for the owner
+### Open questions (superseded)
 
 None blocking.
