@@ -361,7 +361,7 @@ test.each(['invitations', 'general'] as const)(
       organizationMemberCount: 1,
     };
     locationState.search = '?settings=' + section;
-    const fetcher = vi.fn(async () =>
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) =>
       Response.json({ items: [], pageInfo: { nextCursor: null } }),
     );
     vi.stubGlobal('fetch', fetcher);
@@ -396,7 +396,7 @@ test.each([
   async (role, section) => {
     workspaceState.identity = organizationIdentity('team-a', 'Team A', role);
     locationState.search = '?settings=' + section;
-    const fetcher = vi.fn(async () =>
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) =>
       Response.json({ items: [], pageInfo: { nextCursor: null } }),
     );
     vi.stubGlobal('fetch', fetcher);
@@ -667,7 +667,7 @@ test('demotion cancels and removes a delayed invitation response while Settings 
   const delayed = new Promise<Response>((resolve) => {
     release = resolve;
   });
-  const fetcher = vi.fn(() => delayed);
+  const fetcher = vi.fn((_input: RequestInfo | URL) => delayed);
   vi.stubGlobal('fetch', fetcher);
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
