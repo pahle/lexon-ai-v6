@@ -125,6 +125,7 @@ class EventSourceStub {
   url: string;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: (() => void) | null = null;
+  onopen: (() => void) | null = null;
   listeners = new Map<string, ((event: MessageEvent) => void)[]>();
   constructor(url: string) {
     this.url = url;
@@ -165,6 +166,7 @@ function clientWithDetail(
     listShares: vi.fn(async () => []),
     grantShare: vi.fn(),
     removeShare: vi.fn(),
+    cell: vi.fn(async () => detailPayload.cells[0]),
   } as unknown as TabularApi;
 }
 
@@ -644,11 +646,21 @@ it('adds a column through the grid action', async () => {
   await settleUntil(() =>
     (container.textContent ?? '').includes('Vendor agreement risk matrix'),
   );
-  const addButton = Array.from(container.querySelectorAll('button')).find(
-    (button) => button.textContent?.includes('Add column'),
+  const actionsButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Review actions'),
   );
+  expect(actionsButton).toBeTruthy();
+  await act(async () => (actionsButton as HTMLButtonElement).click());
+  await settleUntil(() =>
+    Array.from(document.body.querySelectorAll('[role="menuitem"]')).some(
+      (item) => item.textContent?.includes('Add column'),
+    ),
+  );
+  const addButton = Array.from(
+    document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ).find((item) => item.textContent?.includes('Add column'));
   expect(addButton).toBeTruthy();
-  await act(async () => (addButton as HTMLButtonElement).click());
+  await act(async () => addButton!.click());
   let ticks = 0;
   while (
     document.body.querySelector('[role="dialog"]') === null &&
@@ -731,11 +743,21 @@ it('adds a document through the document picker', async () => {
   await settleUntil(() =>
     (container.textContent ?? '').includes('Vendor agreement risk matrix'),
   );
-  const addDocuments = Array.from(container.querySelectorAll('button')).find(
-    (button) => button.textContent?.includes('Add documents'),
+  const actionsButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Review actions'),
   );
+  expect(actionsButton).toBeTruthy();
+  await act(async () => (actionsButton as HTMLButtonElement).click());
+  await settleUntil(() =>
+    Array.from(document.body.querySelectorAll('[role="menuitem"]')).some(
+      (item) => item.textContent?.includes('Add documents'),
+    ),
+  );
+  const addDocuments = Array.from(
+    document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ).find((item) => item.textContent?.includes('Add documents'));
   expect(addDocuments).toBeTruthy();
-  await act(async () => (addDocuments as HTMLButtonElement).click());
+  await act(async () => addDocuments!.click());
   await settleUntil(
     () => document.body.querySelector('[role="dialog"]') !== null,
   );
@@ -860,5 +882,195 @@ it('opens the review chat side panel grounded in the review', async () => {
     'Grounded in extracted cells and source documents',
   );
   expect(client.reviewChat).toHaveBeenCalledWith(REVIEW_ID);
+  await view.unmount();
+});
+
+it('announces when live review updates disconnect', async () => {
+  const view = await renderPage(clientWithDetail(detail()));
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const source = EventSourceStub.instances.at(-1)!;
+  await act(async () => {
+    source.onerror?.();
+  });
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Live updates disconnected'),
+  );
+  expect(container.textContent).toContain('Reconnecting');
+  await act(async () => {
+    source.onopen?.();
+  });
+  await settleUntil(
+    () => !(container.textContent ?? '').includes('Live updates disconnected'),
+  );
+  await view.unmount();
+});
+
+it('fetches the authoritative cell payload after a streamed done event', async () => {
+  const detailPayload = detail();
+  const client = clientWithDetail(detailPayload);
+  client.cell = vi.fn(async () => ({
+    ...detailPayload.cells[0],
+    status: 'done' as const,
+    value: { type: 'text' as const, text: '30 days' },
+    version: 2,
+  })) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() => (container.textContent ?? '').includes('Extracting'));
+  EventSourceStub.instances.at(-1)!.emit('message', {
+    type: 'cell_status',
+    reviewId: REVIEW_ID,
+    rowId: ROW_ID,
+    columnId: COL_ID,
+    status: 'done',
+    version: 2,
+    occurredAt: '2026-12-16T10:01:00.000Z',
+  });
+  await settleUntil(() => (container.textContent ?? '').includes('30 days'));
+  expect(client.cell).toHaveBeenCalledWith(REVIEW_ID, ROW_ID, COL_ID);
+  await view.unmount();
+});
+
+it('does not lose an export event that arrives before the request resolves', async () => {
+  const exportId = '66666666-6666-4666-8666-666666666666';
+  const client = clientWithDetail(detail({ name: 'Procurement comparison' }));
+  let resolveExport!: (value: {
+    id: string;
+    reviewId: string;
+    status: 'queued';
+    requestedAt: string;
+    completedAt: null;
+    expiresAt: null;
+  }) => void;
+  client.requestExport = vi.fn(
+    () =>
+      new Promise((resolve) => {
+        resolveExport = resolve;
+      }),
+  ) as never;
+  client.exportDownloadUrl = () => '/download' as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Procurement comparison'),
+  );
+  const exportButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Export XLSX'),
+  )!;
+  await act(async () => exportButton.click());
+  await settleUntil(
+    () =>
+      (client.requestExport as never as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  EventSourceStub.instances.at(-1)!.emit('message', {
+    type: 'export_status',
+    reviewId: REVIEW_ID,
+    exportId,
+    status: 'ready',
+    occurredAt: '2026-12-16T10:01:00.000Z',
+  });
+  await act(async () => {
+    resolveExport({
+      id: exportId,
+      reviewId: REVIEW_ID,
+      status: 'queued',
+      requestedAt: '2026-12-16T10:00:00.000Z',
+      completedAt: null,
+      expiresAt: null,
+    });
+  });
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('XLSX export ready'),
+  );
+  const exportCard = Array.from(
+    container.querySelectorAll('[role="status"]'),
+  ).find((node) => node.textContent?.includes('XLSX export ready'));
+  expect(exportCard?.textContent).toContain('Procurement comparison');
+  expect(exportCard?.textContent).not.toContain(
+    'vendor-agreement-risk-matrix.xlsx',
+  );
+  await view.unmount();
+});
+
+it('places action failures in a visible alert near the header actions', async () => {
+  const client = clientWithDetail(detail());
+  client.requestExport = vi.fn(async () => {
+    throw new Error('POST /exports 500 internal trace');
+  }) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const exportButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Export XLSX'),
+  )!;
+  await act(async () => exportButton.click());
+  await settleUntil(
+    () => container.querySelector('[data-slot="action-error"]') !== null,
+  );
+  const alert = container.querySelector('[data-slot="action-error"]');
+  expect(alert?.textContent).toContain('The export could not be started.');
+  expect(alert?.textContent).not.toContain('internal trace');
+  await view.unmount();
+});
+
+it('explains a settled run that produced no extracted answers', async () => {
+  const detailPayload = detail({
+    status: 'complete',
+    cells: [
+      {
+        ...detail().cells[0],
+        status: 'done',
+        value: null,
+      },
+    ],
+  });
+  const view = await renderPage(clientWithDetail(detailPayload));
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes(
+      'Run finished with no extracted answers',
+    ),
+  );
+  expect(container.textContent).toContain(
+    'Check the source documents or adjust the column questions',
+  );
+  await view.unmount();
+});
+
+it('moves focus into the cell drawer and returns it to the gridcell on Escape', async () => {
+  const view = await renderPage(clientWithDetail(detail()));
+  const container = view.container;
+  await settleUntil(() => (container.textContent ?? '').includes('Extracting'));
+  const firstCell = container.querySelector<HTMLElement>('[role="gridcell"]')!;
+  await act(async () => firstCell.click());
+  await settleUntil(
+    () => container.querySelector('[aria-label="Cell detail"]') !== null,
+  );
+  await settleUntil(
+    () =>
+      document.activeElement?.getAttribute('aria-label') ===
+      'Close cell detail',
+  );
+  const drawer = container.querySelector<HTMLElement>(
+    '[aria-label="Cell detail"]',
+  )!;
+  await act(async () => {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    drawer.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+  });
+  await settleUntil(
+    () => container.querySelector('[aria-label="Cell detail"]') === null,
+  );
+  expect(document.activeElement).toBe(firstCell);
   await view.unmount();
 });
