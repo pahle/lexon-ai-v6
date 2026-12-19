@@ -334,6 +334,42 @@ it('keeps sent upload chips visible as waiting state without reusing their refer
   }
 });
 
+it('clears only sent chips at the end of the waiting window', async () => {
+  const api = apiSpy();
+  const view = await render(
+    <Harness api={api} uploader={vi.fn(async () => undefined)} />,
+  );
+  try {
+    await chooseFile(view.container, pdfFile('first.pdf'));
+    await settleUntil(() => references(view.container).length === 1);
+    const mark = view.container.querySelector('[data-mark-sent]')!;
+    await act(async () => {
+      mark.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await chooseFile(view.container, pdfFile('second.pdf'));
+    await settleUntil(() =>
+      Boolean(
+        [...view.container.querySelectorAll('[data-composer-upload]')].some(
+          (chip) => chip.textContent?.includes('second.pdf'),
+        ),
+      ),
+    );
+    await settleUntil(
+      () =>
+        ![...view.container.querySelectorAll('[data-composer-upload]')].some(
+          (chip) => chip.textContent?.includes('first.pdf'),
+        ),
+    );
+    expect(
+      [...view.container.querySelectorAll('[data-composer-upload]')].some(
+        (chip) => chip.textContent?.includes('second.pdf'),
+      ),
+    ).toBe(true);
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('refuses an unsupported file inline without creating an upload session', async () => {
   const api = apiSpy();
   const view = await render(

@@ -353,15 +353,27 @@ export function useComposerUploads(
     writeEntries([]);
   }, [writeEntries]);
 
+  const clearSent = useCallback(() => {
+    const sentKeys = new Set(
+      entriesRef.current.flatMap((entry) => (entry.sent ? [entry.key] : [])),
+    );
+    for (const key of sentKeys) {
+      const control = controlsRef.current.get(key);
+      if (control) control.cancelled = true;
+      controlsRef.current.delete(key);
+    }
+    writeEntries(entriesRef.current.filter((entry) => !entry.sent));
+  }, [writeEntries]);
+
   const markSent = useCallback(() => {
     writeEntries(entriesRef.current.map((entry) => ({ ...entry, sent: true })));
     if (sentTimerRef.current !== null)
       window.clearTimeout(sentTimerRef.current);
     sentTimerRef.current = window.setTimeout(() => {
       sentTimerRef.current = null;
-      clear();
+      clearSent();
     }, sentRetentionMs);
-  }, [clear, sentRetentionMs, writeEntries]);
+  }, [clearSent, sentRetentionMs, writeEntries]);
 
   useEffect(
     () => () => {
