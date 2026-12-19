@@ -32,13 +32,17 @@ test('floating actions are built from the Button primitive and destructive actio
   );
   const buttons = [...view.container.querySelectorAll('button')];
   expect(buttons.length).toBeGreaterThan(0);
-  expect(buttons.every((button) => button.dataset.slot === 'button')).toBe(true);
+  expect(buttons.every((button) => button.dataset.slot === 'button')).toBe(
+    true,
+  );
   const destructive = buttons.find((button) =>
     button.textContent?.includes('Delete'),
   )!;
   expect(destructive.className).not.toMatch(/#[0-9a-fA-F]{3,6}/);
   expect(destructive.className).toContain('text-lexon-red-text');
-  expect(view.container.firstElementChild?.className).toContain('rounded-[12px]');
+  expect(view.container.firstElementChild?.className).toContain(
+    'rounded-[12px]',
+  );
   await view.unmount();
 });
 
@@ -75,9 +79,9 @@ test('toolbar reset, tabs, open cells, and document-status retry use shared butt
       onChange={vi.fn()}
     />,
   );
-  expect(tabs.container.querySelector('[role="tab"]')?.getAttribute('data-slot')).toBe(
-    'button',
-  );
+  expect(
+    tabs.container.querySelector('[role="tab"]')?.getAttribute('data-slot'),
+  ).toBe('button');
   await tabs.unmount();
 
   const open = await render(<OpenCell label="Ayu" onOpen={vi.fn()} />);

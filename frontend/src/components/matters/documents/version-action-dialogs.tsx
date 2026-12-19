@@ -147,9 +147,8 @@ export function useVersionActionDialogs({
                   maxLength={240}
                 />
                 <p className="text-muted-foreground text-xs leading-[1.5]">
-                  This changes the original file name recorded for this
-                  version. It does not rename the document shown in the
-                  matter.
+                  This changes the original file name recorded for this version.
+                  It does not rename the document shown in the matter.
                 </p>
               </Field>
               {error ? (

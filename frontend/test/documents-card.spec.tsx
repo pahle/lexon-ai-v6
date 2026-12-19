@@ -260,8 +260,6 @@ it('retry calls the client mutation', async () => {
   await view.unmount();
 });
 
-
-
 it('a viewer can open and download a ready document, and row activation uses client navigation', async () => {
   navigation.push.mockClear();
   const client = clientWith(async () => pageOf([makeDocument(version({}))]));
@@ -276,8 +274,12 @@ it('a viewer can open and download a ready document, and row activation uses cli
   expect(items).toContain('Download');
   expect(items).not.toContain('Rename');
   expect(items).not.toContain('Delete');
-  const row = view.container.querySelector(`[data-row-id="document-${docId}"]`)!;
-  row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  const row = view.container.querySelector(
+    `[data-row-id="document-${docId}"]`,
+  )!;
+  row.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
   await settle();
   expect(navigation.push).toHaveBeenCalledWith(
     `/matters/${projectId}/documents/${docId}`,

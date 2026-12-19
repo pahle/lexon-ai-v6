@@ -299,10 +299,7 @@ export const DocumentsCard: FC<{
       );
   };
 
-  const retryEnrichment = (
-    row: DocumentSummary,
-    kind: 'ocr' | 'preview',
-  ) => {
+  const retryEnrichment = (row: DocumentSummary, kind: 'ocr' | 'preview') => {
     if (!row.currentVersion) return;
     const request =
       kind === 'ocr'
@@ -814,7 +811,8 @@ export const DocumentsCard: FC<{
                       version,
                       canMutate,
                       onRetryOcr: () => retryEnrichment(document, 'ocr'),
-                      onRetryPreview: () => retryEnrichment(document, 'preview'),
+                      onRetryPreview: () =>
+                        retryEnrichment(document, 'preview'),
                     }) ?? (
                       <DocumentStatus
                         status={version.status}

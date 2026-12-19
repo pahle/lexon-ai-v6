@@ -1,9 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { act, useState } from 'react';
-import {
-  DataTable,
-  type DataColumn,
-} from '../../src/components/data-views';
+import { DataTable, type DataColumn } from '../../src/components/data-views';
 import { render } from '../render';
 import { a11yViolations, click, typeInto } from './helpers';
 import { columns, people } from './fixture';
@@ -77,7 +74,9 @@ function mockWidth(width: number) {
 test('mobile rows below the breakpoint', async () => {
   mockWidth(400);
   const view = await render(table());
-  expect(view.container.querySelector('table')?.getAttribute('role')).toBe('list');
+  expect(view.container.querySelector('table')?.getAttribute('role')).toBe(
+    'list',
+  );
   const rows = view.container.querySelectorAll('[data-slot="data-mobile-row"]');
   expect(rows).toHaveLength(4);
   expect(rows[0]!.textContent).toContain('Ayu Wardani');
@@ -120,14 +119,15 @@ test('the row-action control opens a row in table and mobile presentations', asy
 test('the measured data-view breakpoint is exactly the specified 768px', async () => {
   mockWidth(767);
   const mobile = await render(table());
-  expect(mobile.container.querySelector('table')?.getAttribute('role')).toBe('list');
+  expect(mobile.container.querySelector('table')?.getAttribute('role')).toBe(
+    'list',
+  );
   await mobile.unmount();
   vi.unstubAllGlobals();
   mockWidth(768);
   const desktop = await render(table());
   expect(desktop.container.querySelector('table')).not.toBeNull();
 });
-
 
 test('openable rows expose a real row-action control instead of a focusable plain row', async () => {
   const onOpen = vi.fn();
@@ -145,13 +145,15 @@ test('openable rows expose a real row-action control instead of a focusable plai
 
 test('non-openable rows have no row-action control', async () => {
   const view = await render(
-    table({ onOpen: vi.fn(), isOpenable: (p: (typeof people)[number]) => p.id !== 'p1' }),
+    table({
+      onOpen: vi.fn(),
+      isOpenable: (p: (typeof people)[number]) => p.id !== 'p1',
+    }),
   );
   const first = view.container.querySelectorAll('tbody tr')[0]!;
   expect(first.querySelector('[aria-label="Open row"]')).toBeNull();
   expect(first.querySelectorAll('tbody tr')).toHaveLength(0);
 });
-
 
 test('crossing the responsive breakpoint preserves a stateful first-cell editor when the mobile row reuses it', async () => {
   let notifyWidth: ((width: number) => void) | undefined;

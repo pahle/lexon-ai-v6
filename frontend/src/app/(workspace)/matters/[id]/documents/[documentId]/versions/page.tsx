@@ -26,8 +26,7 @@ export default function DocumentVersionsRoute() {
   // role. Never degrade either silently to viewer while that query is still
   // unresolved, and never render the document as if a metadata failure were
   // absence of access.
-  if (matter.isPending)
-    return <LoadingState message="Preparing the matter…" />;
+  if (matter.isPending) return <LoadingState message="Preparing the matter…" />;
   if (matter.isError)
     return (
       <div className="flex flex-1 items-center justify-center px-6 py-16">

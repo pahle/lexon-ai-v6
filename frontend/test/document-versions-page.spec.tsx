@@ -157,10 +157,13 @@ it('renders the versions table as the main content with the current version tagg
 });
 
 it('deleted or inaccessible documents land on the not-found panel', async () => {
-  const client = clientWith(Object.assign(new Error('not found'), { status: 404 }), {
-    items: [],
-    pageInfo: { nextCursor: null },
-  });
+  const client = clientWith(
+    Object.assign(new Error('not found'), { status: 404 }),
+    {
+      items: [],
+      pageInfo: { nextCursor: null },
+    },
+  );
   const view = await render(
     tree(
       <DocumentVersionsPage
@@ -425,7 +428,10 @@ it('viewers cannot manage versions and the sole remaining version has no delete 
 
 it('a versions-list failure renders a retryable load failure, never endless loading', async () => {
   const v1 = version({});
-  const client = clientWith(detail(v1), { items: [v1], pageInfo: { nextCursor: null } });
+  const client = clientWith(detail(v1), {
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
   vi.mocked(client.versions).mockRejectedValueOnce(new Error('offline'));
   const view = await render(
     tree(
@@ -442,19 +448,33 @@ it('a versions-list failure renders a retryable load failure, never endless load
     /could not load the versions/i.test(view.container.textContent ?? ''),
   );
   expect(view.container.textContent).not.toContain('Preparing the versions');
-  vi.mocked(client.versions).mockResolvedValue({ items: [v1], pageInfo: { nextCursor: null } });
+  vi.mocked(client.versions).mockResolvedValue({
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
   const retry = [...view.container.querySelectorAll('button')].find((el) =>
     /try again/i.test(el.textContent ?? ''),
   )!;
   await act(async () => retry.click());
-  await settleUntil(() => (view.container.textContent ?? '').includes('Uploaded by'));
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
   await view.unmount();
 });
 
 it('a ready prior version carries an Open action before any destructive action', async () => {
-  const v1 = version({ versionNumber: 1, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
-  const v2 = version({ versionNumber: 2, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
-  const client = clientWith(detail(v2), { items: [v2, v1], pageInfo: { nextCursor: null } });
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  });
+  const v2 = version({
+    versionNumber: 2,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  });
+  const client = clientWith(detail(v2), {
+    items: [v2, v1],
+    pageInfo: { nextCursor: null },
+  });
   const view = await render(
     tree(
       <DocumentVersionsPage
@@ -466,12 +486,13 @@ it('a ready prior version carries an Open action before any destructive action',
       />,
     ),
   );
-  await settleUntil(() => (view.container.textContent ?? '').includes('Uploaded by'));
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
   await openVersionRowMenu(view, 1);
   expect(menuItem('Open')).toBeTruthy();
   await view.unmount();
 });
-
 
 it('version rows include time, use sentence capitalization, and clarify immutable original filenames', async () => {
   const v1 = version({
@@ -553,8 +574,10 @@ it('blank version names disable the rename submit action', async () => {
     '#version-rename-input',
   )!;
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!
-      .set!.call(input, '   ');
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, '   ');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   const submit = button('Rename version') as HTMLButtonElement;

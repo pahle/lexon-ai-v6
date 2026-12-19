@@ -218,7 +218,6 @@ it('folder deletion in a matter uses fresh exact counts and conflict-safe confir
   await view.unmount();
 });
 
-
 it('bulk moves include selected folders in the move manifest', async () => {
   const api = client();
   const view = await show(api);

@@ -76,7 +76,9 @@ const identity: IdentitySummary = {
 function tree(node: ReactNode) {
   return (
     <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
     >
       {node}
     </QueryClientProvider>
@@ -97,7 +99,9 @@ it('the document route waits for matter metadata instead of silently downgrading
   const view = await render(tree(<DocumentRoute />));
   await settle();
   expect(view.container.textContent).toContain('');
-  expect(view.container.querySelector('[data-slot="loading-state"]')).not.toBeNull();
+  expect(
+    view.container.querySelector('[data-slot="loading-state"]'),
+  ).not.toBeNull();
   expect(pageProps.document).toBeNull();
   await view.unmount();
 });

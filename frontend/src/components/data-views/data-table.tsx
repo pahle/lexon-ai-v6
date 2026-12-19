@@ -159,8 +159,7 @@ export function DataTable<T>({
   const pageIds = rows.map(getRowId);
 
   const mobilePresentation = (m: MobileRow) => {
-    const titleOnly =
-      !m.lead && !m.sub && !m.badge && !m.meta && !m.trailing;
+    const titleOnly = !m.lead && !m.sub && !m.badge && !m.meta && !m.trailing;
     // State-preserving escape hatch: when the mobile row is only the first
     // cell (the inline folder editor pattern), render it in exactly the same
     // child position inside the same td across the breakpoint. React then
@@ -239,9 +238,7 @@ export function DataTable<T>({
                   className={cn(
                     'bg-muted text-muted-foreground border-border h-10 border-y px-3 text-[13px]',
                     !selection && index === 0 && 'pl-5',
-                    !hasOpenColumn &&
-                      index === columns.length - 1 &&
-                      'pr-4',
+                    !hasOpenColumn && index === columns.length - 1 && 'pr-4',
                     column.numeric && 'text-right',
                   )}
                 >
@@ -342,9 +339,7 @@ export function DataTable<T>({
                           ? 'whitespace-normal'
                           : 'truncate',
                       !selection && index === 0 && 'pl-5',
-                      !hasOpenColumn &&
-                        index === columns.length - 1 &&
-                        'pr-4',
+                      !hasOpenColumn && index === columns.length - 1 && 'pr-4',
                       column.numeric && 'text-right tabular-nums',
                       column.muted && 'text-muted-foreground',
                       mobile && 'block h-auto border-0 p-0 whitespace-normal',

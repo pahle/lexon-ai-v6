@@ -24,8 +24,12 @@ import WorkspaceError from '../src/app/(workspace)/error';
 import AuthLayout from '../src/app/(auth)/layout';
 
 test('retired organization index routes redirect to workspace settings while nested unknown paths call notFound', async () => {
-  expect(() => OrganizationsPage()).toThrow('redirect:/workspace?settings=members');
-  expect(() => OrganizationPage()).toThrow('redirect:/workspace?settings=members');
+  expect(() => OrganizationsPage()).toThrow(
+    'redirect:/workspace?settings=members',
+  );
+  expect(() => OrganizationPage()).toThrow(
+    'redirect:/workspace?settings=members',
+  );
   expect(() => UnmatchedOrganizationPage()).toThrow('not-found');
 });
 
