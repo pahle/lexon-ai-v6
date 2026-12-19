@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
+import { act } from 'react';
 import type { TabularCell, TabularColumn, TabularRow } from '@lexon/contracts';
 import { TabularGrid } from '../src/components/tabular/tabular-grid';
-import { render, settle } from './render';
+import { render, settle, settleUntil } from './render';
 
 // jsdom reports zero-size elements, which virtualizers measure as empty.
 // The standard virtualization test harness stubs geometry and observers so
@@ -107,6 +108,7 @@ function renderGrid(
     cells?: TabularCell[];
     selected?: { rowId: string; columnId: string } | null;
     onSelect?: (rowId: string, columnId: string) => void;
+    onEditColumn?: (columnId: string) => void;
   } = {},
 ) {
   const rows = overrides.rows ?? makeRows(3);
@@ -121,6 +123,7 @@ function renderGrid(
       cells={cells}
       selected={overrides.selected ?? null}
       onSelect={overrides.onSelect ?? (() => undefined)}
+      onEditColumn={overrides.onEditColumn ?? (() => undefined)}
     />,
   );
 }
@@ -200,36 +203,68 @@ it('marks the manual-edit cue on edited cells', async () => {
   expect(container.textContent).toContain('manually edited');
 });
 
-it('scrolls the grid region with arrow keys and page keys', async () => {
-  const rows = makeRows(50);
-  const columns = makeColumns(20);
+it('moves roving focus cell-to-cell and opens the focused cell with Enter', async () => {
+  const rows = makeRows(2);
+  const columns = makeColumns(2);
   const cells = rows.flatMap((row) =>
     columns.map((column) => cell(row.id, column.id)),
   );
-  const { container } = await renderGrid({ rows, columns, cells });
+  const onSelect = vi.fn();
+  const { container } = await renderGrid({ rows, columns, cells, onSelect });
   await settle();
-  const region = container.querySelector<HTMLElement>(
-    '[role="region"][aria-label="Scrollable extraction grid"]',
+  const gridCells = Array.from(
+    container.querySelectorAll<HTMLElement>('[role="gridcell"]'),
   );
-  expect(region).toBeTruthy();
-  const scrolls: { left?: number; top?: number }[] = [];
-  region!.scrollBy = ((options?: ScrollToOptions) => {
-    scrolls.push({
-      ...(options?.left !== undefined ? { left: options.left } : {}),
-      ...(options?.top !== undefined ? { top: options.top } : {}),
-    });
-  }) as NonNullable<typeof region>['scrollBy'];
-  region!.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
-  );
+  expect(gridCells.length).toBeGreaterThan(1);
+  expect(gridCells[0]?.tabIndex).toBe(0);
+  expect(gridCells[1]?.tabIndex).toBe(-1);
+  expect(container.textContent).toContain('Arrow keys move');
+  await act(async () => {
+    gridCells[0]!.focus();
+    gridCells[0]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+  });
+  await settleUntil(() => document.activeElement === gridCells[1]);
+  expect(gridCells[0]?.tabIndex).toBe(-1);
+  expect(gridCells[1]?.tabIndex).toBe(0);
+  await act(async () => {
+    gridCells[1]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+  });
   await settle();
-  expect(scrolls.length).toBeGreaterThan(0);
-  expect(scrolls[0]?.left).toBeGreaterThan(0);
-  region!.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
-  );
+  expect(onSelect).toHaveBeenCalledWith(rows[0]!.id, columns[1]!.id);
+});
+
+it('gives the column edit action a WCAG-sized hit target', async () => {
+  const { container } = await renderGrid();
   await settle();
-  expect(scrolls.some((entry) => (entry.top ?? 0) > 0)).toBe(true);
+  const edit = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Edit column Column 1"]',
+  );
+  expect(edit).toBeTruthy();
+  expect(edit!.className).toContain('size-7');
+  expect(edit!.tabIndex).toBe(-1);
+});
+
+it('opens column editing from the focused cell with Shift+F2', async () => {
+  const onEditColumn = vi.fn();
+  const { container } = await renderGrid({ onEditColumn });
+  await settle();
+  const first = container.querySelector<HTMLElement>('[role="gridcell"]')!;
+  await act(async () => {
+    first.focus();
+    first.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'F2',
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+  });
+  await settle();
+  expect(onEditColumn).toHaveBeenCalledWith(COL_ID);
 });
 
 it('invokes selection with row and column identity when a cell is clicked', async () => {

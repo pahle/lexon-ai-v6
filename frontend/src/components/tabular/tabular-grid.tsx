@@ -1,8 +1,11 @@
 'use client';
 
 import {
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
+  useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import {
@@ -26,6 +29,7 @@ import type {
   TabularRow,
 } from '@lexon/contracts';
 import { cn } from '@/lib/utils';
+import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
 
 const DOCUMENT_COLUMN_WIDTH = 220;
@@ -66,7 +70,7 @@ function StateIcon({
     case 'stale':
       return (
         <AlertTriangleIcon
-          className="size-3 text-amber-600 dark:text-amber-400"
+          className="text-lexon-warning size-3"
           aria-hidden="true"
         />
       );
@@ -81,7 +85,7 @@ function StateIcon({
     default:
       return (
         <CheckCircle2Icon
-          className="size-3 text-emerald-600 dark:text-emerald-400"
+          className="text-lexon-success size-3"
           aria-hidden="true"
         />
       );
@@ -115,6 +119,8 @@ function formatCellValue(cell: TabularCell): string {
   }
 }
 
+type GridPosition = { row: number; column: number };
+
 export function TabularGrid({
   rows,
   columns,
@@ -131,6 +137,12 @@ export function TabularGrid({
   onEditColumn?: (columnId: string) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [focusPosition, setFocusPosition] = useState<GridPosition>({
+    row: 0,
+    column: 0,
+  });
+  const [pendingFocus, setPendingFocus] = useState<GridPosition | null>(null);
+  const previousSelected = useRef<typeof selected>(null);
 
   const sortedColumns = useMemo(
     () => [...columns].sort((a, b) => a.position - b.position),
@@ -196,50 +208,112 @@ export function TabularGrid({
     initialRect: { width: 1200, height: 640 },
   });
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    const step = 120;
-    const vertical = 92;
-    if (event.key === 'ArrowRight') {
+  const hasCells = sortedRows.length > 0 && sortedColumns.length > 0;
+  const virtualRows = rowVirtualizer.getVirtualItems();
+  const virtualColumns = columnVirtualizer.getVirtualItems();
+  const clampPosition = useCallback(
+    (position: GridPosition): GridPosition => ({
+      row: Math.min(
+        Math.max(position.row, 0),
+        Math.max(sortedRows.length - 1, 0),
+      ),
+      column: Math.min(
+        Math.max(position.column, 0),
+        Math.max(sortedColumns.length - 1, 0),
+      ),
+    }),
+    [sortedRows.length, sortedColumns.length],
+  );
+
+  const queueFocus = useCallback(
+    (position: GridPosition) => {
+      if (!hasCells) return;
+      const next = clampPosition(position);
+      setFocusPosition(next);
+      rowVirtualizer.scrollToIndex(next.row, { align: 'auto' });
+      columnVirtualizer.scrollToIndex(next.column, { align: 'auto' });
+      setPendingFocus(next);
+    },
+    [hasCells, clampPosition, rowVirtualizer, columnVirtualizer],
+  );
+
+  useEffect(() => {
+    if (!hasCells) return;
+    setFocusPosition((current) => clampPosition(current));
+  }, [hasCells, clampPosition]);
+
+  useEffect(() => {
+    if (!pendingFocus || !scrollRef.current) return;
+    const target = scrollRef.current.querySelector<HTMLElement>(
+      `[role="gridcell"][data-row-index="${pendingFocus.row}"][data-column-index="${pendingFocus.column}"]`,
+    );
+    if (!target) return;
+    target.focus();
+    setPendingFocus(null);
+  }, [pendingFocus, virtualRows, virtualColumns]);
+
+  useEffect(() => {
+    if (previousSelected.current && !selected) {
+      const rowIndex = sortedRows.findIndex(
+        (row) => row.id === previousSelected.current?.rowId,
+      );
+      const columnIndex = sortedColumns.findIndex(
+        (column) => column.id === previousSelected.current?.columnId,
+      );
+      if (rowIndex >= 0 && columnIndex >= 0)
+        queueFocus({ row: rowIndex, column: columnIndex });
+    }
+    previousSelected.current = selected;
+  }, [selected, sortedRows, sortedColumns, queueFocus]);
+
+  const onCellKeyDown = (
+    event: ReactKeyboardEvent<HTMLDivElement>,
+    rowIndex: number,
+    columnIndex: number,
+  ) => {
+    const row = sortedRows[rowIndex];
+    const column = sortedColumns[columnIndex];
+    if (!row || !column) return;
+    const move = (rowDelta: number, columnDelta: number) => {
       event.preventDefault();
-      scroller.scrollBy({ left: step, behavior: 'instant' as ScrollBehavior });
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      scroller.scrollBy({ left: -step, behavior: 'instant' as ScrollBehavior });
-    } else if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      scroller.scrollBy({
-        top: vertical,
-        behavior: 'instant' as ScrollBehavior,
+      queueFocus({
+        row: rowIndex + rowDelta,
+        column: columnIndex + columnDelta,
       });
-    } else if (event.key === 'ArrowUp') {
+    };
+    if (event.key === 'ArrowUp') move(-1, 0);
+    else if (event.key === 'ArrowDown') move(1, 0);
+    else if (event.key === 'ArrowLeft') move(0, -1);
+    else if (event.key === 'ArrowRight') move(0, 1);
+    else if (event.key === 'PageUp') move(-10, 0);
+    else if (event.key === 'PageDown') move(10, 0);
+    else if (event.key === 'Home') {
       event.preventDefault();
-      scroller.scrollBy({
-        top: -vertical,
-        behavior: 'instant' as ScrollBehavior,
+      queueFocus({
+        row: event.ctrlKey || event.metaKey ? 0 : rowIndex,
+        column: 0,
       });
-    } else if (event.key === 'PageDown' || event.key === 'PageUp') {
+    } else if (event.key === 'End') {
       event.preventDefault();
-      scroller.scrollBy({
-        top:
-          (event.key === 'PageDown' ? 1 : -1) *
-          Math.max(120, scroller.clientHeight * 0.85),
-        behavior: 'instant' as ScrollBehavior,
+      queueFocus({
+        row: event.ctrlKey || event.metaKey ? sortedRows.length - 1 : rowIndex,
+        column: sortedColumns.length - 1,
       });
-    } else if (event.key === 'Home' || event.key === 'End') {
+    } else if (event.key === 'F2' && event.shiftKey) {
       event.preventDefault();
-      scroller.scrollTo({
-        left: event.key === 'Home' ? 0 : scroller.scrollWidth,
-        behavior: 'instant' as ScrollBehavior,
-      });
+      onEditColumn?.(column.id);
+    } else if (
+      event.key === 'Enter' ||
+      event.key === ' ' ||
+      event.key === 'F2'
+    ) {
+      event.preventDefault();
+      onSelect(row.id, column.id);
     }
   };
 
   const totalWidth =
     DOCUMENT_COLUMN_WIDTH + sortedColumns.length * EXTRACTION_COLUMN_WIDTH;
-  const virtualRows = rowVirtualizer.getVirtualItems();
-  const virtualColumns = columnVirtualizer.getVirtualItems();
   const rowCount = sortedRows.length;
   const columnCount = sortedColumns.length + 1;
 
@@ -258,23 +332,31 @@ export function TabularGrid({
     const text =
       entry && status === 'done' ? formatCellValue(entry) : meta.emptyText;
     const citationCount = entry?.citations.length ?? 0;
+    const isRovingTarget =
+      focusPosition.row === rowIndex && focusPosition.column === columnIndex;
     return (
       <div
         key={column.id}
         role="gridcell"
         aria-colindex={columnIndex + 2}
         aria-selected={isSelected || undefined}
+        aria-label={`${column.label}, ${row.documentLabel}, ${meta.label}${manual ? ', manually edited' : ''}`}
         data-row-index={rowIndex}
         data-column-index={columnIndex}
         title={`${column.label} in ${row.documentLabel}: ${meta.label}${manual ? ' · manually edited' : ''}`}
-        tabIndex={-1}
+        tabIndex={hasCells && isRovingTarget ? 0 : -1}
+        onFocus={() => {
+          if (!isRovingTarget)
+            setFocusPosition({ row: rowIndex, column: columnIndex });
+        }}
+        onKeyDown={(event) => onCellKeyDown(event, rowIndex, columnIndex)}
         onClick={() => onSelect(row.id, column.id)}
         className={cn(
           'border-border flex h-full min-w-0 cursor-pointer items-center gap-1.5 border-r px-2 text-xs select-none',
-          'hover:bg-muted/60',
+          'hover:bg-muted/60 focus-visible:ring-ring focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none',
           isSelected && 'bg-accent ring-ring ring-1 ring-inset',
           status === 'error' && 'bg-destructive/5',
-          status === 'stale' && 'bg-amber-500/5',
+          status === 'stale' && 'bg-lexon-warning/10',
         )}
         style={{
           position: 'absolute',
@@ -289,7 +371,7 @@ export function TabularGrid({
         </span>
         <span className="flex shrink-0 items-center" aria-hidden="true">
           {manual ? (
-            <PenLineIcon className="size-3 text-sky-600 dark:text-sky-400" />
+            <PenLineIcon className="text-primary size-3" />
           ) : (
             <StateIcon kind={meta.icon} />
           )}
@@ -311,8 +393,7 @@ export function TabularGrid({
       ref={scrollRef}
       role="region"
       aria-label="Scrollable extraction grid"
-      tabIndex={0}
-      onKeyDown={onKeyDown}
+      tabIndex={hasCells ? -1 : 0}
       className="bg-background focus-visible:ring-ring/50 relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <div
@@ -371,17 +452,20 @@ export function TabularGrid({
                     {column.outputType.replace(/_/g, ' ')}
                   </span>
                   {onEditColumn ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon-sm"
                       aria-label={`Edit column ${column.label}`}
+                      tabIndex={-1}
                       onClick={(event) => {
                         event.stopPropagation();
                         onEditColumn(column.id);
                       }}
-                      className="hover:bg-muted focus-visible:ring-ring/50 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2"
+                      className="-my-1 shrink-0"
                     >
-                      <PenLineIcon className="size-2.5" aria-hidden="true" />
-                    </button>
+                      <PenLineIcon className="size-4" aria-hidden="true" />
+                    </Button>
                   ) : null}
                 </span>
               </div>
@@ -440,6 +524,10 @@ export function TabularGrid({
           {rowCount} rows × {sortedColumns.length} columns ·{' '}
           {(rowCount * sortedColumns.length).toLocaleString('en-US')} cells ·
           document column pinned
+        </span>
+        <span className="border-border border-l pl-2">
+          Arrow keys move · Enter or F2 opens · Shift+F2 edits column · Escape
+          closes detail
         </span>
       </div>
     </div>
