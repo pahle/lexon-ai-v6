@@ -205,6 +205,15 @@ test('the features section is accessible to every user — personal feature cont
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      new Response(JSON.stringify({ enabled: false, available: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ),
+  );
   locationState.search = '?settings=features';
   const view = await renderWithQuery(
     <>
@@ -220,6 +229,36 @@ test('the features section is accessible to every user — personal feature cont
       document.body.querySelector('[data-feature-settings]'),
     ).not.toBeNull(),
   );
+  await view.unmount();
+  vi.unstubAllGlobals();
+});
+
+
+test('the features route and nav entry are unreachable when web research is unconfigured', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      new Response(JSON.stringify({ enabled: false, available: false }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ),
+  );
+  locationState.search = '?settings=features';
+  const view = await renderWithQuery(<SettingsDialog />);
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(
+      'You do not have access to this section.',
+    ),
+  );
+  const nav = document.body.querySelector('nav[aria-label="Settings sections"]');
+  expect(nav?.textContent).not.toContain('Features');
+  expect(document.body.querySelector('[data-feature-settings]')).toBeNull();
   await view.unmount();
   vi.unstubAllGlobals();
 });

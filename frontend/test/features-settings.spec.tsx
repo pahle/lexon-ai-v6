@@ -28,7 +28,7 @@ it('renders the web research control when the feature is available', async () =>
   }
 });
 
-it('explains web research when the deployment has no search provider instead of leaving the panel blank', async () => {
+it('renders nothing when the deployment has no search provider', async () => {
   const view = await render(
     <FeaturesSettings
       client={client({
@@ -38,13 +38,8 @@ it('explains web research when the deployment has no search provider instead of 
   );
   try {
     await settle();
-    expect(view.container.querySelector('h2')?.textContent).toBe('Features');
-    expect(view.container.textContent).toContain('Web research');
-    expect(view.container.textContent).toContain('Unavailable');
-    expect(view.container.textContent).toContain(
-      'not configured on this Lexon deployment',
-    );
-    expect(view.container.querySelector('[role="switch"]')).toBeNull();
+    expect(view.container.textContent).toBe('');
+    expect(view.container.querySelector('[data-feature-settings]')).toBeNull();
   } finally {
     await view.unmount();
   }

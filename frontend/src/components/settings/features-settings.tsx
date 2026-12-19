@@ -11,10 +11,11 @@ import type { FeaturesApi, FeatureState } from '@/lib/features-api';
  * F11 Settings → Features (spec S10, approved r25): one row per optional
  * feature with the plain-language privacy explanation — queries and the
  * addresses of pages Lexon reads leave Lexon for an external provider;
- * documents never do. The section hides entirely when the deployment is
- * unconfigured (available=false is indistinguishable from the feature not
- * existing). Toggle OFF shows the muted consequences copy mirroring the
- * memory-disabled pattern.
+ * documents never do. The settings dialog hides this section's navigation
+ * entry and route when the deployment is unconfigured (available=false is
+ * indistinguishable from the feature not existing); this component returns
+ * null as a defense in depth if it is mounted anyway. Toggle OFF shows the
+ * muted consequences copy mirroring the memory-disabled pattern.
  */
 export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
   const [state, setState] = useState<FeatureState | null>(null);
@@ -48,6 +49,8 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
     }
   };
 
+  if (state !== null && !state.available) return null;
+
   return (
     <div data-feature-settings>
       <SettingsHeading
@@ -61,18 +64,6 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
         </p>
       ) : state === null ? (
         <Skeleton className="h-16 w-full rounded-xl" />
-      ) : !state.available ? (
-        <div className="border-border rounded-xl border px-4 py-3.5">
-          <p className="text-[15px] font-medium">
-            Web research <Badge variant="secondary">Unavailable</Badge>
-          </p>
-          <p className="text-muted-foreground mt-1 text-sm leading-normal">
-            Web research is not configured on this Lexon deployment. The
-            deployment operator can configure a search provider to make it
-            available. Until then Lexon answers from your documents and its
-            training knowledge only.
-          </p>
-        </div>
       ) : (
         <>
           <div className="border-border flex items-center justify-between gap-4 rounded-xl border px-4 py-3.5">

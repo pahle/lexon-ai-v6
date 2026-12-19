@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useWorkspace } from '../shell/workspace-provider';
 import {
   Dialog,
@@ -113,6 +113,19 @@ export function SettingsDialog(): React.ReactElement | null {
     () => createFeaturesClient({ baseUrl: '/api' }),
     [],
   );
+  const webResearch = useQuery({
+    queryKey: [
+      'tenant',
+      identity?.organization.id,
+      'features',
+      'web-research',
+    ],
+    queryFn: () => featuresClient.webResearch(),
+    enabled: section !== null && canShowSection,
+    staleTime: 60_000,
+  });
+  const webResearchAvailable = webResearch.data?.available === true;
+  const webResearchUnavailable = webResearch.data?.available === false;
   const memoryClient = useMemo(
     () => createMemoryClient({ baseUrl: '/api' }),
     [],
@@ -127,7 +140,7 @@ export function SettingsDialog(): React.ReactElement | null {
           (section === 'profile' ||
             section === 'appearance' ||
             section === 'memory' ||
-            section === 'features' ||
+            (section === 'features' && !webResearchUnavailable) ||
             section === 'activity' ||
             section === 'export' ||
             (team &&
@@ -240,6 +253,7 @@ export function SettingsDialog(): React.ReactElement | null {
               recoveryOnly={
                 status === 'mfa-required' || !identity?.user.onboardingCompleted
               }
+              webResearchAvailable={webResearchAvailable}
             />
           </aside>
           <section
