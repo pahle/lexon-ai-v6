@@ -15,7 +15,7 @@ import {
   QueryFailure,
   useCursorPage,
 } from './page-state';
-import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, Trash2, Users } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,14 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
-import {
-  Empty,
-  EmptyContent,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  EmptyDescription,
-} from '../ui/empty';
+import { EmptyState } from '../states';
 import { Skeleton } from '../ui/skeleton';
 import { Alert, AlertDescription } from '../ui/alert';
 import { PendingButton } from '../forms/pending-button';
@@ -225,24 +218,20 @@ export function Members({
         </div>
       ) : null}
       {members.data && rows.length === 0 ? (
-        <Empty className="min-h-56 border border-dashed">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <span aria-hidden="true">◎</span>
-            </EmptyMedia>
-            <EmptyTitle>No members yet</EmptyTitle>
-            <EmptyDescription>
-              Invite people to work in this organization.
-            </EmptyDescription>
-          </EmptyHeader>
-          {canInvite ? (
-            <EmptyContent>
+        <EmptyState
+          layout="list"
+          icon={Users}
+          title="No members yet"
+          description="Invite people to work in this organization."
+          action={
+            canInvite ? (
               <Button variant="outline" onClick={goToInvitations}>
                 Invite people
               </Button>
-            </EmptyContent>
-          ) : null}
-        </Empty>
+            ) : undefined
+          }
+          className="min-h-56 border border-dashed"
+        />
       ) : null}
       {rows.length > 0 ? (
         <div className="min-w-0">

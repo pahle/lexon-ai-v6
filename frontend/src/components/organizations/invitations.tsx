@@ -39,14 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
-import {
-  Empty,
-  EmptyContent,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  EmptyDescription,
-} from '../ui/empty';
+import { EmptyState } from '../states';
 import { Skeleton } from '../ui/skeleton';
 import { Alert, AlertDescription } from '../ui/alert';
 import { PendingButton } from '../forms/pending-button';
@@ -250,17 +243,12 @@ export function Invitations({
         </div>
       ) : null}
       {invitations.data && rows.length === 0 ? (
-        <Empty className="min-h-56 border border-dashed">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <span aria-hidden="true">✉</span>
-            </EmptyMedia>
-            <EmptyTitle>No pending invitations</EmptyTitle>
-            <EmptyDescription>
-              Invite people by email to work in this organization.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
+        <EmptyState
+          layout="list"
+          icon={Mail}
+          title="No pending invitations"
+          description="Invite people by email to work in this organization."
+          action={
             <Button
               variant="outline"
               onClick={() =>
@@ -271,8 +259,9 @@ export function Invitations({
             >
               Invite people
             </Button>
-          </EmptyContent>
-        </Empty>
+          }
+          className="min-h-56 border border-dashed"
+        />
       ) : null}
       {rows.length > 0 ? (
         <div className="min-w-0">

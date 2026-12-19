@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { ErrorState } from '@/components/states';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SettingsHeading } from './settings-section';
 import type { FeaturesApi, FeatureState } from '@/lib/features-api';
@@ -20,6 +21,7 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
   const [state, setState] = useState<FeatureState | null>(null);
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,7 +36,7 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
     return () => {
       cancelled = true;
     };
-  }, [client]);
+  }, [client, reloadKey]);
 
   // Hidden-when-unavailable: an unconfigured deployment renders nothing at
   // all — there is no upsell and no dead toggle.
@@ -60,9 +62,15 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
         description="Optional capabilities you control. They are off unless you turn them on."
       />
       {failed ? (
-        <p role="alert" className="text-sm text-(--lexon-red-text)">
-          We could not load feature settings. Try again in a moment.
-        </p>
+        <ErrorState
+          layout="list"
+          thing="feature settings"
+          onRetry={() => {
+            setFailed(false);
+            setState(null);
+            setReloadKey((current) => current + 1);
+          }}
+        />
       ) : state === null ? (
         <Skeleton className="h-16 w-full rounded-xl" />
       ) : (

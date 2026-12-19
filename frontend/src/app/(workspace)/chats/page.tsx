@@ -14,6 +14,7 @@ import { rememberChatSearchHighlight } from '@/lib/chat-search-highlight';
 import { navigateToSearchMatch } from '@/lib/chat-search-navigation';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
 import { Button } from '@/components/ui/button';
+import { PageTitle } from '@/components/ui/page-title';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 
@@ -64,13 +65,14 @@ export default function ChatsPage() {
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3.5 px-6 py-7 max-md:px-4 max-md:py-5">
       <header className="flex items-end justify-between gap-4">
-        <h1
+        <PageTitle
           ref={heading}
           tabIndex={-1}
-          className="min-w-0 font-serif text-[32px] leading-[normal] font-normal tracking-[-0.005em] outline-none"
+          variant="page"
+          className="outline-none"
         >
           Chats
-        </h1>
+        </PageTitle>
         <Button
           nativeButton={false}
           className="bg-clip-border"

@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from '../ui/select';
 import { Skeleton } from '../ui/skeleton';
-import { ListFailure } from '../states/list-failure';
+import { ErrorState } from '../states';
 
 export type ResourceShareRole = 'viewer' | 'editor' | 'owner';
 export type ResourceShareRow = {
@@ -253,7 +253,8 @@ function ResourceShareForm({
           ))}
         </div>
       ) : current.isError ? (
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="sharing settings"
           onRetry={() => void current.refetch()}
         />
@@ -278,7 +279,8 @@ function ResourceShareForm({
             </p>
           ) : null}
           {query.trim() && results.isError ? (
-            <ListFailure
+            <ErrorState
+              layout="list"
               thing="organization members"
               onRetry={() => void results.refetch()}
             />

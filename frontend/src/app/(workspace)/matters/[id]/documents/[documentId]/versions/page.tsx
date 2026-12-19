@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useWorkspace } from '@/components/shell/workspace-provider';
 import { LoadingState } from '@/components/states';
-import { ListFailure } from '@/components/states/list-failure';
+import { ErrorState } from '@/components/states';
 import { DocumentVersionsPage } from '@/components/matters/documents/document-versions-page';
 import { createDocumentsClient } from '@/lib/documents-api';
 import { createMattersClient } from '@/lib/matters-api';
@@ -26,12 +26,12 @@ export default function DocumentVersionsRoute() {
   // role. Never degrade either silently to viewer while that query is still
   // unresolved, and never render the document as if a metadata failure were
   // absence of access.
-  if (matter.isPending)
-    return <LoadingState label="Preparing the matter…" />;
+  if (matter.isPending) return <LoadingState label="Preparing the matter…" />;
   if (matter.isError)
     return (
       <div className="flex flex-1 items-center justify-center px-6 py-16">
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="the matter"
           onRetry={() => void matter.refetch()}
           className="w-full max-w-xl"

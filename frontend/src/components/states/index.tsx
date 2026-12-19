@@ -309,6 +309,13 @@ export function ErrorState({
     area: 'workspace',
     subject: thing,
   });
+  // Track 0's presenter stub only interpolates subjects for page/list. Keep
+  // the canonical inline copy truthful while Track E replaces the presenter.
+  const body =
+    layout === 'inline' &&
+    presented.body === 'We could not complete this. Try again.'
+      ? `We could not load ${thing}. Try again.`
+      : presented.body;
   const retry = onRetry ? (
     <Button
       type="button"
@@ -335,11 +342,11 @@ export function ErrorState({
         data-layout="inline"
         role="alert"
         className={cn(
-          'min-w-0 text-[13px] leading-5 text-muted-foreground text-wrap wrap-anywhere',
+          'min-w-0 px-2 py-1 text-[13px] leading-[1.5] text-muted-foreground text-wrap wrap-anywhere',
           className,
         )}
       >
-        {presented.body}
+        {body}
         {onRetry ? (
           <>
             {' '}
@@ -372,9 +379,7 @@ export function ErrorState({
         className="size-[18px] shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
-      <span className="min-w-0 flex-1 text-wrap wrap-anywhere">
-        {presented.body}
-      </span>
+      <span className="min-w-0 flex-1 text-wrap wrap-anywhere">{body}</span>
       {retry}
     </div>
   );

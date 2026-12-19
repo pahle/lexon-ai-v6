@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { Spinner } from '../ui/spinner';
-import { ListFailure } from '../states/list-failure';
+import { ErrorState } from '../states';
 
 export function TabularDocumentPicker({
   loadOptions,
@@ -73,7 +73,8 @@ export function TabularDocumentPicker({
           ) : null}
           {loadFailed ? (
             <div className="p-3">
-              <ListFailure
+              <ErrorState
+                layout="list"
                 thing="indexed documents"
                 onRetry={() => {
                   setOptions(null);

@@ -32,7 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ListFailure } from '@/components/states/list-failure';
+import { ErrorState } from '@/components/states';
 import { DataStates } from '@/components/data-views';
 import { CountPill } from '@/components/data-views';
 import {
@@ -165,7 +165,8 @@ export function MemorySettings({
           title="Memory"
           description={`Private to you in ${organizationName}. Organization owners and admins cannot see your personal memory.`}
         />
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="personal memory"
           onRetry={() => void state.refetch()}
         />

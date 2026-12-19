@@ -9,8 +9,7 @@ import {
 } from '../../lib/identity-client';
 import { SessionBoundary } from '../auth/session-boundary';
 import { Button } from '../ui/button';
-import { NoAccessState } from '../states';
-import { ListFailure } from '../states/list-failure';
+import { ErrorState, NoAccessState } from '../states';
 import { authLinkClass } from '../auth/auth-parts';
 export const identityApi = createIdentityClient({ baseUrl: '/api' });
 export function identityMessage(error: unknown): string {
@@ -60,7 +59,9 @@ export function QueryFailure({
       </>
     );
   if (list && !(error instanceof IdentityClientError && error.status === 401))
-    return <ListFailure thing={list.thing} onRetry={list.onRetry} />;
+    return (
+      <ErrorState layout="list" thing={list.thing} onRetry={list.onRetry} />
+    );
   return (
     <SessionBoundary
       embedded

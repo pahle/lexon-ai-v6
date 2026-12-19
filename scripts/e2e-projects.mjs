@@ -155,6 +155,7 @@ export const E2E_SHARD_PLAN = [
       e2e('theme-before-hydration'),
       e2e('chat-copy'),
       e2e('chat-history'),
+      e2e('f-states'),
       e2e('chat-long-stress'),
       // F12 subagent browser flows; provisioned users, order-free.
       e2e('subagents'),

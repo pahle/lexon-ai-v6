@@ -1,12 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Clock3, TriangleAlert } from 'lucide-react';
+import { Download, Clock3 } from 'lucide-react';
 import { lifecycleApi } from '@/lib/lifecycle-api';
 import { SettingsHeading } from './settings-section';
 import { Button } from '../ui/button';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
-import { LoadingState } from '../states';
+import { ErrorState, LoadingState } from '../states';
 
 function formatBytes(bytes: number | null): string {
   if (bytes === null) return 'unknown size';
@@ -46,19 +46,11 @@ export function PersonalExportSettings() {
           description="Download the data that belongs to you."
           className="mb-3"
         />
-        <Alert role="alert" variant="destructive">
-          <TriangleAlert aria-hidden="true" />
-          <AlertTitle>We could not load your export.</AlertTitle>
-          <AlertDescription>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void jobs.refetch()}
-            >
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          layout="list"
+          thing="your export"
+          onRetry={() => void jobs.refetch()}
+        />
       </section>
     );
   const latest = jobs.data.items[0];

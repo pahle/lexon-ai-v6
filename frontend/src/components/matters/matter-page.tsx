@@ -37,10 +37,11 @@ import {
   type DataColumn,
   type RowMenuItem,
 } from '../data-views';
-import { ListFailure } from '../states/list-failure';
+import { ErrorState } from '../states';
 import { LoadingState } from '../states';
 import { WorkspaceNotFound } from '../states/workspace-not-found';
 import { ChatClientError } from '@/lib/chat-errors';
+import { PageTitle } from '../ui/page-title';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Field, FieldLabel } from '../ui/field';
@@ -205,7 +206,8 @@ export function MatterPage({
       <WorkspaceNotFound />
     ) : (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-7">
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="this matter"
           onRetry={() => void project.refetch()}
         />
@@ -275,9 +277,7 @@ export function MatterPage({
     <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-4 px-4 pt-5 pb-5 md:gap-5 md:px-6 md:pt-7 md:pb-10">
       <header className="flex items-end justify-between gap-4 max-md:flex-col max-md:items-start">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="min-w-0 font-serif text-[32px] leading-[normal] font-normal tracking-[-0.005em]">
-            {detail.name}
-          </h1>
+          <PageTitle variant="record">{detail.name}</PageTitle>
           {meta ? <MutedCell>{meta}</MutedCell> : null}
         </div>
         <div className="flex shrink-0 items-center gap-2 max-md:mt-1">
@@ -344,7 +344,8 @@ export function MatterPage({
             />
           ) : chats.isError ? (
             <div className="px-4 pt-4 pb-5 md:px-5">
-              <ListFailure
+              <ErrorState
+                layout="list"
                 thing="the chats in this matter"
                 onRetry={() => void chats.refetch()}
               />

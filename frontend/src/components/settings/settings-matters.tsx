@@ -28,7 +28,7 @@ import {
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ListFailure } from '@/components/states/list-failure';
+import { ErrorState } from '@/components/states';
 import { Spinner } from '@/components/ui/spinner';
 import { Badge } from '@/components/ui/badge';
 import { SettingsHeading } from './settings-section';
@@ -197,7 +197,13 @@ export function SettingsMatters({
       </div>
     );
   if (query.isError)
-    return <ListFailure thing="matters" onRetry={() => void query.refetch()} />;
+    return (
+      <ErrorState
+        layout="list"
+        thing="matters"
+        onRetry={() => void query.refetch()}
+      />
+    );
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <SettingsHeading
@@ -461,9 +467,11 @@ function RestrictAccessDialog({
             </div>
           ) : null}
           {denies.isError ? (
-            <p role="alert" className="text-destructive text-[13px]">
-              We could not load the restricted members.
-            </p>
+            <ErrorState
+              layout="inline"
+              thing="the restricted members"
+              onRetry={() => void denies.refetch()}
+            />
           ) : null}
           {!denies.isPending && !denies.isError && !denies.data?.length ? (
             <p className="text-muted-foreground text-[13px]">

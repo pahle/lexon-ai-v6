@@ -1,5 +1,5 @@
 import { CompassIcon } from 'lucide-react';
-import { StandaloneStatusPage } from '@/components/states/status-page';
+import { StandaloneStatusPage } from '@/components/states';
 
 export default function NotFound() {
   return (

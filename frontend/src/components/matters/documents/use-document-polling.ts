@@ -58,21 +58,26 @@ function hasNonTerminalRow(
 export interface DocumentPolling {
   readonly page: DocumentPage | null;
   readonly loading: boolean;
+  readonly error: unknown;
   readonly invalidate: () => void;
+  readonly retry: () => Promise<void>;
 }
 
 export function useDocumentPolling(
   client: DocumentsApi,
   projectId: string,
   enabled = true,
+  query?: string,
 ): DocumentPolling {
   const [page, setPage] = useState<DocumentPage | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
   const pageRef = useRef<DocumentPage | null>(null);
   const etagRef = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const intervalRef = useRef(INITIAL_INTERVAL_MS);
   const aliveRef = useRef(true);
+  const generationRef = useRef(0);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -83,30 +88,43 @@ export function useDocumentPolling(
 
   const fetchOnce = useCallback(
     async (dropEtag: boolean) => {
+      const generation = generationRef.current + 1;
+      generationRef.current = generation;
       if (!enabled) {
         setLoading(false);
-        return;
+        return true;
       }
       if (dropEtag) etagRef.current = null;
       try {
         const result = await client.list(
           projectId,
-          {},
+          query === undefined ? {} : { query },
           etagRef.current === null ? {} : { ifNoneMatch: etagRef.current },
         );
-        if (!aliveRef.current) return;
+        if (!aliveRef.current || generation !== generationRef.current)
+          return false;
         if (!result.notModified) {
           pageRef.current = result.page;
           setPage(result.page);
           etagRef.current = result.etag;
         }
-      } catch {
-        // A failed poll keeps the cached page; the next tick retries.
+        setError(null);
+      } catch (cause) {
+        // A failed background poll keeps the cached page; an initial load
+        // failure is a truthful error state instead of a false empty state.
+        if (
+          aliveRef.current &&
+          generation === generationRef.current &&
+          pageRef.current === null
+        )
+          setError(cause);
       } finally {
-        if (aliveRef.current) setLoading(false);
+        if (aliveRef.current && generation === generationRef.current)
+          setLoading(false);
       }
+      return aliveRef.current && generation === generationRef.current;
     },
-    [client, projectId, enabled],
+    [client, projectId, enabled, query],
   );
 
   const scheduleNext = useCallback(() => {
@@ -118,13 +136,23 @@ export function useDocumentPolling(
         MAX_INTERVAL_MS,
         Math.round(intervalRef.current * BACKOFF_FACTOR),
       );
-      void fetchOnce(false).then(scheduleNext);
+      void fetchOnce(false).then((current) => {
+        if (current) scheduleNext();
+      });
     }, intervalRef.current);
   }, [fetchOnce]);
 
   useEffect(() => {
     aliveRef.current = true;
-    void fetchOnce(false).then(scheduleNext);
+    pageRef.current = null;
+    etagRef.current = null;
+    setPage(null);
+    setError(null);
+    setLoading(true);
+    intervalRef.current = INITIAL_INTERVAL_MS;
+    void fetchOnce(false).then((current) => {
+      if (current) scheduleNext();
+    });
     return () => {
       aliveRef.current = false;
       clearTimer();
@@ -135,16 +163,34 @@ export function useDocumentPolling(
     if (!aliveRef.current) return;
     clearTimer();
     intervalRef.current = INITIAL_INTERVAL_MS;
-    void fetchOnce(true).then(scheduleNext);
+    void fetchOnce(true).then((current) => {
+      if (current) scheduleNext();
+    });
   }, [fetchOnce, scheduleNext, clearTimer]);
 
-  return { page, loading, invalidate };
+  const retry = useCallback(() => {
+    if (!aliveRef.current) return Promise.resolve();
+    clearTimer();
+    intervalRef.current = INITIAL_INTERVAL_MS;
+    pageRef.current = null;
+    etagRef.current = null;
+    setPage(null);
+    setError(null);
+    setLoading(true);
+    return fetchOnce(true).then((current) => {
+      if (current) scheduleNext();
+    });
+  }, [fetchOnce, scheduleNext, clearTimer]);
+
+  return { page, loading, error, invalidate, retry };
 }
 
 export interface FolderTreePolling {
   readonly level: import('@lexon/contracts').FolderTreeLevel | null;
   readonly loading: boolean;
+  readonly error: unknown;
   readonly invalidate: () => void;
+  readonly retry: () => Promise<void>;
 }
 
 /** Polls one matter folder level while any visible document is nonterminal.
@@ -161,12 +207,14 @@ export function useFolderTreePolling(
     import('@lexon/contracts').FolderTreeLevel | null
   >(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
   const levelRef = useRef<import('@lexon/contracts').FolderTreeLevel | null>(
     null,
   );
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const intervalRef = useRef(INITIAL_INTERVAL_MS);
   const aliveRef = useRef(true);
+  const generationRef = useRef(0);
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current);
@@ -174,9 +222,11 @@ export function useFolderTreePolling(
     }
   }, []);
   const fetchOnce = useCallback(async () => {
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
     if (!enabled) {
       setLoading(false);
-      return;
+      return true;
     }
     try {
       const result = await client.folderTree(
@@ -188,14 +238,24 @@ export function useFolderTreePolling(
         },
         new AbortController().signal,
       );
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || generation !== generationRef.current)
+        return false;
       levelRef.current = result;
       setLevel(result);
-    } catch {
-      // Keep the last level; the next tick retries.
+      setError(null);
+    } catch (cause) {
+      // Keep the last level; an initial failure is an error, never empty.
+      if (
+        aliveRef.current &&
+        generation === generationRef.current &&
+        levelRef.current === null
+      )
+        setError(cause);
     } finally {
-      if (aliveRef.current) setLoading(false);
+      if (aliveRef.current && generation === generationRef.current)
+        setLoading(false);
     }
+    return aliveRef.current && generation === generationRef.current;
   }, [client, projectId, folderId, enabled]);
   const scheduleNext = useCallback(() => {
     if (!aliveRef.current || !enabled) return;
@@ -207,16 +267,21 @@ export function useFolderTreePolling(
         MAX_INTERVAL_MS,
         Math.round(intervalRef.current * BACKOFF_FACTOR),
       );
-      void fetchOnce().then(scheduleNext);
+      void fetchOnce().then((current) => {
+        if (current) scheduleNext();
+      });
     }, intervalRef.current);
   }, [fetchOnce, enabled]);
   useEffect(() => {
     aliveRef.current = true;
     levelRef.current = null;
     setLevel(null);
+    setError(null);
     setLoading(true);
     intervalRef.current = INITIAL_INTERVAL_MS;
-    void fetchOnce().then(scheduleNext);
+    void fetchOnce().then((current) => {
+      if (current) scheduleNext();
+    });
     return () => {
       aliveRef.current = false;
       clearTimer();
@@ -226,7 +291,21 @@ export function useFolderTreePolling(
     if (!aliveRef.current) return;
     clearTimer();
     intervalRef.current = INITIAL_INTERVAL_MS;
-    void fetchOnce().then(scheduleNext);
+    void fetchOnce().then((current) => {
+      if (current) scheduleNext();
+    });
   }, [fetchOnce, scheduleNext, clearTimer]);
-  return { level, loading, invalidate };
+  const retry = useCallback(() => {
+    if (!aliveRef.current) return Promise.resolve();
+    clearTimer();
+    intervalRef.current = INITIAL_INTERVAL_MS;
+    levelRef.current = null;
+    setLevel(null);
+    setError(null);
+    setLoading(true);
+    return fetchOnce().then((current) => {
+      if (current) scheduleNext();
+    });
+  }, [fetchOnce, scheduleNext, clearTimer]);
+  return { level, loading, error, invalidate, retry };
 }

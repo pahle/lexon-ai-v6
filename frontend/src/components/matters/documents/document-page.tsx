@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { FileQuestionIcon } from 'lucide-react';
 import type { DocumentsApi } from '@/lib/documents-api';
 import { LoadingState } from '@/components/states';
-import { ListFailure } from '@/components/states/list-failure';
+import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
 import { documentHeaderContent } from './document-header';
@@ -230,7 +230,8 @@ export const DocumentPage: FC<{
     // retryable load failure, per the honesty rule in PRODUCT.md.
     return (
       <div className="flex flex-1 items-center justify-center px-6 py-16">
-        <ListFailure
+        <ErrorState
+          layout="list"
           thing="the document"
           onRetry={() => void detail.refetch()}
           className="w-full max-w-xl"
@@ -244,7 +245,8 @@ export const DocumentPage: FC<{
     <div className="flex min-h-0 flex-1 flex-col">
       {versionNumber !== undefined && versions.isError ? (
         <div className="flex flex-1 items-center justify-center px-6 py-16">
-          <ListFailure
+          <ErrorState
+            layout="list"
             thing="the versions"
             onRetry={() => void versions.refetch()}
             className="w-full max-w-xl"

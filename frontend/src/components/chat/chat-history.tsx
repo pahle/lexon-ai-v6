@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  InlineListFailure,
-  ListFailure,
-} from '@/components/states/list-failure';
+import { EmptyState, ErrorState } from '@/components/states';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
@@ -49,14 +46,6 @@ import {
 } from '@/lib/chat-queries';
 import { ChatDeleteDialog } from './chat-delete-dialog';
 import { ChatRenameDialog } from './chat-rename-dialog';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
 
 export function ChatHistory({
   client,
@@ -125,39 +114,36 @@ export function ChatHistory({
   if (query.isError)
     return (
       <div className="contents">
-        <ListFailure thing="your chats" onRetry={() => void query.refetch()} />
+        <ErrorState
+          layout="list"
+          thing="your chats"
+          onRetry={() => void query.refetch()}
+        />
         {deleteDialog}
       </div>
     );
   if (!items.length)
     return (
       <div className="contents">
-        <Empty className="flex-none gap-2 border-0 px-0 py-16 text-wrap text-muted-foreground">
-          <EmptyHeader className="max-w-none gap-2">
-            <EmptyMedia
-              variant="icon"
-              className="mb-0 size-10 rounded-[10px] [&_svg:not([class*='size-'])]:size-5"
-            >
-              <MessageCircle aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle className="text-base leading-[normal] font-semibold text-foreground">
-              {listScope === 'shared'
-                ? 'Nothing shared with you'
-                : 'No chats yet'}
-            </EmptyTitle>
-            <EmptyDescription className="text-sm leading-[normal]">
-              {listScope === 'shared'
-                ? 'Chats people share with you appear here.'
-                : 'Start a new chat to ask Lexon about a contract, a regulation, or a case.'}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent className="mt-2">
+        <EmptyState
+          layout="list"
+          icon={MessageCircle}
+          title={
+            listScope === 'shared' ? 'Nothing shared with you' : 'No chats yet'
+          }
+          description={
+            listScope === 'shared'
+              ? 'Chats people share with you appear here.'
+              : 'Start a new chat to ask Lexon about a contract, a regulation, or a case.'
+          }
+          action={
             <Button nativeButton={false} render={<Link href="/workspace" />}>
               <Plus aria-hidden="true" data-icon="inline-start" />
               New chat
             </Button>
-          </EmptyContent>
-        </Empty>
+          }
+          className="flex-none px-0 py-16"
+        />
         {deleteDialog}
       </div>
     );
@@ -274,7 +260,8 @@ export function RecentChats({
   if (query.isError)
     return (
       <>
-        <InlineListFailure
+        <ErrorState
+          layout="inline"
           thing="recent chats"
           onRetry={() => void query.refetch()}
         />

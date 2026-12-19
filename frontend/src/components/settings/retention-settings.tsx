@@ -14,7 +14,7 @@ import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Badge } from '../ui/badge';
-import { LoadingState } from '../states';
+import { ErrorState, LoadingState } from '../states';
 
 const categories = [
   [
@@ -118,18 +118,11 @@ export function RetentionSettings({
     return <LoadingState label="Loading retention settings" />;
   if (policy.error)
     return (
-      <Alert role="alert" variant="destructive">
-        <AlertTitle>We could not load retention settings.</AlertTitle>
-        <AlertDescription>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void policy.refetch()}
-          >
-            Try again
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <ErrorState
+        layout="list"
+        thing="retention settings"
+        onRetry={() => void policy.refetch()}
+      />
     );
   if (!values) return <LoadingState label="Loading retention settings" />;
   const unlimited =
